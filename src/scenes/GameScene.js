@@ -70,6 +70,34 @@ const COMBO_WINDOW = 3000;
 // the hero stops filling the arena and a crowd still reads as a crowd.
 const ART_SCALE = 0.72;
 
+// 武器命中特效: the sheets a weapon's hits leave, picked from the FX library
+// and loaded by textures.js. The element a shot carries still lays its own mark
+// (burn → 火焰, frost → 冰晶+雪花, poison → 藤蔓), so the same element reads
+// the same wherever it came from; the list here is the gun's own signature.
+const WEAPON_HIT_FX = {
+  blaster: ['fx-spark'],
+  smg: ['fx-spark'],
+  shotgun: ['fx-cut'],
+  piercer: ['fx-cut'],
+  sniper: ['fx-ice', 'fx-flake'],
+  laser: ['fx-ice', 'fx-spark'],
+  rocket: ['fx-explosion', 'fx-smoke-circle'],
+  frost: ['fx-ice', 'fx-flake'],
+  venom: ['fx-plant'],
+  disc: ['fx-slash'],
+  pan: ['fx-cut'],
+  knife: ['fx-slash'],
+  cactus: ['fx-plant'],
+  staff: ['fx-thunder'],
+  mushroom: ['fx-plant'],
+  void: ['fx-thunder', 'fx-explosion'],
+  plasma: ['fx-ice', 'fx-spark'],
+  rail: ['fx-thunder', 'fx-cut'],
+  storm: ['fx-explosion', 'fx-smoke-circle', 'fx-thunder'],
+  plane: ['fx-explosion', 'fx-smoke-circle'],
+  turret: ['fx-spark']
+};
+
 export class GameScene extends Phaser.Scene {
   constructor() {
     super('Game');
@@ -105,6 +133,14 @@ export class GameScene extends Phaser.Scene {
     this.pickups = [];
     // 弹道: the fading afterimages every shot trails behind it, and their cap.
     this.liveTrails = 0;
+    // 特效: one-shot effect sheets alive right now (textures.js caps them),
+    // the floating damage numbers, the aura under the player, and the hit-stop
+    // clock that holds the fight still for a blink on a heavy hit.
+    this.liveFx = 0;
+    this.liveNumbers = 0;
+    this.auraFx = null;
+    this.hitStopUntil = 0;
+    this.physicsPaused = false;
     this.cooldowns = [];
     this.pending = [];
     // Level-ups are banked while the wave runs and handed out once it is over,
@@ -1002,6 +1038,22 @@ export class GameScene extends Phaser.Scene {
     if (!this.running) return;
     if (!this.player || !this.player.active) return;
 
+    // 顿帧: a heavy hit holds the whole fight still for a blink. The world is
+    // paused while the clock runs on, and it resumes on its own the frame the
+    // stop is over — even if the timer below never got the chance to.
+    if (this.hitStopUntil > 0) {
+      if (this.time.now < this.hitStopUntil) {
+        this.drawFlashButton();
+        this.updateTopBar();
+        return;
+      }
+      this.hitStopUntil = 0;
+      if (this.physicsPaused) {
+        this.physicsPaused = false;
+        this.physics.world.resume();
+      }
+    }
+
     if (this.joyPointer && !this.joyPointer.isDown) this.releaseJoystick();
 
     const dt = Math.min(delta, 48) / 1000;
@@ -1041,6 +1093,7 @@ export class GameScene extends Phaser.Scene {
 
     this.drawFlashButton();
     this.updateTopBar();
+    this.updateAura();
 
     this.shadow.setPosition(this.player.x, this.player.y + 11);
     if (this.accessoryLayer) {
@@ -1240,6 +1293,8 @@ export class GameScene extends Phaser.Scene {
       // read as the gun that fired it.
       bullet.setData('color', stats.def.color);
       bullet.setData('style', stats.def.style || 'bullet');
+      // 武器命中特效: which gun fired it, so the hit picks its own sheet.
+      bullet.setData('weapon', stats.def.key || null);
       bullet.setData('hits', []);
       bullet.setData('age', 0);
       bullet.setData('trailAt', this.time.now + 40);
@@ -1415,8 +1470,7 @@ export class GameScene extends Phaser.Scene {
       onComplete: () => ring.destroy()
     });
 
-    playFx(this, x, y, 'fx-explosion', 1.6);
-    playFx(this, x, y - 8, 'fx-fire', 1.4);
+    this.explosionFx(x, y, radius);
     this.spawnBurst(x, y, 0xff9a3f, 10);
 
     for (const enemy of this.enemies.getChildren()) {
@@ -2139,8 +2193,13 @@ export class GameScene extends Phaser.Scene {
       }
 
       // 弹道: the shot leaves a short streak behind it, so a volley reads as a
-      // stream of light rather than a line of dots.
-      if (this.time.now >= (bullet.getData('trailAt') || 0)) {
+      // stream of light rather than a line of dots. 特效上限: when the hit
+      // effects already fill the screen the trail is the first thing dropped.
+      if (
+        this.time.now >= (bullet.getData('trailAt') || 0) &&
+        (this.liveFx || 0) < 16 &&
+        (this.liveTrails || 0) < 60
+      ) {
         bullet.setData('trailAt', this.time.now + 40);
         this.bulletTrail(bullet);
       }
@@ -2568,7 +2627,9 @@ export class GameScene extends Phaser.Scene {
   /// 毒液蘑菇: a wide puddle of poison at the player's feet, big enough to close
   /// a lane rather than be walked around.
   dropPoisonPool(stats) {
-    playFx(this, this.player.x, this.player.y, 'fx-plant', 2);
+    // 毒液蘑菇: the puddle gushes up out of the floor as a liquid spout, then
+    // settles into the pool that stays behind.
+    playFx(this, this.player.x, this.player.y, 'fx-water', 1.8);
     const pool = this.add
       .circle(this.player.x, this.player.y, 66, 0x9be564, 0.28)
       .setDepth(1);
@@ -2644,6 +2705,9 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5, 0.8)
       .setScale(1.4)
       .setDepth(4);
+
+    // 地刺: the ground cracks open as the cactus is planted.
+    playFx(this, this.player.x, this.player.y + 6, 'fx-rock', 1.3);
 
     this.cactuses.push({
       sprite,
@@ -2922,6 +2986,9 @@ export class GameScene extends Phaser.Scene {
     bullet.setData('pierce', 0);
     bullet.setData('slow', 0);
     bullet.setData('element', summonElement('turret'));
+    bullet.setData('weapon', 'turret');
+    bullet.setData('style', 'energy');
+    bullet.setData('color', 0x63ffe0);
     bullet.setData('splash', 0);
     bullet.setData('hits', []);
     bullet.setData('age', 0);
@@ -3036,6 +3103,8 @@ export class GameScene extends Phaser.Scene {
         onComplete: () => {
           if (target.active && this.running) {
             this.damageEnemy(target, this.state.damage * 0.9, summonElement('pet'));
+            // 爪击: the pet's bite leaves its claws on the body.
+            playFx(this, tx, ty, 'fx-claw-double', 1.3, Math.random() * 6.28);
             this.spawnBurst(tx, ty, 0xffd166, 4);
           }
 
@@ -3254,8 +3323,9 @@ export class GameScene extends Phaser.Scene {
       onComplete: () => ring.destroy()
     });
 
-    playFx(this, x, y, 'fx-explosion', 1.4);
-    playFx(this, x, y - 8, 'fx-fire', 1.2);
+    // 喷火器: the ring of fire opens with the flame sheet and leaves smoke
+    // behind it, scaled to its own reach.
+    this.explosionFx(x, y, radius);
     this.spawnBurst(x, y, 0xff7a1f, 10);
 
     for (const enemy of this.enemies.getChildren()) {
@@ -3456,14 +3526,21 @@ export class GameScene extends Phaser.Scene {
       enemy.setData('slowUntil', this.time.now + 1200);
     }
 
-    this.damageEnemy(enemy, damage, bullet.getData('element') || null);
-
-    // 命中: every shot throws a little colour from the gun that fired it, and a
-    // critical one flashes gold with a ring of sparks, so a hit reads at a
-    // glance even in a crowded fight.
+    const element = bullet.getData('element') || null;
     const shotStyle = bullet.getData('style') || 'bullet';
     const shotColor = bullet.getData('color') || 0xfff3d6;
+    const weaponKey = bullet.getData('weapon') || null;
+
+    this.damageEnemy(enemy, damage, element, crit ? 'crit' : null);
+
+    // 命中: the gun's own sheet and the element's mark land where the shot
+    // stopped, and a crit adds a spark — so a hit reads at a glance even in a
+    // crowded fight.
+    this.weaponHitFx(weaponKey, shotStyle, enemy.x, enemy.y, crit);
+
     if (crit) {
+      // 打击感: a critical hit holds the fight for a blink.
+      this.hitStop(28);
       const ring = this.add
         .circle(enemy.x, enemy.y, 10, 0xffd166, 0.3)
         .setDepth(8);
@@ -3475,38 +3552,22 @@ export class GameScene extends Phaser.Scene {
         duration: 230,
         onComplete: () => ring.destroy()
       });
-      this.spawnBurst(enemy.x, enemy.y, 0xffd166, 6);
+      this.spawnBurst(enemy.x, enemy.y, 0xffd166, 5);
     } else if (shotStyle !== 'explosive') {
       this.spawnBurst(enemy.x, enemy.y, shotColor, 3);
-    }
-
-    const tex = bullet.texture && bullet.texture.key;
-    const element = bullet.getData('element') || null;
-    if (tex === 'ice') playFx(this, enemy.x, enemy.y, 'fx-ice', 1.1);
-    else if (tex === 'beam' || tex === 'evo') playFx(this, enemy.x, enemy.y, 'fx-thunder', 1);
-    else if (tex === 'spike') playFx(this, enemy.x, enemy.y, 'fx-plant', 1);
-    else if (tex === 'disc' || tex === 'dart' || tex === 'lance' || tex === 'slug') {
-      playFx(this, enemy.x, enemy.y, 'fx-slash', 0.9, Math.random() * 6.28);
-    } else if (element === 'burn') {
-      playFx(this, enemy.x, enemy.y - 4, 'fx-fire', 0.9);
-    } else if (element === 'frost') {
-      playFx(this, enemy.x, enemy.y, 'fx-ice', 0.9);
-    } else if (element === 'poison') {
-      playFx(this, enemy.x, enemy.y, 'fx-plant', 0.9);
     }
 
     // A rocket bursts on impact and catches everything standing nearby.
     const splash = bullet.getData('splash') || 0;
     if (splash > 0) {
-      playFx(this, enemy.x, enemy.y, 'fx-explosion', Math.max(1.2, splash / 55));
-      playFx(this, enemy.x, enemy.y - 6, 'fx-fire', 1.2);
-      this.spawnBurst(enemy.x, enemy.y, 0xff9a3f, 9);
+      this.explosionFx(enemy.x, enemy.y, splash);
+      this.spawnBurst(enemy.x, enemy.y, 0xff9a3f, 8);
 
       for (const other of this.enemies.getChildren()) {
         if (other === enemy || !other.active) continue;
         const d = Phaser.Math.Distance.Between(enemy.x, enemy.y, other.x, other.y);
         if (d <= splash) {
-          this.damageEnemy(other, damage * 0.6, bullet.getData('element') || null);
+          this.damageEnemy(other, damage * 0.6, element);
         }
       }
       Sfx.mine(panFor(enemy.x, this.layout.width));
@@ -3536,9 +3597,179 @@ export class GameScene extends Phaser.Scene {
     // A hit that goes wrong must never take the whole run down with it: an
     // exception thrown inside a physics callback stops the game loop dead.
     try {
+      // 爪击: the enemy's claws rake the hero as the hit lands.
+      playFx(
+        this,
+        this.player.x,
+        this.player.y,
+        'fx-claw',
+        1.5,
+        Math.random() * 6.28
+      );
       this.hurt(enemy.getData('damage') || 8);
     } catch (error) {
       console.warn('Contact damage failed:', error);
+    }
+  }
+
+  // --------------------------------------------------------------- effects
+
+  /// 顿帧: the whole fight holds its breath for a blink on a heavy hit. The
+  /// physics world is paused and the frame loop steps over the fight until the
+  /// clock catches up, so a crit or a kill lands with weight instead of
+  /// sliding past.
+  hitStop(ms) {
+    if (!this.running || ms <= 0) return;
+    const until = this.time.now + ms;
+    if (until <= this.hitStopUntil) return;
+
+    this.hitStopUntil = until;
+    if (!this.physicsPaused && this.physics && this.physics.world) {
+      this.physicsPaused = true;
+      this.physics.world.pause();
+    }
+  }
+
+  /// 伤害数字: one floating number over the body that was hit — white for a
+  /// plain hit, gold for a crit, green while poison is feeding the damage and
+  /// orange for a burn tick. Capped, so a crowd hit never fills the screen.
+  damageNumber(x, y, amount, cause, enemy) {
+    if (!this.running) return;
+
+    const live = this.liveNumbers || 0;
+    if (live > 26) return;
+    // A burning crowd ticks every half second; past a handful the ticks stop
+    // printing numbers rather than pile them over every head.
+    if (cause === 'burn' && live > 10) return;
+
+    let color = '#ffffff';
+    if (cause === 'crit') color = '#ffe066';
+    else if (cause === 'burn') color = '#ff9a3f';
+    else if (cause === 'poison') color = '#8ff07a';
+    else if (
+      enemy &&
+      (enemy.getData('poisonUntil') || 0) > this.time.now &&
+      (enemy.getData('poisonStacks') || 0) > 0
+    ) {
+      color = '#8ff07a';
+    }
+
+    const value = Math.max(1, Math.round(amount));
+    const size = cause === 'crit' ? 17 : 13;
+    const scale = this.layout.uiScale;
+
+    this.liveNumbers = live + 1;
+    const label = this.add
+      .text(x + Phaser.Math.Between(-7, 7), y, String(value), {
+        fontFamily: FONT,
+        fontSize: `${Math.max(9, Math.round(size * scale))}px`,
+        color,
+        fontStyle: 'bold',
+        stroke: '#140b05',
+        strokeThickness: 3
+      })
+      .setOrigin(0.5)
+      .setDepth(30)
+      .setResolution(TEXT_RESOLUTION);
+
+    this.tweens.add({
+      targets: label,
+      y: label.y - 22 * scale,
+      alpha: 0,
+      duration: 460,
+      ease: 'Cubic.out',
+      onComplete: () => {
+        this.liveNumbers = Math.max(0, (this.liveNumbers || 1) - 1);
+        label.destroy();
+      }
+    });
+  }
+
+  /// 元素命中: the mark an element leaves the moment it lands — a lick of
+  /// flame for burn, a crystal with a drifting flake for frost, vines for
+  /// poison.
+  elementFxAt(x, y, element) {
+    if (element === 'burn') {
+      playFx(this, x, y - 4, 'fx-flam', 1.15);
+    } else if (element === 'frost') {
+      playFx(this, x, y, 'fx-ice', 1.1);
+      playFx(this, x + Phaser.Math.Between(-12, 12), y - 8, 'fx-flake', 1);
+    } else if (element === 'poison') {
+      playFx(this, x, y, 'fx-plant', 1.15);
+    }
+  }
+
+  /// 武器命中: the sheets a weapon's own hits leave, on top of the mark its
+  /// element lays. Every gun has its own list in WEAPON_HIT_FX; a crit adds a
+  /// spark, and a blade swings its arc rather than leaving a cut mark.
+  weaponHitFx(weaponKey, style, x, y, crit) {
+    let list = WEAPON_HIT_FX[weaponKey] || null;
+    if (!list) {
+      if (style === 'explosive') list = ['fx-explosion', 'fx-smoke-circle'];
+      else if (style === 'blade') list = ['fx-cut'];
+      else list = ['fx-spark'];
+    }
+
+    const fx = list.slice(0);
+    if (crit && fx.indexOf('fx-spark') === -1) fx.push('fx-spark');
+
+    for (let i = 0; i < fx.length; i++) {
+      const key = fx[i];
+      const scale = key === 'fx-explosion' ? 1.25 : key === 'fx-smoke-circle' ? 1.6 : 1.05;
+      const ox = i === 0 ? 0 : Phaser.Math.Between(-10, 10);
+      const oy = key === 'fx-smoke-circle' ? 4 : i === 0 ? 0 : Phaser.Math.Between(-8, 6);
+      const spin =
+        key === 'fx-cut' || key === 'fx-slash' || key === 'fx-spark'
+          ? Math.random() * 6.28
+          : 0;
+
+      playFx(this, x + ox, y + oy, key, scale, spin);
+    }
+  }
+
+  /// 爆炸: the blast sheet and its smoke behind it, scaled to the blast's own
+  /// radius, with a small shake and a blink of hit-stop so the hit is felt as
+  /// well as seen.
+  explosionFx(x, y, radius) {
+    const scale = Math.max(1.1, Math.min(2.4, radius / 45));
+    playFx(this, x, y, 'fx-explosion', scale);
+    playFx(this, x, y + 4, 'fx-smoke-circle', scale * 1.2);
+    this.cameras.main.shake(70, 0.0026);
+    this.hitStop(22);
+  }
+
+  /// 击杀粒子: the small burst a dead enemy leaves — leaves for the green
+  /// ones, sparks for the tricky ones, fire for the fast red ones, rock for the
+  /// heavy ones.
+  deathFxAt(enemy) {
+    const tex = enemy.getData('textureKey') || '';
+    let key = 'fx-particle-leaf';
+    if (tex === 'brute' || tex === 'elite') key = 'fx-particle-rock';
+    else if (tex === 'rusher' || tex === 'sprinter') key = 'fx-particle-fire';
+    else if (tex === 'caster') key = 'fx-particle-spark';
+
+    const big = (enemy.getData('gems') || 1) > 1;
+    playFx(this, enemy.x, enemy.y, key, big ? 2.4 : 1.6, Math.random() * 6.28);
+  }
+
+  /// 光环: 打嗝的冰块 and 荆棘刺甲 open a ring at the hero's feet and keep
+  /// it there for as long as one of them is carried.
+  updateAura() {
+    const on = !!(this.items && (this.items.frost || this.items.thorncoat));
+
+    if (on && !this.auraFx && this.textures.exists('fx-aura')) {
+      this.auraFx = this.add
+        .sprite(this.player.x, this.player.y + 12, 'fx-aura')
+        .setDepth(2)
+        .setAlpha(0.75);
+      this.auraFx.play('fx-aura-anim');
+    } else if (!on && this.auraFx) {
+      this.auraFx.destroy();
+      this.auraFx = null;
+    }
+
+    if (this.auraFx) {
+      this.auraFx.setPosition(this.player.x, this.player.y + 12);
     }
   }
 
@@ -3633,7 +3864,7 @@ export class GameScene extends Phaser.Scene {
           if (!enemy.active) return;
         }
 
-        this.damageEnemy(enemy, enemy.getData('burnTick') || 1);
+        this.damageEnemy(enemy, enemy.getData('burnTick') || 1, null, 'burn');
         if (!enemy.active) return;
       }
     }
@@ -3769,7 +4000,7 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  damageEnemy(enemy, amount, element = null) {
+  damageEnemy(enemy, amount, element = null, cause = null) {
     const s = this.state;
 
     if (s.lifesteal > 0) {
@@ -3802,6 +4033,11 @@ export class GameScene extends Phaser.Scene {
 
     const dealt =
       (slowed ? amount * (1 + (s.slowBonus || 0)) : amount) * rage * venom;
+
+    // 伤害数字: the number floats over the body that was hit, and the element
+    // the hit carried leaves its mark at the same spot.
+    this.damageNumber(enemy.x, enemy.y - 6, dealt, cause, enemy);
+    if (element) this.elementFxAt(enemy.x, enemy.y, element);
 
     const hp = (enemy.getData('hp') || 1) - dealt;
     if (hp <= 0) {
@@ -3912,6 +4148,18 @@ export class GameScene extends Phaser.Scene {
     const isBoss = enemy.getData('behaviour') === 'boss';
 
     this.spawnBurst(enemy.x, enemy.y, color, isBoss ? 24 : gems > 1 ? 13 : 7);
+
+    // 击杀特效: a boss rises as a spirit with smoke around it, an elite gets
+    // its own rock burst, and the rank and file scatter their little particles.
+    if (isBoss) {
+      playFx(this, enemy.x, enemy.y - 6, 'fx-spirit', 2.4);
+      playFx(this, enemy.x, enemy.y, 'fx-smoke', 2.2);
+    } else {
+      this.deathFxAt(enemy);
+    }
+
+    // 打击感: a heavy kill holds the fight for a blink.
+    this.hitStop(isBoss ? 110 : gems > 1 ? 55 : 0);
 
     // 连杀赏金: one more link in the chain, and a purse that grows with it.
     this.registerComboKill(enemy.x, enemy.y);
@@ -4170,7 +4418,12 @@ export class GameScene extends Phaser.Scene {
       this.levelsQueued = (this.levelsQueued || 0) + 1;
       haptic('level_up');
       Sfx.levelUp();
-      if (this.player) this.notify('升级', this.player.x, this.player.y - 10);
+      // 升级: a ring of light opens under the hero with a burst of sparks.
+      if (this.player) {
+        playFx(this, this.player.x, this.player.y + 8, 'fx-circle', 2.4);
+        playFx(this, this.player.x, this.player.y - 6, 'fx-spark', 1.4);
+        this.notify('升级', this.player.x, this.player.y - 10);
+      }
     }
   }
 
@@ -4910,6 +5163,11 @@ export class GameScene extends Phaser.Scene {
     boss.setData('bossName', def.name);
     boss.setData('bossColor', def.color);
     this.spawnBurst(boss.x, boss.y, def.color, 16);
+    // 首领出场: a spirit rises with smoke around it and the whole arena gives
+    // a shiver, so the arrival is felt before the first shot is fired.
+    playFx(this, boss.x, boss.y - 12, 'fx-spirit', 3.2);
+    playFx(this, boss.x, boss.y, 'fx-smoke', 3);
+    this.cameras.main.shake(240, 0.005);
     haptic('impact');
     Sfx.boss();
   }
@@ -5260,6 +5518,9 @@ export class GameScene extends Phaser.Scene {
     const damage = Math.max(2, this.state.maxHp * 0.06);
     const player = this.player;
 
+    // 护盾: the plate opens in a blue shield as the hit is thrown back.
+    playFx(this, player.x, player.y, 'fx-shield', 2.2);
+
     const ring = this.add
       .circle(player.x, player.y, radius, 0xffd166, 0.18)
       .setDepth(5);
@@ -5280,6 +5541,9 @@ export class GameScene extends Phaser.Scene {
 
   /// 荆棘刺甲: the hit is paid back to every enemy on screen, in full.
   thornCoatBurst(damage) {
+    // 护盾: the thorns open as a blue shield across the whole screen.
+    playFx(this, this.player.x, this.player.y, 'fx-shield', 3.2);
+
     const ring = this.add
       .circle(this.player.x, this.player.y, 34, 0xff5a72, 0.2)
       .setDepth(5);
@@ -5844,11 +6108,20 @@ export class GameScene extends Phaser.Scene {
     this.weaponChoice = null;
 
     this.drawWeaponSlots();
+    // 进化: the same ring and spark marks the evolved gun landing in its slot.
+    this.evolveFx();
     Sfx.levelUp();
     haptic('level_up');
 
     this.announceAchievements(recordAchievement({ evolved: 1 }));
     return true;
+  }
+
+  /// 合成进化光圈: the ring of light and its sparks over the hero.
+  evolveFx() {
+    if (!this.player) return;
+    playFx(this, this.player.x, this.player.y + 8, 'fx-circle', 2.8);
+    playFx(this, this.player.x, this.player.y - 6, 'fx-spark', 1.6);
   }
 
   skipWeaponPick() {
@@ -6101,6 +6374,8 @@ export class GameScene extends Phaser.Scene {
     this.cooldowns = [];
     this.drawWeaponSlots();
     this.flashSlot(a);
+    // 合成: the same ring and spark as a level-up marks the gun's new tier.
+    this.evolveFx();
     Sfx.levelUp();
     haptic('level_up');
     return true;
