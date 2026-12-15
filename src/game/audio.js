@@ -276,6 +276,21 @@ export const Sfx = {
     tone({ freq: 1568, type: 'square', dur: 0.06, vol: 0.03, at: 0.05, pan });
   },
 
+  /// 连杀赏金 milestone: twenty or fifty kills in a row. A shower of bright
+  /// coin chimes tumbling down the scale — a jackpot, never a siren.
+  coinRain() {
+    if (!A.ctx || clock() - (A.rainAt || 0) < 0.8) return;
+    A.rainAt = clock();
+
+    for (let i = 0; i < 9; i++) {
+      const freq = 1568 + (i % 3) * 330 - i * 48;
+      const at = i * 0.055;
+      tone({ freq, type: 'square', dur: 0.07, vol: 0.032 - i * 0.002, at });
+      tone({ freq: freq * 1.5, type: 'sine', dur: 0.09, vol: 0.016, at: at + 0.01 });
+    }
+    noise({ dur: 0.5, vol: 0.02, filter: 6200, type: 'highpass' });
+  },
+
   gem(pan = 0) {
     if (!A.ctx || clock() - (A.gemAt || 0) < 0.05) return;
     A.gemAt = clock();

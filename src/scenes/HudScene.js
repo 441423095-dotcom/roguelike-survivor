@@ -11,6 +11,10 @@ import { initAudio, startMusic, Sfx } from '../game/audio.js';
 import { openStatsPanel } from '../ui/statsPanel.js';
 import { applyCameraZoom, viewSize } from '../ui/view.js';
 
+// 连杀赏金: the chain closes three seconds after the last kill, and the
+// HUD drains the line over exactly that long.
+const COMBO_WINDOW = 3000;
+
 export class HudScene extends Phaser.Scene {
   constructor() {
     super('Hud');
@@ -105,9 +109,99 @@ export class HudScene extends Phaser.Scene {
     for (const item of this.bossItems) item.setVisible(false);
     this.bossShown = false;
 
+    this.buildCombo();
     this.buildDangerLayer();
     this.buildPauseLayer();
     sharpenText(this);
+  }
+
+  /// 连杀赏金: one thin neon line tucked under the boss bar, with the chain
+  /// count and the coin bonus over it. It only shows while a chain is running.
+  buildCombo() {
+    const L = this.layout;
+    const s = L.uiScale;
+    const hud = hudGeometry(L);
+    const bossBarH = Math.max(10, Math.round(12 * s));
+    const y =
+      hud.timerY + hud.timerH + 14 + bossBarH + Math.round(22 * s);
+
+    this.comboY = y;
+    this.comboW = Math.min(L.width - 120 * s, Math.round(210 * s));
+    this.comboH = Math.max(2, Math.round(2.5 * s));
+    this.comboShown = 0;
+
+    this.comboGfx = this.add.graphics().setDepth(2);
+    this.comboText = this.add
+      .text(L.width / 2, y - Math.round(8 * s), '', {
+        fontFamily: FONT,
+        fontSize: `${Math.round(12 * s)}px`,
+        color: COLORS.goldHex,
+        fontStyle: 'bold'
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(3)
+      .setAlpha(0);
+  }
+
+  /// The chain bar, read live off the run: the line drains as the three-second
+  /// window closes, and it flares for a moment after a twenty or fifty burst.
+  updateCombo(run) {
+    const g = this.comboGfx;
+    const text = this.comboText;
+    if (!g || !text) return;
+
+    const busy =
+      !run.running || run.shopOpen || run.choiceOpen || run.pausedByUser;
+    const combo = busy ? 0 : run.combo || 0;
+
+    if (combo <= 0) {
+      if (this.comboShown !== 0) {
+        this.comboShown = 0;
+        g.clear();
+        text.setAlpha(0);
+        text.setText('');
+        text.setScale(1);
+      }
+      return;
+    }
+
+    const now = run.time.now;
+    const bonus = Math.min(100, Math.floor(combo / 5) * 10);
+
+    if (this.comboShown !== combo) {
+      this.comboShown = combo;
+      text.setText(`连杀 ${combo} · 金币 +${bonus}%`);
+      text.setAlpha(1);
+    }
+
+    // The milestone flare: twenty or fifty kills in a row lights the line up.
+    const burst = Math.max(0, 1 - (now - (run.comboBurstAt || 0)) / 600);
+    text.setScale(1 + 0.22 * burst);
+
+    const left = Math.max(0, (run.comboUntil || 0) - now);
+    const frac = Math.max(0, Math.min(1, left / COMBO_WINDOW));
+
+    const w = this.comboW;
+    const h = this.comboH;
+    const x = (this.layout.width - w) / 2;
+    const y = this.comboY;
+
+    g.clear();
+    // The track, a dim hairline, then the glow and the bright line on top.
+    g.fillStyle(0x1d2a3a, 0.6);
+    g.fillRect(x, y, w, h);
+
+    g.fillStyle(0x39e6cd, 0.16 + 0.22 * burst);
+    g.fillRect(x - 2, y - h, w + 4, h * 3);
+
+    g.fillStyle(0x39e6cd, 0.92);
+    g.fillRect(x, y, Math.max(0.0001, w * frac), h);
+
+    // A bright head on the line while the window is still open.
+    if (frac > 0.01) {
+      g.fillStyle(0xffffff, 0.75 + 0.25 * burst);
+      g.fillRect(x + w * frac - 2, y - h, 3, h * 3);
+    }
   }
 
   /// 濒死警告: a red rim that hugs the screen edges. It is a whisper below 30%
@@ -405,6 +499,7 @@ export class HudScene extends Phaser.Scene {
     if (!run || !run.state) return;
 
     this.updateBossBar(run);
+    this.updateCombo(run);
     this.updateDanger(run);
     this.setPausedFlag(!!run.pausedByUser);
   }

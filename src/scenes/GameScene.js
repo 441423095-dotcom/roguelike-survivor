@@ -63,6 +63,8 @@ import { DPR, applyCameraZoom, viewSize } from '../ui/view.js';
 
 const BLINK_COOLDOWN = 4000;
 const BLINK_INVULN = 900;
+// 连杀赏金: a chain closes after three seconds without a kill.
+const COMBO_WINDOW = 3000;
 
 export class GameScene extends Phaser.Scene {
   constructor() {
@@ -106,6 +108,11 @@ export class GameScene extends Phaser.Scene {
     // The dev switch: two tiny test buttons in the corner, off by default.
     this.cheatMode = false;
     this.cheatItems = [];
+    // 连杀赏金: how many kills in a row, when the window closes, and when the
+    // last milestone burst (twenty and fifty) went off.
+    this.combo = 0;
+    this.comboUntil = 0;
+    this.comboBurstAt = 0;
     this.weaponChoice = null;
     this.pausedByUser = false;
     this.running = true;
@@ -969,6 +976,9 @@ export class GameScene extends Phaser.Scene {
 
     // The i-frames of the last hit burn down here, a frame at a time.
     if (this.invulnLeft > 0) this.invulnLeft = Math.max(0, this.invulnLeft - dt);
+
+    // 连杀赏金: the chain closes itself after three seconds without a kill.
+    if (this.combo > 0 && this.time.now > this.comboUntil) this.resetCombo();
 
     // Death is a fact, not an event belonging to one code path: whatever route
     // the damage came by, a run that reaches zero health ends right here.
@@ -3578,6 +3588,67 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  // ---------------------------------------------------------------- combo
+
+  /// 连杀赏金: a kill inside the three-second window extends the chain; the
+  /// twentieth and the fiftieth in a row burst a ring of coins around the body.
+  registerComboKill(x, y) {
+    const now = this.time.now;
+    this.combo = now <= this.comboUntil ? (this.combo || 0) + 1 : 1;
+    this.comboUntil = now + COMBO_WINDOW;
+
+    if (this.combo === 20 || this.combo === 50) {
+      this.comboBurstAt = now;
+      this.coinRain(x, y);
+    }
+  }
+
+  /// What the chain is worth on a coin drop: +10% for every five kills, capped
+  /// at +100%.
+  comboCoinBonus() {
+    return 1 + Math.min(1, 0.1 * Math.floor((this.combo || 0) / 5));
+  }
+
+  resetCombo() {
+    this.combo = 0;
+    this.comboUntil = 0;
+  }
+
+  /// 连杀赏金 milestone: coins burst out in a ring around the corpse.
+  coinRain(x, y) {
+    const count = 18;
+    const value =
+      (this.state.coinMult || 1) *
+      this.difficulty.coin *
+      this.comboCoinBonus();
+    const field = this.layout.field;
+    const top = (this.safeTop || 0) + 26;
+
+    const ring = this.add.circle(x, y, 26, 0xffd166, 0.3).setDepth(2);
+    this.tweens.add({
+      targets: ring,
+      scale: 6,
+      alpha: 0,
+      duration: 420,
+      onComplete: () => ring.destroy()
+    });
+
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2;
+      const r = 78 + Math.random() * 34;
+      const cx = Phaser.Math.Clamp(x + Math.cos(angle) * r, 24, field.width - 24);
+      const cy = Phaser.Math.Clamp(
+        y + Math.sin(angle) * r,
+        top,
+        field.height - 24
+      );
+      this.dropCoin(cx, cy, 6, value);
+    }
+
+    Sfx.coinRain();
+    haptic('wave_clear');
+  }
+
   killEnemy(enemy) {
     if (!enemy.active) return;
 
@@ -3587,6 +3658,9 @@ export class GameScene extends Phaser.Scene {
     const isBoss = enemy.getData('behaviour') === 'boss';
 
     this.spawnBurst(enemy.x, enemy.y, color, isBoss ? 24 : gems > 1 ? 13 : 7);
+
+    // 连杀赏金: one more link in the chain, and a purse that grows with it.
+    this.registerComboKill(enemy.x, enemy.y);
 
     // The elite leaves a fistful of shards where it fell.
     for (let i = 0; i < gems; i++) {
@@ -3602,9 +3676,12 @@ export class GameScene extends Phaser.Scene {
         ? 1
         : enemy.getData('coinChance');
     if (Math.random() < coinChance) {
-      // 生锈的硬币 doubles what every corpse pays out, and a hard run pays a
-      // little more on top of that.
-      const value = (this.state.coinMult || 1) * this.difficulty.coin;
+      // 生锈的硬币 doubles what every corpse pays out, 连杀赏金 lifts it with
+      // the chain, and a hard run pays a little more on top of that.
+      const value =
+        (this.state.coinMult || 1) *
+        this.difficulty.coin *
+        this.comboCoinBonus();
       for (let i = 0; i < coins; i++) {
         if (this.coinsDropped >= this.coinBudget) break;
         this.dropCoin(enemy.x, enemy.y, 8 + i * 4, value);
@@ -3863,6 +3940,8 @@ export class GameScene extends Phaser.Scene {
       Math.max(0.01, amount) * (1 - armour) * (this.damageTakenMult || 1);
 
     s.hp = Math.max(0, s.hp - taken);
+    // A hit breaks the chain: the bounty is only for a clean run of kills.
+    this.resetCombo();
     // A broken number is a death sentence the wrong way round: never let a bad
     // stat leave the bar sitting on a value that is neither alive nor dead.
     if (!Number.isFinite(s.hp)) s.hp = 0;
@@ -3955,6 +4034,8 @@ export class GameScene extends Phaser.Scene {
     this.coinsDropped = 0;
 
     this.waveEnding = false;
+    // A fresh wave starts with no chain running: the bounty is per wave.
+    this.resetCombo();
 
     if (this.spawnTimer) {
       this.spawnTimer.remove();
@@ -4365,7 +4446,10 @@ export class GameScene extends Phaser.Scene {
 
     // The wave pays out its remaining coin budget at the player's feet, so the
     // income for a wave is steady no matter how many enemies showed up.
-    const value = (this.state.coinMult || 1) * this.difficulty.coin;
+    const value =
+      (this.state.coinMult || 1) *
+      this.difficulty.coin *
+      this.comboCoinBonus();
     const remaining = Math.max(0, this.coinBudget - this.coinsDropped);
 
     if (remaining > 0) {
