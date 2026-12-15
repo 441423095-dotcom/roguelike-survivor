@@ -10,8 +10,22 @@ import { NINJA_SHEETS, NINJA_IMAGES } from './ninja-assets.js';
 import { FX_LIBRARY } from './fx-library.js';
 import { ACTOR_LIBRARY } from './actor-library.js';
 import { ITEM_LIBRARY } from './item-library.js';
+import { UI_LIBRARY } from './ui-library.js';
 import { ITEM_POOL } from '../game/passives.js';
 import { WEAPONS } from '../game/weapons.js';
+import { TILESET_KEYS } from '../game/village.js';
+
+// 地图素材: the five ui-library tilesets the village map is painted from.
+const TILESET_IMAGE_KEYS = {
+  'ts-floor': 'floor',
+  'ts-house': 'house',
+  'ts-nature': 'nature',
+  'ts-water': 'water',
+  'ts-field': 'field'
+};
+
+const UI_BY_NAME = {};
+for (const entry of UI_LIBRARY) UI_BY_NAME[entry.name] = entry;
 
 // 第三期: the code-drawn projectiles, item emoji icons and floor drops are
 // retired — every one of them now comes from item-library or fx-library.
@@ -163,6 +177,15 @@ export function preloadTextures(scene) {
     if (key.startsWith('item-')) continue;
     if (RETIRED_IMAGES.includes(key)) continue;
     scene.load.image(key, data);
+  }
+  // 地图: the tileset pictures the village map is painted from.
+  for (const [key, which] of Object.entries(TILESET_IMAGE_KEYS)) {
+    const entry = UI_BY_NAME[TILESET_KEYS[which]];
+    if (!entry) {
+      console.warn(`Tileset missing: ${TILESET_KEYS[which]}`);
+      continue;
+    }
+    scene.load.image(key, entry.data);
   }
   // 图标 and 掉落物: only the item-library pictures the game names are loaded.
   for (const [key, name] of Object.entries(ITEM_ICON_SHEETS)) {

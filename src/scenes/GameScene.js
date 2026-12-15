@@ -68,6 +68,7 @@ import {
   ENDLESS_FROM
 } from '../game/enemies.js';
 import { schoolTiers } from '../game/schools.js';
+import { worldSize, pickTiles, buildVillage, paintVillage } from '../game/village.js';
 import { haptic } from '../haptics.js';
 import { playWalk, playFx } from '../art/textures.js';
 import { DPR, applyCameraZoom, viewSize } from '../ui/view.js';
@@ -156,6 +157,14 @@ export class GameScene extends Phaser.Scene {
       viewSize(this).width,
       viewSize(this).height
     );
+
+    // 扩大场地: the village is three screens wide and three screens tall.
+    const view = viewSize(this);
+    this.world = worldSize(view.width, view.height);
+    this.worldSeed = 20261215;
+    this.village = null;
+    this.mapImage = null;
+    this.blockers = null;
 
     const saved = loadProgress();
     this.character = getCharacter(saved.character);
@@ -375,8 +384,21 @@ export class GameScene extends Phaser.Scene {
 
     this.cameras.main.setBackgroundColor(0x6b4f30);
 
+    // HUD layers that live in GameScene stick to the camera while it follows
+    // the hero across the village.
+    this.slotGfx = this.add.graphics().setDepth(21).setScrollFactor(0);
+    this.itemGfx = this.add.graphics().setDepth(21).setScrollFactor(0);
+    this.mergeGfx = this.add.graphics().setDepth(21).setScrollFactor(0);
+    this.slotIcons = [];
+    this.itemIcons = [];
+    this.slotPositions = [];
+    this.itemPositions = {};
+    this.arrowGfx = this.add.graphics().setDepth(24).setScrollFactor(0);
+    this.minimapGfx = this.add.graphics().setDepth(25).setScrollFactor(0);
+
     this.buildWorld();
     this.buildPlayer();
+    this.setupCamera();
     this.buildAccessories();
     this.buildGroups();
     this.buildControls();
@@ -422,65 +444,170 @@ export class GameScene extends Phaser.Scene {
   // ---------------------------------------------------------------- arena
 
   buildWorld() {
-    const field = this.layout.field;
+    const W = this.world;
 
-    this.floor = this.add
-      .tileSprite(0, 0, field.width, field.height, 'floor')
-      .setOrigin(0, 0)
-      .setDepth(-20);
+    this.rebuildMap();
+    this.physics.world.setBounds(0, 0, W.width, W.height);
 
-    // Village-field dressing: trees and rocks around the edges, grass tufts
-    // and bushes scattered through. Purely visual, no collision.
-    const decorKeys = ['decor-grass', 'decor-bush', 'decor-plant', 'decor-rock'];
-    let seed = 1234567;
-    const rand = () => {
-      seed = (seed * 1103515245 + 12345) % 2147483648;
-      return seed / 2147483648;
-    };
-    for (let i = 0; i < 16; i++) {
-      const key = decorKeys[Math.floor(rand() * decorKeys.length)];
-      this.add
-        .image(rand() * field.width, rand() * field.height, key)
-        .setDepth(-19)
-        .setAlpha(0.55);
-    }
-    const treeKeys = ['decor-tree', 'decor-pine', 'decor-tree2'];
-    for (let i = 0; i < 6; i++) {
-      const edge = i % 4;
-      const t = rand();
-      const x = edge === 0 ? 30 : edge === 1 ? field.width - 30 : t * field.width;
-      const y = edge === 2 ? 30 : edge === 3 ? field.height - 30 : t * field.height;
-      this.add
-        .image(x, y, treeKeys[i % treeKeys.length])
-        .setDepth(-18)
-        .setScale(0.8)
-        .setAlpha(0.9);
-    }
-
-    this.border = this.add.graphics().setDepth(-10);
-    this.drawBorder();
-    this.buildAmbiance();
-
-    // The whole arena is walkable left to right; the only floor is the bottom
-    // of the top HUD, so nobody ever hides under it.
+    // The HUD strip is a screen overlay, so its height is kept only as a
+    // measure for the camera-fixed pieces (banner, arrows, minimap).
     const hud = hudGeometry(this.layout);
     this.safeTop = hud.safeTop;
 
-    this.physics.world.setBounds(
-      0,
-      this.safeTop,
-      Math.max(40, this.layout.width),
-      Math.max(40, this.layout.height - this.safeTop)
-    );
+    // The floor and the border are painted into the map now; these stand-ins
+    // only absorb the resize pass's old calls.
+    this.floor = { setSize() {} };
+    this.border = new Proxy({}, { get: () => () => {} });
   }
 
-  /// The arena's quiet atmosphere: a whisper of neon at the edges, extremely
-  /// faint scan lines drifting down and a slow scroll on the floor pattern.
-  /// Everything stays below the fight (depth -9) and at a few percent opacity,
-  /// so the middle of the field is still black and nothing fights the player's
-  /// eye for a monster or a bullet.
+  /// 预渲染: paints the village once into a canvas texture and lays it as one
+  /// image under the fight, so the map costs nothing per frame.
+  rebuildMap() {
+    const W = this.world;
+    if (this.mapImage) {
+      this.mapImage.destroy();
+      this.mapImage = null;
+    }
+    if (this.textures.exists('arena-map')) this.textures.remove('arena-map');
+
+    const get = (key) => {
+      if (!this.textures.exists(key)) return null;
+      return this.textures.get(key).getSourceImage();
+    };
+    const tiles = pickTiles({
+      floor: get('ts-floor'),
+      house: get('ts-house'),
+      nature: get('ts-nature'),
+      water: get('ts-water'),
+      field: get('ts-field')
+    });
+    this.village = buildVillage(W.width, W.height, this.worldSeed);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = W.width;
+    canvas.height = W.height;
+    paintVillage(canvas, this.village, tiles);
+    this.textures.addCanvas('arena-map', canvas);
+    this.mapImage = this.add
+      .image(0, 0, 'arena-map')
+      .setOrigin(0, 0)
+      .setDepth(-20);
+  }
+
+  /// 镜头: the camera follows the hero across the whole village and never shows
+  /// what lies outside it.
+  setupCamera() {
+    const cam = this.cameras.main;
+    const W = this.world;
+    cam.setBounds(0, 0, W.width, W.height);
+    cam.startFollow(this.player, true, 0.14, 0.14);
+    cam.centerOn(this.player.x, this.player.y);
+  }
+
+  /// 障碍物: houses, bamboo, the pond and the fences become static bodies, so
+  /// the hero, the horde and the shots all stop at them.
+  buildBlockers() {
+    if (this.blockers) {
+      this.blockers.clear(true, true);
+    } else {
+      this.blockers = this.physics.add.staticGroup();
+      this.physics.add.collider(this.player, this.blockers);
+      this.physics.add.collider(this.enemies, this.blockers);
+      this.physics.add.overlap(
+        this.bullets,
+        this.blockers,
+        this.onBulletBlock,
+        undefined,
+        this
+      );
+    }
+    if (!this.village) return;
+
+    for (const o of this.village.obstacles) {
+      const zone = this.add.zone(o.x, o.y, o.w, o.h);
+      this.physics.add.existing(zone, true);
+      this.blockers.add(zone);
+    }
+  }
+
+  onBulletBlock(bullet) {
+    if (!bullet || !bullet.active || bullet === this.player) return;
+    this.spawnBurst(bullet.x, bullet.y, bullet.getData('color') || 0xfff3d6, 3);
+    this.kill(bullet);
+  }
+
+  /// Whether a point with a given radius falls inside any obstacle.
+  isBlocked(x, y, radius = 12) {
+    const W = this.world;
+    if (x < 20 + radius || y < 20 + radius) return true;
+    if (x > W.width - 20 - radius || y > W.height - 20 - radius) return true;
+    if (!this.village) return false;
+    for (const o of this.village.obstacles) {
+      if (
+        Math.abs(x - o.x) < o.w / 2 + radius &&
+        Math.abs(y - o.y) < o.h / 2 + radius
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// 刷怪: a point just outside what the camera shows, inside the village and
+  /// clear of every obstacle, so the horde walks in from off screen.
+  spawnPoint(radius = 12) {
+    const W = this.world;
+    const view = this.viewRect();
+    const cx = view.x + view.w / 2;
+    const cy = view.y + view.h / 2;
+    const hw = view.w / 2 + 34;
+    const hh = view.h / 2 + 34;
+
+    for (let i = 0; i < 10; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const tx = Math.abs(ca) > 0.001 ? hw / Math.abs(ca) : 1e6;
+      const ty = Math.abs(sa) > 0.001 ? hh / Math.abs(sa) : 1e6;
+      const d = Math.min(tx, ty) + Math.random() * 90;
+      const x = Phaser.Math.Clamp(cx + ca * d, 24 + radius, W.width - 24 - radius);
+      const y = Phaser.Math.Clamp(cy + sa * d, 24 + radius, W.height - 24 - radius);
+      const onScreen =
+        x > view.x - 16 &&
+        x < view.x + view.w + 16 &&
+        y > view.y - 16 &&
+        y < view.y + view.h + 16;
+      if (onScreen) continue;
+      if (this.isBlocked(x, y, radius)) continue;
+      return { x, y };
+    }
+
+    const x = Phaser.Math.Clamp(
+      cx + (Math.random() < 0.5 ? -1 : 1) * (hw + 50),
+      28,
+      W.width - 28
+    );
+    const y = Phaser.Math.Clamp(
+      cy + (Math.random() < 0.5 ? -1 : 1) * (hh + 50),
+      28,
+      W.height - 28
+    );
+    return { x, y };
+  }
+
+  /// What the camera is showing, in world units.
+  viewRect() {
+    const W = this.world;
+    const view = viewSize(this);
+    const cam = this.cameras.main;
+    const x = Phaser.Math.Clamp(cam.scrollX, 0, Math.max(0, W.width - view.width));
+    const y = Phaser.Math.Clamp(cam.scrollY, 0, Math.max(0, W.height - view.height));
+    return { x, y, w: view.width, h: view.height };
+  }
+
+  /// The arena's quiet atmosphere: the village itself carries the mood now.
   buildAmbiance() {
-    // The grass field and its trees carry the mood now; no neon overlay.
+    // The grass village and its houses carry the mood now; no neon overlay.
   }
 
   drawBorder() {
@@ -516,22 +643,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   buildPlayer() {
-    const field = this.layout.field;
+    const cx = this.world.width / 2;
+    const cy = this.world.height / 2;
 
     this.shadow = this.add
-      .ellipse(
-        field.centerX,
-        field.centerY + 11,
-        22,
-        9,
-        0x000000,
-        0.35
-      )
+      .ellipse(cx, cy + 11, 22, 9, 0x000000, 0.35)
       .setDepth(1);
 
     this.player = this.physics.add.sprite(
-      field.centerX,
-      field.centerY,
+      cx,
+      cy,
       this.character.texture
     );
     this.player.setDepth(12);
@@ -655,6 +776,7 @@ export class GameScene extends Phaser.Scene {
       undefined,
       this
     );
+    this.buildBlockers();
   }
 
   // ------------------------------------------------------------- controls
@@ -672,6 +794,9 @@ export class GameScene extends Phaser.Scene {
       .setDepth(20)
       .setTint(0xf5dfae);
 
+    this.dashGfx.setScrollFactor(0);
+    this.dashRing.setScrollFactor(0);
+    this.dashIcon.setScrollFactor(0);
     this.buttonPressed = false;
     this.buttonPointer = null;
 
@@ -1039,6 +1164,7 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(-5);
     this.topBarItems.push(this.timerBack, this.timerFill);
+    for (const item of this.topBarItems) item.setScrollFactor(0);
 
     sharpenText(this);
   }
@@ -1174,6 +1300,8 @@ export class GameScene extends Phaser.Scene {
 
     this.drawFlashButton();
     this.updateTopBar();
+    this.drawDropArrows();
+    this.drawMinimap();
     this.updateAura();
 
     this.shadow.setPosition(this.player.x, this.player.y + 11);
@@ -2242,7 +2370,7 @@ export class GameScene extends Phaser.Scene {
     boss.setData('actionTimer', timer);
     if (timer > 0) return;
 
-    const field = this.layout.field;
+    const field = this.world;
     const tx = Phaser.Math.Clamp(
       this.player.x,
       34,
@@ -2250,8 +2378,8 @@ export class GameScene extends Phaser.Scene {
     );
     const ty = Phaser.Math.Clamp(
       this.player.y,
-      this.safeTop + 34,
-      Math.max(this.safeTop + 34, field.height - 34)
+      34,
+      Math.max(34, field.height - 34)
     );
 
     boss.setData('slamX', tx);
@@ -2358,7 +2486,7 @@ export class GameScene extends Phaser.Scene {
     const x = boss.x;
     const y = boss.y;
     const color = boss.getData('bossColor') || 0x6fd0ff;
-    const field = this.layout.field;
+    const field = this.world;
     let spawned = 0;
 
     if (def) {
@@ -2371,8 +2499,8 @@ export class GameScene extends Phaser.Scene {
         );
         const sy = Phaser.Math.Clamp(
           y + Math.sin(a) * 46,
-          this.safeTop + 24,
-          Math.max(this.safeTop + 24, field.height - 24)
+          24,
+          Math.max(24, field.height - 24)
         );
 
         markDiscovered('minislime');
@@ -2995,10 +3123,15 @@ export class GameScene extends Phaser.Scene {
   /// 封印壶: a seal opens at a random spot, drags the horde in, then pops. The
   /// seal itself is the item-library picture of the gourd, spinning in place.
   spawnBlackhole() {
-    const x = Phaser.Math.Between(70, Math.max(80, this.layout.width - 70));
-    const y = Phaser.Math.Between(
-      this.safeTop + 70,
-      Math.max(this.safeTop + 80, this.layout.height - 70)
+    const x = Phaser.Math.Clamp(
+      this.player.x + Phaser.Math.Between(-120, 120),
+      70,
+      Math.max(80, this.world.width - 70)
+    );
+    const y = Phaser.Math.Clamp(
+      this.player.y + Phaser.Math.Between(-120, 120),
+      70,
+      Math.max(80, this.world.height - 70)
     );
 
     const sprite = this.add
@@ -3424,8 +3557,8 @@ export class GameScene extends Phaser.Scene {
     if (stacks <= 0) return;
 
     // 召唤流 4 件 adds a lantern to the ring; 固定炮塔's own stacks still cap.
+    const field = this.world;
     const count = Math.min(2, stacks) + (this.schoolTier('summon') >= 4 ? 1 : 0);
-    const field = this.layout.field;
     const base = Math.random() * Math.PI * 2;
 
     for (let i = 0; i < count; i++) {
@@ -5157,12 +5290,15 @@ export class GameScene extends Phaser.Scene {
   /// A heart on the floor: the item-library heart picture, breathing as it
   /// waits, where the code-drawn green cross used to stand.
   dropHeart() {
-    const field = this.layout.field;
-    const top = (this.safeTop || 0) + 50;
-    const x = Phaser.Math.Between(40, Math.max(50, field.width - 40));
-    const y = Phaser.Math.Between(
-      top,
-      Math.max(this.safeTop + 60, field.height - 70)
+    const x = Phaser.Math.Clamp(
+      this.player.x + Phaser.Math.Between(-220, 220),
+      40,
+      Math.max(50, this.world.width - 40)
+    );
+    const y = Phaser.Math.Clamp(
+      this.player.y + Phaser.Math.Between(-220, 220),
+      40,
+      Math.max(50, this.world.height - 40)
     );
 
     const heart = this.add
@@ -5439,19 +5575,10 @@ export class GameScene extends Phaser.Scene {
     const edge = Phaser.Math.Between(0, 3);
     let x = 0;
     let y = 0;
-
-    if (edge === 0) {
-      x = Phaser.Math.Between(30, field.width - 30);
-      y = this.safeTop + def.radius + 6;
-    } else if (edge === 1) {
-      x = field.width - def.radius - 14;
-      y = Phaser.Math.Between(30, field.height - 30);
-    } else if (edge === 2) {
-      x = Phaser.Math.Between(30, field.width - 30);
-      y = field.height - def.radius - 14;
-    } else {
-      x = def.radius + 14;
-      y = Phaser.Math.Between(30, field.height - 30);
+    {
+      const p = this.spawnPoint(def.radius || 12);
+      x = p.x;
+      y = p.y;
     }
 
     this.makeEnemy(def, x, y);
@@ -5461,15 +5588,15 @@ export class GameScene extends Phaser.Scene {
   /// hovers just off the floor inside a blinking frame, and waits to be walked
   /// onto. No light column: all the glow belongs to the box itself.
   spawnChest(x, y) {
-    const field = this.layout.field;
-    const cx = x === undefined ? field.centerX : x;
-    const cy =
-      y === undefined
-        ? Phaser.Math.Between(
-            this.safeTop + 90,
-            Math.max(this.safeTop + 100, field.height - 90)
-          )
-        : y;
+    const W = this.world;
+    let cx = x;
+    let cy = y;
+    if (cx === undefined || cy === undefined) {
+      const a = Math.random() * Math.PI * 2;
+      const d = 90 + Math.random() * 150;
+      cx = Phaser.Math.Clamp(this.player.x + Math.cos(a) * d, 60, W.width - 60);
+      cy = Phaser.Math.Clamp(this.player.y + Math.sin(a) * d, 60, W.height - 60);
+    }
 
     const chest = this.add
       .image(cx, cy, 'pick-chest')
@@ -5625,7 +5752,8 @@ export class GameScene extends Phaser.Scene {
         }
       })
       .setOrigin(0.5)
-      .setDepth(30);
+      .setDepth(30)
+      .setScrollFactor(0);
 
     this.tweens.add({
       targets: label,
@@ -5948,19 +6076,10 @@ export class GameScene extends Phaser.Scene {
     const edge = Phaser.Math.Between(0, 3);
     let x = 0;
     let y = 0;
-
-    if (edge === 0) {
-      x = Phaser.Math.Between(30, field.width - 30);
-      y = this.safeTop + def.radius + 6;
-    } else if (edge === 1) {
-      x = field.width - def.radius - 14;
-      y = Phaser.Math.Between(30, field.height - 30);
-    } else if (edge === 2) {
-      x = Phaser.Math.Between(30, field.width - 30);
-      y = field.height - def.radius - 14;
-    } else {
-      x = def.radius + 14;
-      y = Phaser.Math.Between(30, field.height - 30);
+    {
+      const p = this.spawnPoint(def.radius || 12);
+      x = p.x;
+      y = p.y;
     }
 
     this.makeEnemy(def, x, y);
@@ -5976,11 +6095,11 @@ export class GameScene extends Phaser.Scene {
 
     markDiscovered('boss');
 
-    const field = this.layout.field;
+    const view = this.viewRect();
     const boss = this.makeEnemy(
       def,
-      field.centerX,
-      Math.max(this.safeTop + 60, field.height * 0.22)
+      Phaser.Math.Clamp(view.x + view.w / 2, 60, this.world.width - 60),
+      Phaser.Math.Clamp(view.y + 70, 60, this.world.height - 60)
     );
     if (!boss) return;
 
@@ -6007,25 +6126,9 @@ export class GameScene extends Phaser.Scene {
   /// uses the ordinary chase AI, so it never touches the boss bar, the boss
   /// phase or the boss ceremony — it is just a very large, very rich monster.
   spawnRecalledBoss(def) {
-    const field = this.layout.field;
-    const edge = Phaser.Math.Between(0, 3);
-
-    let x;
-    let y;
-
-    if (edge === 0) {
-      x = Phaser.Math.Between(40, field.width - 40);
-      y = this.safeTop + 40;
-    } else if (edge === 1) {
-      x = field.width - 40;
-      y = Phaser.Math.Between(this.safeTop + 40, field.height - 40);
-    } else if (edge === 2) {
-      x = Phaser.Math.Between(40, field.width - 40);
-      y = field.height - 40;
-    } else {
-      x = 40;
-      y = Phaser.Math.Between(this.safeTop + 40, field.height - 40);
-    }
+    const p = this.spawnPoint(30);
+    const x = p.x;
+    const y = p.y;
 
     const boss = this.makeEnemy(def, x, y);
     if (!boss) return;
@@ -6729,7 +6832,7 @@ export class GameScene extends Phaser.Scene {
       g.lineStyle(2, ringColor, 0.85);
       g.strokeCircle(cx, cy, r);
 
-      this.slotIcons.push(addItemIcon(this, cx, cy, slot.key, r * 1.45, 21));
+      this.slotIcons.push(addItemIcon(this, cx, cy, slot.key, r * 1.45, 21).setScrollFactor(0));
 
       if (mergeable.has(index)) {
         this.slotIcons.push(
@@ -6806,7 +6909,7 @@ export class GameScene extends Phaser.Scene {
       g.lineStyle(2, def.color, def.active ? 0.9 : 0.6);
       g.strokeCircle(cx, cy, r);
 
-      this.itemIcons.push(addItemIcon(this, cx, cy, def.key, r * 1.45, 21));
+      this.itemIcons.push(addItemIcon(this, cx, cy, def.key, r * 1.45, 21).setScrollFactor(0));
 
       const pips = Math.min(stacks, 4);
       for (let p = 0; p < pips; p++) {
@@ -7237,6 +7340,125 @@ export class GameScene extends Phaser.Scene {
     Sfx.levelUp();
     haptic('level_up');
     return true;
+  }
+
+  /// 掉落箭头: a small arrow on the screen edge points at every chest, heart
+  /// and coin lying off screen, so nothing dropped far away is ever lost.
+  drawDropArrows() {
+    const g = this.arrowGfx;
+    if (!g) return;
+    g.clear();
+
+    const view = this.viewRect();
+    const ui = viewSize(this);
+    const hud = hudGeometry(this.layout).safeTop;
+    const minX = 22;
+    const maxX = ui.width - 22;
+    const minY = hud + 26;
+    const maxY = ui.height - 34;
+    const items = [];
+
+    for (const pickup of this.pickups || []) {
+      if (!pickup.active) continue;
+      const kind = pickup.getData('kind');
+      if (kind !== 'chest' && kind !== 'heart' && kind !== 'coin') continue;
+      const sx = pickup.x - view.x;
+      const sy = pickup.y - view.y;
+      if (sx >= 0 && sx <= ui.width && sy >= hud && sy <= ui.height) continue;
+      items.push({
+        kind,
+        sx,
+        sy,
+        pri: kind === 'chest' ? 0 : kind === 'heart' ? 1 : 2
+      });
+    }
+    if (items.length === 0) return;
+
+    items.sort((a, b) => a.pri - b.pri);
+    const colors = { chest: 0xffd166, heart: 0x39ff9e, coin: 0xffc94d };
+    const shown = items.slice(0, 8);
+
+    for (const it of shown) {
+      const cx = ui.width / 2;
+      const cy = (hud + ui.height) / 2;
+      const dx = it.sx - cx;
+      const dy = it.sy - cy;
+      const a = Math.atan2(dy, dx);
+      let t = Infinity;
+      if (Math.abs(dx) > 0.001) {
+        t = Math.min(t, Math.abs(((dx > 0 ? maxX : minX) - cx) / dx));
+      }
+      if (Math.abs(dy) > 0.001) {
+        t = Math.min(t, Math.abs(((dy > 0 ? maxY : minY) - cy) / dy));
+      }
+      if (!Number.isFinite(t)) continue;
+      const x = cx + dx * t;
+      const y = cy + dy * t;
+      const size = it.kind === 'chest' ? 11 : 8;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+
+      g.fillStyle(0x140b05, 0.55);
+      g.fillCircle(x, y, size + 3);
+      g.fillStyle(colors[it.kind], 0.95);
+      g.beginPath();
+      g.moveTo(x + ca * size, y + sa * size);
+      g.lineTo(
+        x - ca * size * 0.6 - sa * size * 0.75,
+        y - sa * size * 0.6 + ca * size * 0.75
+      );
+      g.lineTo(
+        x - ca * size * 0.6 + sa * size * 0.75,
+        y - sa * size * 0.6 - ca * size * 0.75
+      );
+      g.closePath();
+      g.fillPath();
+    }
+  }
+
+  /// 小地图: a small map in the top-right corner shows where the hero, the
+  /// boss (when there is one) and every chest are standing in the village.
+  drawMinimap() {
+    const g = this.minimapGfx;
+    if (!g || !this.world) return;
+    g.clear();
+
+    const W = this.world;
+    const ui = viewSize(this);
+    const hud = hudGeometry(this.layout).safeTop;
+    const boxW = 58;
+    const boxH = 78;
+    const sc = Math.min(boxW / W.width, boxH / W.height);
+    const mw = W.width * sc;
+    const mh = W.height * sc;
+    const mx = ui.width - mw - 12;
+    const my = hud + 10;
+
+    g.fillStyle(0x140b05, 0.72);
+    g.fillRoundedRect(mx - 4, my - 4, mw + 8, mh + 8, 6);
+    g.lineStyle(1.5, 0xc8402a, 0.85);
+    g.strokeRoundedRect(mx - 4, my - 4, mw + 8, mh + 8, 6);
+
+    const px = mx + Phaser.Math.Clamp(this.player.x, 0, W.width) * sc;
+    const py = my + Phaser.Math.Clamp(this.player.y, 0, W.height) * sc;
+    g.fillStyle(0x39ff9e, 1);
+    g.fillCircle(px, py, 2.6);
+
+    if (this.boss && this.boss.active) {
+      const bx = mx + Phaser.Math.Clamp(this.boss.x, 0, W.width) * sc;
+      const by = my + Phaser.Math.Clamp(this.boss.y, 0, W.height) * sc;
+      const pulse = 0.7 + 0.3 * Math.sin(this.time.now / 160);
+      g.fillStyle(0xff3d6e, pulse);
+      g.fillCircle(bx, by, 3.6);
+    }
+
+    for (const pickup of this.pickups || []) {
+      if (!pickup.active || pickup.getData('kind') !== 'chest') continue;
+      const cx = mx + Phaser.Math.Clamp(pickup.x, 0, W.width) * sc;
+      const cy = my + Phaser.Math.Clamp(pickup.y, 0, W.height) * sc;
+      g.fillStyle(0xffd166, 1);
+      g.fillRect(cx - 2, cy - 2, 4, 4);
+    }
   }
 
   notify(text, x, y) {
