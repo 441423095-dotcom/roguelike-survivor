@@ -81,18 +81,37 @@ export class TitleScene extends Phaser.Scene {
     const secY = btnY + btnH / 2 + 46 * s;
     this.buildSecondary(W, H, s, secY);
 
-    // Star dust is spent here, never inside a run.
+    // Star dust is spent here, never inside a run, and the daily challenge
+    // sits right beside the shop it shares its row with.
+    const sideGap = Math.round(10 * s);
+    const sideW = Math.min((W - 84 - sideGap) / 2, 168 * s);
+    const sideY = secY + Math.round(48 * s);
+    const sideH = Math.round(34 * s);
+
     makeButton(this, {
-      x: W / 2,
-      y: secY + Math.round(48 * s),
-      width: Math.min(W - 120, 220 * s),
-      height: Math.round(34 * s),
+      x: W / 2 - sideW / 2 - sideGap / 2,
+      y: sideY,
+      width: sideW,
+      height: sideH,
       icon: 'sparkles',
       label: `忍具商店 · ${loadMeta().shards}`,
       fontSize: Math.round(12 * s),
       accent: 0xffd166,
       depth: 3,
       onPress: () => this.openMetaShop()
+    });
+
+    makeButton(this, {
+      x: W / 2 + sideW / 2 + sideGap / 2,
+      y: sideY,
+      width: sideW,
+      height: sideH,
+      icon: 'calendar',
+      label: '每日挑战',
+      fontSize: Math.round(12 * s),
+      accent: 0x39e6cd,
+      depth: 3,
+      onPress: () => this.openDaily()
     });
 
     this.buildRecords(W, H, s, H * 0.845);
@@ -578,6 +597,11 @@ export class TitleScene extends Phaser.Scene {
   openMetaShop() {
     haptic('tick');
     this.scene.start('MetaShop');
+  }
+
+  openDaily() {
+    haptic('tick');
+    this.scene.start('Daily');
   }
 
   /// Wiping is destructive, so the first tap only arms it.

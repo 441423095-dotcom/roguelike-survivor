@@ -6,6 +6,8 @@
 // `behaviour` drives the AI in GameScene: 'chase' walks straight at the player,
 // 'ranged' keeps its distance and fires orbs.
 
+import { rand } from './daily.js';
+
 export const ENEMY_TYPES = {
   grunt: {
     texture: 'grunt',
@@ -328,7 +330,7 @@ export function pickEnemyType(wave) {
   let total = 0;
   for (const entry of table) total += entry[1];
 
-  let roll = Math.random() * total;
+  let roll = rand() * total;
   for (const entry of table) {
     roll -= entry[1];
     if (roll <= 0) return entry[0];

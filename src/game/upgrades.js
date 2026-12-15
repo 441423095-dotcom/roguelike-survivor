@@ -5,6 +5,8 @@
 // Every card is rolled at one of three tiers, and the tier decides how big the
 // number is: a white card is the small version, gold is the one worth taking.
 
+import { rand } from './daily.js';
+
 export const RARITY_TIERS = [
   { key: 'common', label: '普通', color: 0x39e6cd, hex: '#39e6cd' },
   { key: 'rare', label: '稀有', color: 0xb07bff, hex: '#b07bff' },
@@ -201,7 +203,7 @@ function rollTier(wave, luck) {
     w < 6 ? 0 : Math.min(0.16, 0.01 + 0.12 * t + bonus * 0.1);
   const rareChance = Math.min(0.34, 0.12 + 0.18 * t + bonus * 0.2);
 
-  const roll = Math.random();
+  const roll = rand();
   if (roll < epicChance) return { tier: RARITY_TIERS[2], index: 2 };
   if (roll < epicChance + rareChance) return { tier: RARITY_TIERS[1], index: 1 };
   return { tier: RARITY_TIERS[0], index: 0 };
@@ -216,7 +218,7 @@ export function rollCards(stacks, count, wave = 1, luck = 0) {
 
   const picked = [];
   while (picked.length < count && pool.length > 0) {
-    const index = Math.floor(Math.random() * pool.length);
+    const index = Math.floor(rand() * pool.length);
     const stat = pool.splice(index, 1)[0];
     const { tier, index: tierIndex } = rollTier(wave, luck);
     const value = stat.values[tierIndex];

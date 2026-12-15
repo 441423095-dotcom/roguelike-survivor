@@ -5,6 +5,7 @@
 
 import { ITEM_POOL, ITEM_BY_KEY, itemPrice, shopDiscount } from './passives.js';
 import { WEAPONS, WEAPON_SLOTS } from './weapons.js';
+import { rand, activeDaily } from './daily.js';
 import {
   rollWeaponRarity,
   qualityForWave,
@@ -106,7 +107,7 @@ function pickWeighted(list, profile) {
 
   if (total <= 0) return list[list.length - 1];
 
-  let roll = Math.random() * total;
+  let roll = rand() * total;
   for (const entry of list) {
     roll -= buildWeight(entry, profile);
     if (roll <= 0) return entry;
@@ -135,7 +136,7 @@ function rollItems(
 
   const chosen = [];
   const used = [];
-  let wantActive = allowActive && Math.random() < 0.5;
+  let wantActive = allowActive && rand() < 0.5;
 
   for (let i = 0; i < count; i++) {
     let pool = available.filter(
@@ -211,7 +212,12 @@ function rollWeapon(
   const weapons = loadout || [];
   const hasFreeSlot = weapons.length < WEAPON_SLOTS;
 
+  // 只掉爆炸类武器: a daily rule can narrow the shelf to the explosive guns.
+  const run = activeDaily();
+  const onlyBoom = !!run && run.rule && run.rule.key === 'boomonly';
+
   const pool = Object.keys(WEAPONS).filter((key) => {
+    if (onlyBoom && WEAPONS[key].style !== 'explosive') return false;
     if (weapons.length === 0) return true;
     if (hasFreeSlot) return true;
     return weapons.some((slot) => slot.key === key);
@@ -275,7 +281,7 @@ export function rollShopItems(wave, owned, loadout, luck = 0, allowActive = true
   if (floor > 0 && weapons.length > 0) {
     const best = weapons.reduce((top, weapon) => Math.max(top, weapon.rank), -1);
     if (best < floor) {
-      const slot = Math.floor(Math.random() * weapons.length);
+      const slot = Math.floor(rand() * weapons.length);
       const forced = rollWeapon(wave, loadout, floor, quality, profile);
       if (forced) {
         forced.price = roundPrice(forced.basePrice * discount);

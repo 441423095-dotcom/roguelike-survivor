@@ -2,6 +2,7 @@
 // allowed to hand out at this point in the run.
 
 import { WEAPONS } from './weapons.js';
+import { rand } from './daily.js';
 
 // Which bracket of the arsenal each gun belongs to. The starter guns are tier
 // one; the big ones only start appearing once the run is deep enough to answer
@@ -100,5 +101,5 @@ export function weaponDropKey(wave) {
   }
 
   if (pool.length === 0) return null;
-  return pool[Math.floor(Math.random() * pool.length)];
+  return pool[Math.floor(rand() * pool.length)];
 }

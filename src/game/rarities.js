@@ -2,6 +2,8 @@
 // the tier colours the card, raises the price and adds a flat bonus to the gun
 // when it is bought. Higher tiers only start showing up as the run deepens.
 
+import { rand } from './daily.js';
+
 export const WEAPON_RARITIES = [
   {
     key: 'common',
@@ -220,7 +222,7 @@ export function rollWeaponRarity(wave, minRank = 0) {
     return WEAPON_RARITIES[Math.min(floor, WEAPON_RARITIES.length - 1)];
   }
 
-  let roll = Math.random() * total;
+  let roll = rand() * total;
   for (let i = floor; i < weights.length; i++) {
     roll -= weights[i];
     if (roll <= 0) return WEAPON_RARITIES[i];
@@ -232,7 +234,7 @@ export function rollWeaponRarity(wave, minRank = 0) {
 /// The tier a 数据盲盒 hands out: never white or green, with roughly a third
 /// of the rolls purple or gold.
 export function rollChestRarity() {
-  const roll = Math.random();
+  const roll = rand();
   if (roll < 0.08) return rarityFor('legendary');
   if (roll < 0.3) return rarityFor('epic');
   return rarityFor('rare');

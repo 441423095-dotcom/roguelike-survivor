@@ -23,6 +23,7 @@ import {
 } from '../game/passives.js';
 import { Sfx, setMusicTrack, duckMusic, panFor } from '../game/audio.js';
 import { ELEMENTS, summonElement } from '../game/elements.js';
+import { beginDaily, endDaily, recordDaily, rand } from '../game/daily.js';
 import { xpForLevel, coinBudgetForWave } from '../game/loot.js';
 import { rarityColor, rarityFor } from '../game/rarities.js';
 import { nextRarity, mergeCost, rollChestRarity, weaponLevel, weaponName } from '../game/rarities.js';
@@ -71,8 +72,19 @@ export class GameScene extends Phaser.Scene {
     super('Game');
   }
 
+  init(data) {
+    // 每日挑战: the day this run belongs to, or null for an ordinary run.
+    this.dailyDate = data && data.daily ? data.daily : null;
+  }
+
   create() {
     applyCameraZoom(this);
+
+    // A daily run seeds its shelf, its cards and its horde from the day and
+    // keeps the day's rule for the whole run; an ordinary run clears both.
+    this.dailyRule = null;
+    if (this.dailyDate) this.dailyRule = beginDaily(this.dailyDate);
+    else endDaily();
     this.layout = computeLayout(
       viewSize(this).width,
       viewSize(this).height
@@ -288,6 +300,7 @@ export class GameScene extends Phaser.Scene {
 
   onShutdown() {
     this.scale.off('resize', this.onResize, this);
+    endDaily();
     this.input.off('pointerdown', this.onPointerDown, this);
     this.input.off('pointerup', this.onPointerUp, this);
     this.input.off('pointerupoutside', this.onPointerUp, this);
@@ -3588,6 +3601,18 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  // ---------------------------------------------------------- daily rules
+
+  /// 每日挑战: whether the day's rule is the one named.
+  dailyIs(key) {
+    return !!this.dailyRule && this.dailyRule.key === key;
+  }
+
+  /// What the day's rule does to coin drops: 金银满地 pays every drop twice.
+  dailyCoinMult() {
+    return this.dailyIs('coins') ? 2 : 1;
+  }
+
   // ---------------------------------------------------------------- combo
 
   /// 连杀赏金: a kill inside the three-second window extends the chain; the
@@ -3620,7 +3645,8 @@ export class GameScene extends Phaser.Scene {
     const value =
       (this.state.coinMult || 1) *
       this.difficulty.coin *
-      this.comboCoinBonus();
+      this.comboCoinBonus() *
+      this.dailyCoinMult();
     const field = this.layout.field;
     const top = (this.safeTop || 0) + 26;
 
@@ -3681,7 +3707,8 @@ export class GameScene extends Phaser.Scene {
       const value =
         (this.state.coinMult || 1) *
         this.difficulty.coin *
-        this.comboCoinBonus();
+        this.comboCoinBonus() *
+        this.dailyCoinMult();
       for (let i = 0; i < coins; i++) {
         if (this.coinsDropped >= this.coinBudget) break;
         this.dropCoin(enemy.x, enemy.y, 8 + i * 4, value);
@@ -4230,8 +4257,11 @@ export class GameScene extends Phaser.Scene {
         this.state.weapons.length < WEAPON_SLOTS && Math.random() < 0.45;
 
       if (wantWeapon) {
-        const keys = Object.keys(WEAPONS);
-        const key = keys[Math.floor(Math.random() * keys.length)];
+        // 只掉爆炸类武器: the day's rule narrows the box to explosive guns.
+        const keys = Object.keys(WEAPONS).filter(
+          (k) => !this.dailyIs('boomonly') || WEAPONS[k].style === 'explosive'
+        );
+        const key = keys.length > 0 ? keys[Math.floor(rand() * keys.length)] : null;
         const def = WEAPONS[key];
         if (def) {
           this.state.weapons.push({
@@ -4449,7 +4479,8 @@ export class GameScene extends Phaser.Scene {
     const value =
       (this.state.coinMult || 1) *
       this.difficulty.coin *
-      this.comboCoinBonus();
+      this.comboCoinBonus() *
+      this.dailyCoinMult();
     const remaining = Math.max(0, this.coinBudget - this.coinsDropped);
 
     if (remaining > 0) {
@@ -4732,9 +4763,11 @@ export class GameScene extends Phaser.Scene {
     // however deep the run has gone.
     const bossBoost =
       def.behaviour === 'boss' ? 1.2 * (1 + 0.04 * wave) : 1;
+    // 铁壁妖怪: a daily rule can thicken every hide on the field.
+    const tough = this.dailyIs('tough') ? 1.15 : 1;
     const hp = Math.max(
       1,
-      Math.round(def.hp * scale.hp * bossBoost * this.difficulty.hp)
+      Math.round(def.hp * scale.hp * bossBoost * this.difficulty.hp * tough)
     );
     enemy.setData('hp', hp);
     enemy.setData('maxHp', hp);
@@ -4743,7 +4776,9 @@ export class GameScene extends Phaser.Scene {
     // a herd with fast and slow members reads as a hunt.
     const jitter =
       def.behaviour === 'boss' ? 1 : Phaser.Math.FloatBetween(0.85, 1.25);
-    enemy.setData('speed', def.speed * scale.speed * jitter);
+    // 妖怪狂奔: a daily rule can speed every monster on the field up.
+    const haste = this.dailyIs('speed') ? 1.2 : 1;
+    enemy.setData('speed', def.speed * scale.speed * jitter * haste);
     // A boss hits harder than the tier it stands in, but only slightly: one
     // charge should cost a chunk of health, never the whole run.
     const hitBoost = 1;
@@ -5943,6 +5978,22 @@ export class GameScene extends Phaser.Scene {
       console.warn('Saving the run failed:', error);
     }
 
+    // 每日挑战: only the day's first result counts. A second attempt on the
+    // same day leaves the record alone.
+    if (this.dailyDate) {
+      try {
+        recordDaily({
+          date: this.dailyDate,
+          wave: this.state.wave,
+          kills: this.state.kills,
+          time: this.state.runTime,
+          difficulty: this.difficulty.key
+        });
+      } catch (error) {
+        console.warn('Saving the daily result failed:', error);
+      }
+    }
+
     this.announceAchievements(
       recordAchievement({
         totalKills: result && result.best ? result.best.totalKills : 0,
@@ -6021,7 +6072,7 @@ export class GameScene extends Phaser.Scene {
     this.scene.stop('Hud');
     this.scene.stop('GameOver');
     if (this.scene.isPaused()) this.scene.resume();
-    this.scene.restart();
+    this.scene.restart({ daily: this.dailyDate });
   }
 
   goToTitle() {

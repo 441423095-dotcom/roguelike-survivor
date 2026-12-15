@@ -6,6 +6,7 @@ import { BootScene } from './scenes/BootScene.js';
 import { TitleScene } from './scenes/TitleScene.js';
 import { CharacterScene } from './scenes/CharacterScene.js';
 import { DifficultyScene } from './scenes/DifficultyScene.js';
+import { DailyScene } from './scenes/DailyScene.js';
 import { AchievementScene } from './scenes/AchievementScene.js';
 import { BestiaryScene } from './scenes/BestiaryScene.js';
 import { MetaShopScene } from './scenes/MetaShopScene.js';
@@ -93,6 +94,7 @@ function startGame() {
         TitleScene,
         CharacterScene,
         DifficultyScene,
+        DailyScene,
         AchievementScene,
         BestiaryScene,
         MetaShopScene,
