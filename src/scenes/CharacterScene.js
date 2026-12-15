@@ -64,7 +64,7 @@ export class CharacterScene extends Phaser.Scene {
     const L = computeLayout(W, H);
     const s = L.uiScale;
 
-    this.add.rectangle(W / 2, H / 2, W, H, 0x05080d, 0.9).setDepth(1);
+    this.add.rectangle(W / 2, H / 2, W, H, 0x1d130b, 0.9).setDepth(1);
 
     const titleY = Math.max(40 * s, H * 0.07);
 
@@ -93,7 +93,7 @@ export class CharacterScene extends Phaser.Scene {
       width: Math.round(46 * s),
       height: Math.round(36 * s),
       icon: 'chevron-left',
-      accent: 0x2bd3c4,
+      accent: 0xc8402a,
       depth: 2,
       onPress: () => this.back()
     });
@@ -240,7 +240,7 @@ export class CharacterScene extends Phaser.Scene {
     const lockIcon = this.add
       .image(cx + w / 2 - 20 * s, cy, 'icon-lock')
       .setDisplaySize(16 * s, 16 * s)
-      .setTint(0x8fa3b0)
+      .setTint(0xcbb489)
       .setDepth(3);
 
     const chosen = this.add
@@ -259,11 +259,11 @@ export class CharacterScene extends Phaser.Scene {
         this.progress.character === character.key && unlocked;
 
       g.clear();
-      g.fillStyle(selected ? 0x14303a : unlocked ? 0x0f1521 : 0x0a0e14, 0.97);
+      g.fillStyle(selected ? 0x14303a : unlocked ? 0x382716 : 0x0a0e14, 0.97);
       g.fillRoundedRect(cx - w / 2, cy - h / 2, w, h, 14);
       g.lineStyle(
         2,
-        selected ? COLORS.accent : unlocked ? 0x2bd3c4 : 0x2a3440,
+        selected ? COLORS.accent : unlocked ? 0xc8402a : 0x2a3440,
         selected ? 1 : unlocked ? 0.35 : 0.5
       );
       g.strokeRoundedRect(cx - w / 2, cy - h / 2, w, h, 14);
@@ -282,8 +282,8 @@ export class CharacterScene extends Phaser.Scene {
       portrait.setAlpha(unlocked ? 1 : 0.6);
       badge.setAlpha(unlocked ? 1 : 0.35);
       name.setColor(unlocked ? COLORS.ink : COLORS.dim);
-      tagline.setColor(unlocked ? hexOf(character.color) : '#5c6a76');
-      stats.setColor(unlocked ? COLORS.dim : '#5c6a76');
+      tagline.setColor(unlocked ? hexOf(character.color) : '#8a7a5c');
+      stats.setColor(unlocked ? COLORS.dim : '#8a7a5c');
       skillLabel.setColor(unlocked ? COLORS.accentHex : '#4f6a70');
       skillText.setColor(unlocked ? '#ffe27a' : '#8a7a44');
       note.setColor(unlocked ? COLORS.dim : COLORS.goldHex);

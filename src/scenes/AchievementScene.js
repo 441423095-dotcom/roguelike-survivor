@@ -54,7 +54,7 @@ export class AchievementScene extends Phaser.Scene {
 
     const state = achievementState();
 
-    this.add.rectangle(W / 2, H / 2, W, H, 0x05080d, 1).setDepth(0);
+    this.add.rectangle(W / 2, H / 2, W, H, 0x1d130b, 1).setDepth(0);
 
     const titleY = Math.max(46 * s, H * 0.08);
 
@@ -136,7 +136,7 @@ export class AchievementScene extends Phaser.Scene {
       icon: 'chevron-left',
       label: '返回标题',
       fontSize: Math.round(14 * s),
-      accent: 0x2bd3c4,
+      accent: 0xc8402a,
       depth: 3,
       onPress: () => this.goBack()
     });
@@ -149,21 +149,21 @@ export class AchievementScene extends Phaser.Scene {
     const halfH = rowH / 2;
 
     const card = this.add.graphics();
-    card.fillStyle(item.done ? 0x141f18 : 0x0f1521, 0.97);
+    card.fillStyle(item.done ? 0x141f18 : 0x382716, 0.97);
     card.fillRoundedRect(-half, -halfH, cardW, rowH, 14);
-    card.lineStyle(2, item.done ? 0xffd166 : 0x2bd3c4, item.done ? 0.55 : 0.28);
+    card.lineStyle(2, item.done ? 0xffd166 : 0xc8402a, item.done ? 0.55 : 0.28);
     card.strokeRoundedRect(-half, -halfH, cardW, rowH, 14);
 
     const iconX = -half + 30 * s;
     const iconR = Math.min(halfH - 6 * s, 16 * s);
 
-    const disc = this.add.circle(iconX, 0, iconR, item.done ? 0x2a2413 : 0x141c28);
+    const disc = this.add.circle(iconX, 0, iconR, item.done ? 0x2a2413 : 0x3d2a18);
     disc.setStrokeStyle(2, item.done ? 0xffd166 : 0x3a4450, item.done ? 0.9 : 0.6);
 
     const icon = this.add
       .image(iconX, 0, `icon-${item.icon}`)
       .setDisplaySize(iconR * 1.15, iconR * 1.15)
-      .setTint(item.done ? 0xffd166 : 0x8fa3b0);
+      .setTint(item.done ? 0xffd166 : 0xcbb489);
 
     const textX = -half + 30 * s + iconR + 14 * s;
 
@@ -311,7 +311,7 @@ export class AchievementScene extends Phaser.Scene {
     const s = Math.min(1.6, Math.max(0.9, W / 420));
 
     const label = this.add
-      .text(W / 2, H * 0.16, `领取 ${amount} 星尘`, {
+      .text(W / 2, H * 0.16, `领取 ${amount} 忍具币`, {
         fontFamily: FONT,
         fontSize: `${Math.round(16 * s)}px`,
         color: COLORS.goldHex,

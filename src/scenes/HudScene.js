@@ -65,7 +65,7 @@ export class HudScene extends Phaser.Scene {
       width: pauseR * 2,
       height: pauseR * 2,
       icon: 'pause',
-      accent: 0x2bd3c4,
+      accent: 0xc8402a,
       depth: 3,
       onPress: () => this.togglePause()
     });
@@ -92,7 +92,7 @@ export class HudScene extends Phaser.Scene {
       .setDepth(2);
 
     this.bossBack = this.add
-      .rectangle(bossBarX, bossBarY, bossBarW, bossBarH, 0x1b2634)
+      .rectangle(bossBarX, bossBarY, bossBarW, bossBarH, 0x4f3820)
       .setOrigin(0, 0.5)
       .setDepth(2);
 
@@ -223,14 +223,14 @@ export class HudScene extends Phaser.Scene {
     const zones = [];
 
     const dim = this.add
-      .rectangle(cx, cy, L.width, L.height, 0x05080d, 0.74)
+      .rectangle(cx, cy, L.width, L.height, 0x1d130b, 0.74)
       .setDepth(10);
     items.push(dim);
 
     const panel = this.add.graphics().setDepth(11);
-    panel.fillStyle(0x0d1522, 0.98);
+    panel.fillStyle(0x332414, 0.98);
     panel.fillRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 18);
-    panel.lineStyle(2, 0x2bd3c4, 0.4);
+    panel.lineStyle(2, 0xc8402a, 0.4);
     panel.strokeRoundedRect(
       cx - panelW / 2,
       cy - panelH / 2,
@@ -277,7 +277,7 @@ export class HudScene extends Phaser.Scene {
       height: btnH,
       icon: 'gauge',
       label: '角色属性',
-      accent: 0x39e6cd,
+      accent: 0xe8b34b,
       depth: 12,
       onPress: () => this.openStats()
     });
@@ -305,7 +305,7 @@ export class HudScene extends Phaser.Scene {
       height: btnH,
       icon: 'chevron-left',
       label: '返回标题',
-      accent: 0x2bd3c4,
+      accent: 0xc8402a,
       depth: 12,
       onPress: () => this.goHome()
     });
@@ -320,7 +320,7 @@ export class HudScene extends Phaser.Scene {
       height: btnH,
       icon: 'skull',
       label: `测试按钮：${cheatOn ? '开' : '关'}`,
-      accent: cheatOn ? 0xffd166 : 0x8fa3b0,
+      accent: cheatOn ? 0xffd166 : 0xcbb489,
       depth: 12,
       onPress: () => this.toggleCheat()
     });

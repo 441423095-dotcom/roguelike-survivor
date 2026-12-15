@@ -42,7 +42,7 @@ export class GameOverScene extends Phaser.Scene {
     const L = computeLayout(W, H);
     const s = L.uiScale;
 
-    this.add.rectangle(W / 2, H / 2, W, H, 0x05080d, 0.86).setDepth(1);
+    this.add.rectangle(W / 2, H / 2, W, H, 0x1d130b, 0.86).setDepth(1);
 
     const panelW = Math.min(W - 48, 320 * s);
     const panelH = Math.round(360 * s);
@@ -50,7 +50,7 @@ export class GameOverScene extends Phaser.Scene {
     const cy = H / 2;
 
     const panel = this.add.graphics().setDepth(2);
-    panel.fillStyle(0x0d1522, 0.98);
+    panel.fillStyle(0x332414, 0.98);
     panel.fillRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 20);
     panel.lineStyle(2, 0xff5a72, 0.45);
     panel.strokeRoundedRect(
@@ -106,7 +106,7 @@ export class GameOverScene extends Phaser.Scene {
       ['击杀数量', `${this.summary.kills || 0}`, !!this.records.kills],
       ['存活时间', formatDuration(this.summary.time), !!this.records.time],
       [
-        '星尘收入',
+        '忍具币收入',
         `+${this.summary.shards || 0}（共 ${this.summary.shardTotal || 0}）`,
         false
       ]
@@ -193,7 +193,7 @@ export class GameOverScene extends Phaser.Scene {
       icon: 'chevron-left',
       label: '返回标题',
       fontSize: Math.round(16 * s),
-      accent: 0x2bd3c4,
+      accent: 0xc8402a,
       depth: 3,
       onPress: () => this.goHome()
     });

@@ -27,7 +27,7 @@ export const BASE_STATS = {
 export const WEAPONS = {
   blaster: {
     key: 'blaster',
-    name: '手炮',
+    name: '手里剑',
     emoji: '🔫',
     style: 'bullet',
     texture: 'bullet',
@@ -44,7 +44,7 @@ export const WEAPONS = {
   },
   shotgun: {
     key: 'shotgun',
-    name: '散弹枪',
+    name: '千本散射',
     emoji: '💥',
     style: 'bullet',
     texture: 'pellet',
@@ -61,7 +61,7 @@ export const WEAPONS = {
   },
   piercer: {
     key: 'piercer',
-    name: '穿透枪',
+    name: '穿心箭',
     emoji: '🎯',
     style: 'energy',
     texture: 'lance',
@@ -79,7 +79,7 @@ export const WEAPONS = {
   },
   smg: {
     key: 'smg',
-    name: '冲锋枪',
+    name: '连发苦无',
     emoji: '💨',
     style: 'bullet',
     texture: 'dart',
@@ -96,7 +96,7 @@ export const WEAPONS = {
   },
   sniper: {
     key: 'sniper',
-    name: '狙击枪',
+    name: '重型苦无',
     emoji: '🔭',
     texture: 'slug',
     style: 'energy',
@@ -114,7 +114,7 @@ export const WEAPONS = {
   },
   laser: {
     key: 'laser',
-    name: '激光枪',
+    name: '气功波',
     emoji: '⚡',
     texture: 'beam',
     color: 0x63ffe0,
@@ -132,7 +132,7 @@ export const WEAPONS = {
   },
   rocket: {
     key: 'rocket',
-    name: '火箭炮',
+    name: '爆裂弹',
     emoji: '🚀',
     texture: 'rocket',
     color: 0xff7a1f,
@@ -150,7 +150,7 @@ export const WEAPONS = {
   },
   frost: {
     key: 'frost',
-    name: '冰霜枪',
+    name: '冰锥术',
     emoji: '❄️',
     texture: 'ice',
     color: 0x9ce6ff,
@@ -168,7 +168,7 @@ export const WEAPONS = {
   },
   venom: {
     key: 'venom',
-    name: '毒针枪',
+    name: '毒千本',
     emoji: '🐍',
     texture: 'spike',
     color: 0x7fe36b,
@@ -187,7 +187,7 @@ export const WEAPONS = {
   },
   disc: {
     key: 'disc',
-    name: '回旋镖',
+    name: '回旋手里剑',
     emoji: '🪃',
     texture: 'disc',
     color: 0xd9a8ff,
@@ -206,7 +206,7 @@ export const WEAPONS = {
   },
   pan: {
     key: 'pan',
-    name: '平底锅',
+    name: '铁扇',
     emoji: '🍳',
     texture: 'bullet',
     color: 0xc9d6e2,
@@ -224,7 +224,7 @@ export const WEAPONS = {
   },
   knife: {
     key: 'knife',
-    name: '飞刀',
+    name: '飞苦无',
     emoji: '🔪',
     texture: 'dart',
     color: 0xe8f4ff,
@@ -242,7 +242,7 @@ export const WEAPONS = {
   },
   cactus: {
     key: 'cactus',
-    name: '仙人掌',
+    name: '荆棘球',
     emoji: '🌵',
     texture: 'bullet',
     color: 0x7fe36b,
@@ -260,7 +260,7 @@ export const WEAPONS = {
   },
   staff: {
     key: 'staff',
-    name: '闪电法杖',
+    name: '雷遁杖',
     emoji: '🪄',
     texture: 'beam',
     color: 0xffe066,
@@ -278,7 +278,7 @@ export const WEAPONS = {
   },
   mushroom: {
     key: 'mushroom',
-    name: '毒液蘑菇',
+    name: '毒蘑菇',
     emoji: '🍄',
     texture: 'spike',
     color: 0x9be564,
@@ -299,7 +299,7 @@ export const WEAPONS = {
   // ---------------------------------------------------- late-run artillery
   void: {
     key: 'void',
-    name: '虚空炮',
+    name: '旋风丸',
     emoji: '🌌',
     style: 'energy',
     texture: 'evo',
@@ -318,7 +318,7 @@ export const WEAPONS = {
   },
   plasma: {
     key: 'plasma',
-    name: '等离子散射',
+    name: '气功散射',
     emoji: '🔆',
     style: 'energy',
     texture: 'beam',
@@ -336,7 +336,7 @@ export const WEAPONS = {
   },
   rail: {
     key: 'rail',
-    name: '轨道炮',
+    name: '贯穿苦无',
     emoji: '🛤️',
     style: 'energy',
     texture: 'slug',
@@ -354,7 +354,7 @@ export const WEAPONS = {
   },
   storm: {
     key: 'storm',
-    name: '雷暴发射器',
+    name: '雷火弹',
     emoji: '🌩️',
     style: 'explosive',
     texture: 'rocket',
@@ -375,7 +375,7 @@ export const WEAPONS = {
   // kamikaze drone that homes at the nearest enemy and pops.
   plane: {
     key: 'plane',
-    name: '自爆小飞机',
+    name: '起爆纸鹤',
     emoji: '🛩️',
     style: 'explosive',
     texture: 'rocket',
@@ -400,7 +400,7 @@ export const WEAPON_KEYS = Object.keys(WEAPONS);
 
 // A merged gun takes its name from the pair that made it.
 const EVOLUTIONS = {
-  'blaster+shotgun': { name: '霰射手炮', emoji: '💥', style: 'bullet' },
+  'blaster+shotgun': { name: '千本手里剑', emoji: '💥', style: 'bullet' },
   'piercer+shotgun': { name: '裂空散弹', emoji: '🎯', style: 'energy' },
   'laser+smg': { name: '光束风暴', emoji: '⚡', style: 'energy' },
   'piercer+sniper': { name: '穿甲狙击', emoji: '🔭', style: 'energy' },

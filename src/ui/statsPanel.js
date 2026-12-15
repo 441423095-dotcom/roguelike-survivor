@@ -111,7 +111,7 @@ export function openStatsPanel(scene) {
   };
 
   path();
-  g.fillStyle(0x0b1220, 0.82);
+  g.fillStyle(0x2e2013, 0.82);
   g.fillPath();
 
   for (const [width, alpha] of [
@@ -120,12 +120,12 @@ export function openStatsPanel(scene) {
     [1.5, 0.75]
   ]) {
     path();
-    g.lineStyle(width, 0x2bd3c4, alpha);
+    g.lineStyle(width, 0xc8402a, alpha);
     g.strokePath();
   }
 
   // A spark along the top edge, like the shop's cards.
-  g.lineStyle(2, 0x39e6cd, 0.7);
+  g.lineStyle(2, 0xe8b34b, 0.7);
   g.lineBetween(left + cut, top, left + panelW - cut, top);
   items.push(g);
 
@@ -147,7 +147,7 @@ export function openStatsPanel(scene) {
     })
     .setOrigin(0, 0.5)
     .setDepth(32);
-  title.setShadow(0, 0, '#2bd3c4', 10, true, true);
+  title.setShadow(0, 0, '#c8402a', 10, true, true);
   items.push(title);
 
   const closeButton = makeButton(scene, {
@@ -177,12 +177,12 @@ export function openStatsPanel(scene) {
       .text(column.x, column.y, group.title, {
         fontFamily: FONT,
         fontSize: `${Math.round(11 * s)}px`,
-        color: '#39e6cd',
+        color: '#e8b34b',
         fontStyle: 'bold'
       })
       .setOrigin(0, 0.5)
       .setDepth(32);
-    header.setShadow(0, 0, '#2bd3c4', 6, true, true);
+    header.setShadow(0, 0, '#c8402a', 6, true, true);
     items.push(header);
     column.y += 20 * s;
 
