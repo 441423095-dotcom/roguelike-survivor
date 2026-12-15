@@ -16,6 +16,7 @@ import { ChoiceScene } from './scenes/ChoiceScene.js';
 import { ShopScene } from './scenes/ShopScene.js';
 import { WeaponScene } from './scenes/WeaponScene.js';
 import { GameOverScene } from './scenes/GameOverScene.js';
+import { VictoryScene } from './scenes/VictoryScene.js';
 
 // The panel the canvas fills, in CSS pixels.
 function stageSize() {
@@ -103,7 +104,8 @@ function startGame() {
         ShopScene,
         ChoiceScene,
         WeaponScene,
-        GameOverScene
+        GameOverScene,
+        VictoryScene
       ]
     });
 

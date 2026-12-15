@@ -8,13 +8,53 @@
 
 import { NINJA_SHEETS, NINJA_IMAGES } from './ninja-assets.js';
 import { FX_LIBRARY } from './fx-library.js';
+import { ACTOR_LIBRARY } from './actor-library.js';
 
 const WALK_KEYS = [
   'hero', 'hero-iron', 'hero-spark', 'hero-gale', 'hero-ember',
   'grunt', 'rusher', 'brute', 'caster', 'sprinter', 'elite', 'mouse'
 ];
-const BOSS_KEYS = ['boss', 'boss-charger', 'boss-orb'];
+// The three drawn bosses are retired now that every boss comes from the actor
+// library, so their sheets stay out of the bundle.
+const RETIRED_SHEETS = ['boss', 'boss-charger', 'boss-orb'];
 const DIRS = ['down', 'up', 'left', 'right'];
+
+// 新敌人素材: the Ninja Adventure actor sheets the wave roster uses, picked by
+// name out of actor-library.js. Every sheet is 16px frames in four columns
+// (rows down/up/left/right), so a 64x64 monster sheet has four rows and a
+// 64x112 character sheet has seven — the walk cycle is always rows 0..3.
+// Only these sheets are loaded; the rest of the library never enters the game.
+const ACTOR_SHEETS = {
+  'act-bear': 'Actor-Monster-Bear-SpriteSheet',
+  'act-fishred': 'Actor-Monster-FishRed-SpriteSheet',
+  'act-skull': 'Actor-Monster-Skull-SpriteSheet',
+  'act-kappa': 'Actor-Monster-KappaGreen-SpriteSheet',
+  'act-spirit': 'Actor-Monster-Spirit-SpriteSheet',
+  'act-octopus': 'Actor-Monster-Octopus-SpriteSheet',
+  'act-cyclope': 'Actor-Monster-Cyclope-SpriteSheet',
+  'act-dragon': 'Actor-Monster-Dragon-SpriteSheet',
+  'act-trex': 'Actor-Monster-TRex-SpriteSheet',
+  'act-axolot': 'Actor-Monster-Axolot-SpriteSheet',
+  'act-boss-frog': 'Actor-Character-MaskFrog-SpriteSheet',
+  'act-boss-slime': 'Actor-Monster-AxolotBlue-SpriteSheet',
+  'act-boss-tengu': 'Actor-Character-Tengu-SpriteSheet',
+  'act-boss-demon': 'Actor-Monster-Cyclope2-SpriteSheet',
+  'act-boss-dragonblue': 'Actor-Monster-DragonYellow-SpriteSheet',
+  'act-boss-samurai': 'Actor-Character-Samurai-SpriteSheet',
+  'act-boss-spirit': 'Actor-Monster-Spirit2-SpriteSheet',
+  'act-boss-gladiator': 'Actor-Character-RedGladiator-SpriteSheet'
+};
+const ACTOR_KEYS = Object.keys(ACTOR_SHEETS);
+// Bosses get an idle loop as well: the first row of their sheet, slowed down,
+// so a boss stands breathing instead of walking in place.
+const ACTOR_BOSS_KEYS = [
+  'act-boss-frog', 'act-boss-slime', 'act-boss-tengu', 'act-boss-demon',
+  'act-boss-dragonblue', 'act-boss-samurai', 'act-boss-spirit',
+  'act-boss-gladiator'
+];
+
+const ACTOR_BY_NAME = {};
+for (const entry of ACTOR_LIBRARY) ACTOR_BY_NAME[entry.name] = entry;
 
 // 特效表: key -> sheet name in fx-library, frame width, frame count, playback
 // rate. Frame width times frames is the sheet's own width and the frame height
@@ -63,6 +103,8 @@ export function preloadTextures(scene) {
     // The old fx-* sheets in ninja-assets are retired: every effect now comes
     // from the FX library through FX_SHEETS below.
     if (key.startsWith('fx-')) continue;
+    // The drawn bosses are replaced by actor-library sheets: skip theirs too.
+    if (RETIRED_SHEETS.includes(key)) continue;
     scene.load.spritesheet(key, sheet.data, {
       frameWidth: sheet.frameWidth,
       frameHeight: sheet.frameHeight
@@ -70,6 +112,15 @@ export function preloadTextures(scene) {
   }
   for (const [key, data] of Object.entries(NINJA_IMAGES)) {
     scene.load.image(key, data);
+  }
+  // 新敌人素材: only the actor sheets the roster names are handed to the loader.
+  for (const [key, name] of Object.entries(ACTOR_SHEETS)) {
+    const entry = ACTOR_BY_NAME[name];
+    if (!entry) {
+      console.warn(`Actor sheet missing: ${name}`);
+      continue;
+    }
+    scene.load.spritesheet(key, entry.data, { frameWidth: 16, frameHeight: 16 });
   }
   // Only the effect sheets the game plays are handed to the loader.
   for (const [key, def] of Object.entries(FX_SHEETS)) {
@@ -86,8 +137,9 @@ export function preloadTextures(scene) {
 }
 
 export function buildTextures(scene) {
-  // Walk cycles: each sheet is 4 rows (down/up/left/right) x 4 frames.
-  for (const key of WALK_KEYS) {
+  // Walk cycles: each sheet is 4 rows (down/up/left/right) x 4 frames. The
+  // actor sheets share the same layout, only with 16px frames.
+  for (const key of WALK_KEYS.concat(ACTOR_KEYS)) {
     DIRS.forEach((dir, row) => {
       const animKey = `${key}-${dir}`;
       if (scene.anims.exists(animKey)) return;
@@ -100,6 +152,17 @@ export function buildTextures(scene) {
         frameRate: 9,
         repeat: -1
       });
+    });
+  }
+  // 首领待机: the actor-sheet bosses breathe on the first row of their sheet.
+  for (const key of ACTOR_BOSS_KEYS) {
+    const animKey = `${key}-idle`;
+    if (scene.anims.exists(animKey)) continue;
+    scene.anims.create({
+      key: animKey,
+      frames: scene.anims.generateFrameNumbers(key, { start: 0, end: 3 }),
+      frameRate: 5,
+      repeat: -1
     });
   }
   for (const [key, def] of Object.entries(FX_SHEETS)) {
@@ -122,16 +185,6 @@ export function buildTextures(scene) {
     g.fillEllipse(24, 10, 44, 18);
     g.generateTexture('shadow', 48, 20);
     g.destroy();
-  }
-  for (const key of BOSS_KEYS) {
-    const animKey = `${key}-idle`;
-    if (scene.anims.exists(animKey)) continue;
-    scene.anims.create({
-      key: animKey,
-      frames: scene.anims.generateFrameNumbers(key, { start: 0, end: -1 }),
-      frameRate: 7,
-      repeat: -1
-    });
   }
 }
 

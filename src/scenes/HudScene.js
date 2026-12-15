@@ -151,7 +151,11 @@ export class HudScene extends Phaser.Scene {
     if (!g || !text) return;
 
     const busy =
-      !run.running || run.shopOpen || run.choiceOpen || run.pausedByUser;
+      !run.running ||
+      run.shopOpen ||
+      run.choiceOpen ||
+      run.pausedByUser ||
+      run.victoryOpen;
     const combo = busy ? 0 : run.combo || 0;
 
     if (combo <= 0) {
@@ -252,7 +256,12 @@ export class HudScene extends Phaser.Scene {
 
     const s = run.state;
     const ratio = s.maxHp > 0 ? s.hp / s.maxHp : 1;
-    const busy = !run.running || run.shopOpen || run.choiceOpen || run.pausedByUser;
+    const busy =
+      !run.running ||
+      run.shopOpen ||
+      run.choiceOpen ||
+      run.pausedByUser ||
+      run.victoryOpen;
     const level = busy ? 0 : ratio < 0.15 ? 2 : ratio < 0.3 ? 1 : 0;
 
     if (level === 0) {

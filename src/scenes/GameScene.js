@@ -55,8 +55,10 @@ import {
   waveDuration,
   waveScaling,
   waveSpawnPlan,
+  bossSpawnPlan,
   isBossWave,
-  isEndlessWave
+  isEndlessWave,
+  ENDLESS_FROM
 } from '../game/enemies.js';
 import { haptic } from '../haptics.js';
 import { playWalk, playFx } from '../art/textures.js';
@@ -158,6 +160,16 @@ export class GameScene extends Phaser.Scene {
     // A boss wave ends in a chest ceremony before the settlement begins.
     this.chestPhase = false;
     this.chestButton = null;
+    // 通关结算: wave 20 opens the victory summary instead of the shop, and
+    // the way on from there is the endless mode.
+    this.victoryOpen = false;
+    // How the current wave spawns: the full plan, the halved one of a boss
+    // wave, or the last one used — so a tick always reads the same numbers.
+    this.wavePlan = null;
+    // 巨型史莱姆: how many small slimes from a split are still standing.
+    this.slimeAdds = 0;
+    // 章鱼墨汁: how long the player's feet stay stuck in ink.
+    this.inkUntil = 0;
     // The dev switch: two tiny test buttons in the corner, off by default.
     this.cheatMode = false;
     this.cheatItems = [];
@@ -1129,7 +1141,9 @@ export class GameScene extends Phaser.Scene {
         this.lastDir.copy(this.joyDir);
 
         const reach = Math.min(1, dist / 140);
-        const speed = this.state.speed * (0.9 + 0.35 * reach);
+        // 章鱼墨汁: ink on the floor slows the hero's feet for a moment.
+        const ink = this.time.now < (this.inkUntil || 0) ? 0.65 : 1;
+        const speed = this.state.speed * ink * (0.9 + 0.35 * reach);
         this.player.setVelocity(this.joyDir.x * speed, this.joyDir.y * speed);
 
         // Keep the stick under a comfortable radius: past it the origin trails
@@ -1531,11 +1545,19 @@ export class GameScene extends Phaser.Scene {
       if ((enemy.getData('frostUntil') || 0) > this.time.now) {
         speed *= ELEMENTS.frost.slow;
       }
+      // 河童: the closer the player comes the faster it runs.
+      const nearSpeed = enemy.getData('nearSpeed') || 0;
+      if (nearSpeed > 1 && dist < (enemy.getData('nearRange') || 140)) {
+        speed *= nearSpeed;
+      }
 
-      // Enemies standing on top of the player turn see-through, so she is never
-      // lost in the crowd.
-      enemy.setAlpha(dist < 54 ? 0.55 : 1);
       const behaviour = enemy.getData('behaviour') || 'chase';
+
+      // 幽灵: see-through, and every few seconds it fades clean out of reach
+      // for a breath. Everything else turns see-through only on top of the
+      // player, so she is never lost in the crowd.
+      if (enemy.getData('ghost')) this.updateGhost(enemy);
+      else enemy.setAlpha(dist < 54 ? 0.55 : 1);
 
       if (behaviour === 'boss') {
         this.updateBoss(enemy, delta);
@@ -1566,7 +1588,9 @@ export class GameScene extends Phaser.Scene {
 
         const timer = (enemy.getData('shootTimer') || 0) - delta;
         if (dist < 520 && timer <= 0) {
-          this.fireEnemyShot(enemy);
+          // 独眼怪 charges a beam; everything else fires orbs.
+          if (enemy.getData('laser')) this.fireEyeLaser(enemy);
+          else this.fireEnemyShot(enemy);
           enemy.setData('shootInterval', enemy.getData('shootInterval') || 1900);
           enemy.setData('shootTimer', enemy.getData('shootInterval'));
         } else {
@@ -1605,15 +1629,77 @@ export class GameScene extends Phaser.Scene {
           enemy.body.velocity.y
         );
       }
+      // 霸王龙: every few seconds it lifts a foot and the ground shakes.
+      if (behaviour === 'chase' && enemy.getData('stomp')) {
+        this.updateStomp(enemy, dist);
+      }
       const aura = enemy.getData('aura');
       if (aura) aura.setPosition(enemy.x, enemy.y);
       const shadow = enemy.getData('shadow');
-      if (shadow) shadow.setPosition(enemy.x, enemy.y + 16 * enemy.scaleY);
+      if (shadow) {
+        const lift =
+          enemy.getData('shadowOffset') || 16 * enemy.scaleY;
+        shadow.setPosition(enemy.x, enemy.y + lift);
+      }
     }
   }
 
-  /// Enemy fire: a visible magenta orb on a slow enough arc that the player can
-  // step out of it, or dash straight through it.
+  /// 幽灵: half see-through all the time, and once every few seconds it goes
+  /// entirely out of reach for a second. The window opens and closes on its own
+  /// clock, so a player can time a shot into the gap.
+  updateGhost(enemy) {
+    const now = this.time.now;
+
+    if (now >= (enemy.getData('ghostNextAt') || 0)) {
+      if (enemy.getData('ghostFading')) {
+        // The window closes: it fades back in, and the next one is set a
+        // couple of seconds out.
+        enemy.setData('ghostFading', 0);
+        enemy.setData('invulnUntil', 0);
+        enemy.setData('ghostNextAt', now + 2400);
+      } else {
+        enemy.setData('ghostFading', 1);
+        enemy.setData('invulnUntil', now + 1000);
+        enemy.setData('ghostNextAt', now + 1000);
+      }
+    }
+
+    const away = (enemy.getData('invulnUntil') || 0) > now;
+    enemy.setAlpha(away ? 0.95 : 0.5);
+  }
+
+  /// 霸王龙踩踏: on its own clock it stamps the floor, shakes the arena and
+  /// hurts anything standing close enough.
+  updateStomp(enemy, dist) {
+    const now = this.time.now;
+    if (now < (enemy.getData('stompAt') || 0)) return;
+
+    enemy.setData('stompAt', now + 3200);
+
+    const ring = this.add
+      .circle(enemy.x, enemy.y + 6, 28, 0xd9a066, 0.24)
+      .setDepth(2);
+    ring.setStrokeStyle(2, 0xfff3d6, 0.5);
+    this.tweens.add({
+      targets: ring,
+      scale: 4.2,
+      alpha: 0,
+      duration: 420,
+      ease: 'Cubic.out',
+      onComplete: () => ring.destroy()
+    });
+    playFx(this, enemy.x, enemy.y + 8, 'fx-rock', 1.5);
+    this.cameras.main.shake(170, 0.006);
+    haptic('impact');
+
+    if (dist < 108 && this.running) {
+      this.hurt(enemy.getData('damage') || 12);
+    }
+  }
+
+  /// Enemy fire: a visible orb on a slow enough arc that the player can step out
+  /// of it, or dash straight through it. 小龙 breathes a whole fan at once, and
+  /// 章鱼 loads its ink with a snare.
   fireEnemyShot(enemy) {
     const angle = Phaser.Math.Angle.Between(
       enemy.x,
@@ -1621,11 +1707,29 @@ export class GameScene extends Phaser.Scene {
       this.player.x,
       this.player.y
     );
+    const damage = enemy.getData('shotDamage') || 7;
+    const ink = enemy.getData('ink') ? 1 : 0;
+    const fan = enemy.getData('fanCount') || 0;
+    const spread = enemy.getData('fanSpread') || 0;
 
-    this.spawnOrb(enemy.x, enemy.y, angle, 205, enemy.getData('shotDamage') || 7);
+    if (fan > 1) {
+      const step = spread / (fan - 1);
+      for (let i = 0; i < fan; i++) {
+        this.spawnOrb(
+          enemy.x,
+          enemy.y,
+          angle + (i - (fan - 1) / 2) * step,
+          195,
+          damage
+        );
+      }
+    } else {
+      this.spawnOrb(enemy.x, enemy.y, angle, 205, damage, ink);
+    }
 
+    const color = ink ? 0x8f7bff : 0xff3d8b;
     const flash = this.add
-      .circle(enemy.x, enemy.y, 9, 0xff3d8b, 0.6)
+      .circle(enemy.x, enemy.y, 9, color, 0.6)
       .setDepth(4);
     this.tweens.add({
       targets: flash,
@@ -1636,7 +1740,7 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  spawnOrb(x, y, angle, speed, damage) {
+  spawnOrb(x, y, angle, speed, damage, ink = 0) {
     const shot = this.enemyShots.create(
       x + Math.cos(angle) * 16,
       y + Math.sin(angle) * 16,
@@ -1645,20 +1749,92 @@ export class GameScene extends Phaser.Scene {
     if (!shot) return;
 
     shot.setDepth(6);
-    shot.setTint(0xff8f4d);
+    shot.setTint(ink ? 0x8f7bff : 0xff8f4d);
     shot.body.setCircle(8, 4, 4);
     shot.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
     shot.setData('damage', damage);
     shot.setData('age', 0);
+    shot.setData('ink', ink ? 1 : 0);
     // Orbs drawn from a pooled group must never inherit a previous orb's
     // homing, or a whole ring would start chasing the player.
     shot.setData('homing', false);
     shot.setData('speed', speed);
   }
 
-  /// The three bosses, each with its own rhythm. The charger alternates a
-  /// telegraphed charge with a ring; the ring-thrower never charges but throws
-  /// denser rings more often; the summoner chases and calls minions in.
+  /// 独眼怪's beam: a thin warning line snaps to the player's spot, holds for
+  /// a beat, then a straight column fires down that same lane. Stepping off the
+  /// line is the whole answer.
+  fireEyeLaser(enemy) {
+    const angle = Phaser.Math.Angle.Between(
+      enemy.x,
+      enemy.y,
+      this.player.x,
+      this.player.y
+    );
+    const len = 620;
+    const damage = enemy.getData('shotDamage') || 12;
+    const g = this.add.graphics().setDepth(6);
+    const ex = enemy.x + Math.cos(angle) * len;
+    const ey = enemy.y + Math.sin(angle) * len;
+
+    g.lineStyle(10, 0xffd166, 0.14);
+    g.lineBetween(enemy.x, enemy.y, ex, ey);
+    g.lineStyle(2, 0xffd166, 0.6);
+    g.lineBetween(enemy.x, enemy.y, ex, ey);
+    enemy.setData('chargeUntil', this.time.now + 800);
+    haptic('charge');
+
+    this.time.delayedCall(800, () => {
+      if (!g.active) return;
+      if (!enemy.active || !this.running || this.waveEnding) {
+        g.destroy();
+        return;
+      }
+
+      const bx = enemy.x;
+      const by = enemy.y;
+      const fx = bx + Math.cos(angle) * len;
+      const fy = by + Math.sin(angle) * len;
+
+      g.clear();
+      g.lineStyle(52, 0xffd166, 0.14);
+      g.lineBetween(bx, by, fx, fy);
+      g.lineStyle(16, 0xffc44d, 0.45);
+      g.lineBetween(bx, by, fx, fy);
+      g.lineStyle(4, 0xfff6c8, 0.95);
+      g.lineBetween(bx, by, fx, fy);
+      playFx(this, fx, fy, 'fx-spark', 1.4);
+      Sfx.zap();
+      haptic('impact');
+
+      const inLane = (px, py) => {
+        const dx = px - bx;
+        const dy = py - by;
+        const along = dx * Math.cos(angle) + dy * Math.sin(angle);
+        const across = Math.abs(-dx * Math.sin(angle) + dy * Math.cos(angle));
+        return along > -8 && along < len && across < 20;
+      };
+
+      let hit = false;
+      if (inLane(this.player.x, this.player.y)) {
+        hit = true;
+        this.hurt(damage);
+      }
+      this.time.delayedCall(150, () => {
+        if (hit || !this.running || this.waveEnding) return;
+        if (inLane(this.player.x, this.player.y)) this.hurt(damage * 0.5);
+      });
+      this.time.delayedCall(260, () => {
+        if (g.active) g.destroy();
+      });
+    });
+  }
+
+  /// The bosses, each with its own rhythm. `charge` alternates a telegraphed
+  /// charge with a ring; `barrage` throws denser rings more often; `summon`
+  /// chases and calls minions in. The 20-wave roster adds `frog` (leap slam),
+  /// `slime` (ring thrower that splits), `tengu` (dive plus fan) and `demon`
+  /// (three phases), and endless bosses reuse `dragon` and the rest.
   updateBoss(boss, delta) {
     const now = this.time.now;
     const variant = boss.getData('variant') || 'charge';
@@ -1673,6 +1849,26 @@ export class GameScene extends Phaser.Scene {
     }
     if (variant === 'summon') {
       this.updateSummonerBoss(boss, delta);
+      return;
+    }
+    if (variant === 'frog') {
+      this.updateFrogBoss(boss, delta);
+      return;
+    }
+    if (variant === 'slime') {
+      this.updateSlimeBoss(boss, delta);
+      return;
+    }
+    if (variant === 'tengu') {
+      this.updateTenguBoss(boss, delta);
+      return;
+    }
+    if (variant === 'demon') {
+      this.updateDemonBoss(boss, delta);
+      return;
+    }
+    if (variant === 'dragon') {
+      this.updateDragonBoss(boss, delta);
       return;
     }
 
@@ -2037,6 +2233,384 @@ export class GameScene extends Phaser.Scene {
     this.notify('召唤！', boss.x, boss.y - 24);
   }
 
+  /// 巨蛙长老: it hops after the player, then squats into a marked spot and
+  /// leaps onto it — rock spikes, a hard shake, and anything standing in the
+  /// ring takes the hit.
+  updateFrogBoss(boss, delta) {
+    const now = this.time.now;
+    const windupUntil = boss.getData('windupUntil') || 0;
+    const leapUntil = boss.getData('leapUntil') || 0;
+    const stunUntil = boss.getData('stunUntil') || 0;
+
+    if (now < windupUntil) {
+      boss.body.velocity.set(0, 0);
+      this.drawSlamTelegraph(boss);
+      return;
+    }
+    if (now < leapUntil) {
+      // The leap is a tween on the body, so the steering stays out of it.
+      boss.body.velocity.set(0, 0);
+      return;
+    }
+    if (now < stunUntil) {
+      boss.body.velocity.set(0, 0);
+      return;
+    }
+
+    const angle = Math.atan2(this.player.y - boss.y, this.player.x - boss.x);
+    const speed = (boss.getData('speed') || 58) * this.chillFactor(boss);
+    boss.body.velocity.set(Math.cos(angle) * speed, Math.sin(angle) * speed);
+
+    const timer = (boss.getData('actionTimer') || 0) - delta;
+    boss.setData('actionTimer', timer);
+    if (timer > 0) return;
+
+    const field = this.layout.field;
+    const tx = Phaser.Math.Clamp(
+      this.player.x,
+      34,
+      Math.max(34, field.width - 34)
+    );
+    const ty = Phaser.Math.Clamp(
+      this.player.y,
+      this.safeTop + 34,
+      Math.max(this.safeTop + 34, field.height - 34)
+    );
+
+    boss.setData('slamX', tx);
+    boss.setData('slamY', ty);
+    boss.setData('actionTimer', 1900);
+    boss.setData('windupUntil', now + 560);
+    boss.setData('leapUntil', now + 560 + 500);
+    boss.setData('stunUntil', now + 560 + 500 + 520);
+    boss.setTint(0xb8ffc0);
+    const sprite = boss;
+    this.time.delayedCall(520, () => {
+      if (sprite.active) sprite.clearTint();
+    });
+    this.time.delayedCall(560, () => {
+      if (!boss.active || !this.running || this.waveEnding) return;
+      this.tweens.add({
+        targets: boss,
+        x: tx,
+        y: ty,
+        duration: 500,
+        ease: 'Sine.in'
+      });
+    });
+    this.time.delayedCall(1060, () => {
+      if (!this.running || this.waveEnding) return;
+      this.slamLanding(tx, ty, boss);
+    });
+    haptic('charge');
+  }
+
+  /// The ring on the floor where a leap is about to land.
+  drawSlamTelegraph(boss) {
+    if (!this.chargeTelegraph) {
+      this.chargeTelegraph = this.add.graphics().setDepth(5);
+    }
+
+    const g = this.chargeTelegraph;
+    const x = boss.getData('slamX') || boss.x;
+    const y = boss.getData('slamY') || boss.y;
+    const r = 112;
+
+    g.lineStyle(14, 0x7dff8a, 0.12);
+    g.strokeCircle(x, y, r);
+    g.lineStyle(3, 0xffd166, 0.55);
+    g.strokeCircle(x, y, r);
+    g.lineStyle(2, 0xffffff, 0.45);
+    g.strokeCircle(x, y, r * 0.35);
+  }
+
+  /// 砸地: the landing of a leap — rock spikes pushed up out of the dirt, a
+  /// hard shake and a short hold, then the hit for anything in the ring.
+  slamLanding(x, y, source) {
+    const r = 112;
+    const color = (source && source.getData('bossColor')) || 0x7dff8a;
+
+    playFx(this, x, y + 6, 'fx-rock', 2.6);
+    this.spawnBurst(x, y, color, 16);
+
+    const ring = this.add.circle(x, y, 30, color, 0.25).setDepth(2);
+    ring.setStrokeStyle(2, 0xfff3d6, 0.6);
+    this.tweens.add({
+      targets: ring,
+      scale: 3.8,
+      alpha: 0,
+      duration: 380,
+      ease: 'Cubic.out',
+      onComplete: () => ring.destroy()
+    });
+
+    this.cameras.main.shake(220, 0.009);
+    this.hitStop(34);
+    haptic('impact');
+
+    if (
+      this.running &&
+      this.invulnLeft <= 0 &&
+      Phaser.Math.Distance.Between(x, y, this.player.x, this.player.y) <= r
+    ) {
+      this.hurt(((source && source.getData('damage')) || 10) * 1.6);
+    }
+  }
+
+  /// 巨型史莱姆: slow and steady, answering with wide rings. It never
+  /// stores anything up — the split at half health is its real second act.
+  updateSlimeBoss(boss, delta) {
+    const angle = Math.atan2(this.player.y - boss.y, this.player.x - boss.x);
+    const speed = (boss.getData('speed') || 42) * this.chillFactor(boss);
+    boss.body.velocity.set(Math.cos(angle) * speed, Math.sin(angle) * speed);
+
+    const timer = (boss.getData('actionTimer') || 0) - delta;
+    boss.setData('actionTimer', timer);
+    if (timer > 0) return;
+
+    const step = ((boss.getData('step') || 0) + 1) % 2;
+    boss.setData('step', step);
+    boss.setData('actionTimer', 2400);
+
+    boss.setTint(0x9fe8ff);
+    const sprite = boss;
+    this.time.delayedCall(220, () => {
+      if (sprite.active) sprite.clearTint();
+    });
+    this.time.delayedCall(240, () => {
+      if (!sprite.active || !this.running) return;
+      this.bossBarrage(sprite, step === 0 ? 12 : 16, step === 0 ? 150 : 130);
+    });
+  }
+
+  /// 分裂: at half health the giant slime tears open into a handful of small
+  /// slimes. The wave stays a boss wave until the last of them is gone.
+  splitBossSlime(boss) {
+    const def = ENEMY_TYPES[boss.getData('splitType') || 'minislime'];
+    const count = boss.getData('splitCount') || 4;
+    const x = boss.x;
+    const y = boss.y;
+    const color = boss.getData('bossColor') || 0x6fd0ff;
+    const field = this.layout.field;
+    let spawned = 0;
+
+    if (def) {
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + 0.4;
+        const sx = Phaser.Math.Clamp(
+          x + Math.cos(a) * 46,
+          24,
+          Math.max(24, field.width - 24)
+        );
+        const sy = Phaser.Math.Clamp(
+          y + Math.sin(a) * 46,
+          this.safeTop + 24,
+          Math.max(this.safeTop + 24, field.height - 24)
+        );
+
+        markDiscovered('minislime');
+        const mini = this.makeEnemy(def, sx, sy);
+        if (!mini) continue;
+
+        mini.setData('bossAdd', 1);
+        spawned += 1;
+      }
+    }
+
+    this.slimeAdds = spawned;
+    this.spawnBurst(x, y, color, 22);
+    playFx(this, x, y, 'fx-water', 2.4);
+    this.cameras.main.shake(200, 0.007);
+    haptic('impact');
+    this.notify('分裂！', x, y - 30);
+
+    // The boss itself is gone without ending the wave: the small slimes carry
+    // the fight from here.
+    this.kill(boss);
+    if (this.boss === boss) this.boss = null;
+    if (spawned === 0) this.onBossDefeated();
+  }
+
+  /// 红天狗: it never walks in. It circles the player at arm's length, fans
+  /// its feathers, then arms a line and dives straight down it before pulling
+  /// back up to circle from the other side.
+  updateTenguBoss(boss, delta) {
+    const now = this.time.now;
+    const windupUntil = boss.getData('windupUntil') || 0;
+    const diveUntil = boss.getData('diveUntil') || 0;
+    const speed = (boss.getData('speed') || 74) * this.chillFactor(boss);
+
+    if (now < windupUntil) {
+      boss.body.velocity.set(0, 0);
+      this.drawChargeTelegraph(boss);
+      return;
+    }
+    if (now < diveUntil) {
+      const a = boss.getData('chargeAngle') || 0;
+      boss.body.velocity.set(Math.cos(a) * 440, Math.sin(a) * 440);
+      return;
+    }
+
+    const angle = Math.atan2(this.player.y - boss.y, this.player.x - boss.x);
+    const dist = Math.hypot(this.player.x - boss.x, this.player.y - boss.y);
+    const orbit = boss.getData('orbit') || 1;
+    const side = angle + (Math.PI / 2) * orbit;
+    const push = dist > 220 ? 1 : dist < 150 ? -1 : 0;
+
+    boss.body.velocity.set(
+      Math.cos(side) * speed * 0.85 + Math.cos(angle) * speed * push,
+      Math.sin(side) * speed * 0.85 + Math.sin(angle) * speed * push
+    );
+
+    const timer = (boss.getData('actionTimer') || 0) - delta;
+    boss.setData('actionTimer', timer);
+    if (timer > 0) return;
+
+    if ((boss.getData('nextAction') || 'fan') === 'fan') {
+      boss.setData('nextAction', 'dive');
+      boss.setData('actionTimer', 2100);
+      this.bossFan(boss, 7, 1.15, 180);
+      return;
+    }
+
+    boss.setData('nextAction', 'fan');
+    boss.setData('actionTimer', 1700);
+    boss.setData('windupUntil', now + 520);
+    boss.setData('diveUntil', now + 520 + 480);
+    boss.setData('chargeAngle', angle);
+    boss.setData('orbit', orbit >= 0 ? -1 : 1);
+    boss.setTint(0xffb0a0);
+    const sprite = boss;
+    this.time.delayedCall(520, () => {
+      if (sprite.active) sprite.clearTint();
+    });
+    haptic('charge');
+  }
+
+  /// 扇风弹幕: a fan of orbs spread round the line to the player, wide enough
+  /// that stepping sideways clears it and standing still does not.
+  bossFan(boss, count = 7, spread = 1.2, speed = 180) {
+    const angle = Math.atan2(this.player.y - boss.y, this.player.x - boss.x);
+    const color = boss.getData('bossColor') || 0xff9a3f;
+    const damage = boss.getData('shotDamage') || 8;
+    const step = count > 1 ? spread / (count - 1) : 0;
+
+    for (let i = 0; i < count; i++) {
+      this.spawnOrb(
+        boss.x,
+        boss.y,
+        angle + (i - (count - 1) / 2) * step,
+        speed,
+        damage
+      );
+    }
+
+    const flash = this.add.circle(boss.x, boss.y, 22, color, 0.45).setDepth(4);
+    this.tweens.add({
+      targets: flash,
+      alpha: 0,
+      scale: 2.2,
+      duration: 300,
+      onComplete: () => flash.destroy()
+    });
+    haptic('charge');
+  }
+
+  /// 独眼魔王: three phases. Above two thirds it throws rings and spirals,
+  /// between a third and two thirds it calls the horde in between rings, and
+  /// under a third it gives up its patience and comes at double pace.
+  updateDemonBoss(boss, delta) {
+    const now = this.time.now;
+    const maxHp = boss.getData('maxHp') || 1;
+    const hp = boss.getData('hp') || 0;
+    const frac = hp / maxHp;
+    const want = frac > 0.66 ? 1 : frac > 0.33 ? 2 : 3;
+    let num = boss.getData('phaseNum') || 0;
+
+    if (num === 0) {
+      num = 1;
+      boss.setData('phaseNum', 1);
+    }
+
+    if (want !== num) {
+      boss.setData('phaseNum', want);
+      boss.setData('actionTimer', 800);
+      num = want;
+
+      if (want === 2) {
+        boss.setData('summonAt', now + 1400);
+        this.notify('独眼魔王 · 召唤', boss.x, boss.y - 34);
+        playFx(this, boss.x, boss.y, 'fx-spirit', 2);
+      } else {
+        this.notify('独眼魔王 · 狂暴', boss.x, boss.y - 34);
+        this.spawnBurst(boss.x, boss.y, 0xff5a3f, 18);
+        this.cameras.main.shake(220, 0.006);
+      }
+      haptic('charge');
+      Sfx.zap();
+    }
+
+    const rage = num === 3 ? 1.6 : 1;
+    const angle = Math.atan2(this.player.y - boss.y, this.player.x - boss.x);
+    const speed = (boss.getData('speed') || 48) * this.chillFactor(boss) * rage;
+    boss.body.velocity.set(Math.cos(angle) * speed, Math.sin(angle) * speed);
+
+    if (num === 2 && now >= (boss.getData('summonAt') || 0)) {
+      boss.setData('summonAt', now + 5400);
+      this.bossSummon(boss);
+    }
+
+    const timer = (boss.getData('actionTimer') || 0) - delta;
+    boss.setData('actionTimer', timer);
+    if (timer > 0) return;
+
+    const step = ((boss.getData('step') || 0) + 1) % 2;
+    boss.setData('step', step);
+
+    if (num === 1) {
+      boss.setData('actionTimer', 1900);
+      if (step === 0) this.bossBarrage(boss, 16, 175);
+      else this.bossSpiral(boss);
+    } else if (num === 2) {
+      boss.setData('actionTimer', 2200);
+      this.bossBarrage(boss, 12, 165);
+    } else {
+      boss.setData('actionTimer', 1250);
+      if (step === 0) this.bossBarrage(boss, 14, 200);
+      else this.bossSpiral(boss);
+    }
+  }
+
+  /// 蓝龙 (and the fire-fan end of the dragon family): slow chase, and a
+  /// fan of orbs one beat and a full ring the next.
+  updateDragonBoss(boss, delta) {
+    const angle = Math.atan2(this.player.y - boss.y, this.player.x - boss.x);
+    const speed = (boss.getData('speed') || 54) * this.chillFactor(boss);
+    boss.body.velocity.set(Math.cos(angle) * speed, Math.sin(angle) * speed);
+
+    const timer = (boss.getData('actionTimer') || 0) - delta;
+    boss.setData('actionTimer', timer);
+    if (timer > 0) return;
+
+    const step = ((boss.getData('step') || 0) + 1) % 2;
+    boss.setData('step', step);
+    boss.setTint(0xffc4a0);
+    const sprite = boss;
+    this.time.delayedCall(200, () => {
+      if (sprite.active) sprite.clearTint();
+    });
+
+    if (step === 0) {
+      boss.setData('actionTimer', 2000);
+      this.bossFan(boss, 7, 1.3, 170);
+    } else {
+      boss.setData('actionTimer', 2200);
+      this.time.delayedCall(200, () => {
+        if (sprite.active && this.running) this.bossBarrage(sprite, 14, 150);
+      });
+    }
+  }
+
   onShotTouch(a, b) {
     const shot = a === this.player ? b : a;
     if (!this.running || !shot || shot === this.player || !shot.active) return;
@@ -2060,7 +2634,14 @@ export class GameScene extends Phaser.Scene {
     }
 
     const damage = shot.getData('damage') || 7;
-    this.spawnBurst(shot.x, shot.y, 0xff3d8b, 4);
+    // 章鱼墨汁: the ink splashes over the floor and sticks to the hero's feet.
+    if (shot.getData('ink')) {
+      this.inkUntil = this.time.now + 2200;
+      this.spawnBurst(shot.x, shot.y, 0x8f7bff, 8);
+      this.notify('墨汁糊脚', this.player.x, this.player.y - 6);
+    } else {
+      this.spawnBurst(shot.x, shot.y, 0xff3d8b, 4);
+    }
     this.kill(shot);
     this.hurt(damage);
   }
@@ -4003,6 +4584,9 @@ export class GameScene extends Phaser.Scene {
   damageEnemy(enemy, amount, element = null, cause = null) {
     const s = this.state;
 
+    // 幽灵: while it has faded clean out of reach, nothing lands on it at all.
+    if ((enemy.getData('invulnUntil') || 0) > this.time.now) return;
+
     if (s.lifesteal > 0) {
       s.hp = Math.min(s.maxHp, s.hp + amount * s.lifesteal);
     }
@@ -4040,6 +4624,17 @@ export class GameScene extends Phaser.Scene {
     if (element) this.elementFxAt(enemy.x, enemy.y, element);
 
     const hp = (enemy.getData('hp') || 1) - dealt;
+
+    // 巨型史莱姆: the first time its health crosses halfway it tears open into
+    // a handful of small slimes instead of dying.
+    const splitAt = enemy.getData('splitAt') || 0;
+    if (splitAt > 0 && !enemy.getData('splitDone') && hp <= splitAt) {
+      enemy.setData('hp', splitAt);
+      enemy.setData('splitDone', 1);
+      this.splitBossSlime(enemy);
+      return;
+    }
+
     if (hp <= 0) {
       this.killEnemy(enemy);
       return;
@@ -4142,6 +4737,41 @@ export class GameScene extends Phaser.Scene {
   killEnemy(enemy) {
     if (!enemy.active) return;
 
+    // 骷髅: the first time it falls it gets back up two seconds later at half
+    // health. No kill, no drops and no chain until the second fall.
+    const reviveLeft = enemy.getData('reviveLeft') || 0;
+    if (reviveLeft > 0) {
+      enemy.setData('reviveLeft', reviveLeft - 1);
+
+      const bounceX = enemy.x;
+      const bounceY = enemy.y;
+      const kind = enemy.getData('kind');
+      const wave = this.state.wave;
+      const reviveColor = enemy.getData('color') || COLORS.purple;
+
+      playFx(this, enemy.x, enemy.y - 4, 'fx-spirit', 1.2);
+      this.spawnBurst(enemy.x, enemy.y, reviveColor, 8);
+      this.kill(enemy);
+
+      this.time.delayedCall(2000, () => {
+        if (!this.running || this.waveEnding) return;
+        if (this.state.wave !== wave) return;
+
+        const def = ENEMY_TYPES[kind];
+        if (!def) return;
+
+        const back = this.makeEnemy(def, bounceX, bounceY);
+        if (!back) return;
+        back.setData('reviveLeft', 0);
+        back.setData('hp', Math.max(1, Math.round(back.getData('maxHp') * 0.5)));
+
+        this.spawnBurst(bounceX, bounceY, reviveColor, 10);
+        playFx(this, bounceX, bounceY - 4, 'fx-spirit', 1.4);
+        haptic('charge');
+      });
+      return;
+    }
+
     const xp = enemy.getData('xp') || 1;
     const gems = enemy.getData('gems') || 1;
     const color = enemy.getData('color') || COLORS.purple;
@@ -4215,7 +4845,19 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
+    // 独眼精英: it always leaves a box behind where it fell.
+    const chestDrop = enemy.getData('chestDrop') || 0;
+    if (chestDrop > 0 && Math.random() < chestDrop) {
+      this.spawnChest(enemy.x, enemy.y);
+    }
+
     if (isBoss) this.onBossDefeated();
+    else if (enemy.getData('bossAdd')) {
+      // 巨型史莱姆's split: the wave is a boss wave until the last small
+      // slime has fallen, and then it ends like any other boss kill.
+      this.slimeAdds = Math.max(0, (this.slimeAdds || 1) - 1);
+      if (this.slimeAdds === 0 && this.bossFight) this.onBossDefeated();
+    }
   }
 
   /// A boss falling is what ends its wave: a bigger heal and a shower of shards
@@ -4573,10 +5215,18 @@ export class GameScene extends Phaser.Scene {
     this.spawnWaveTurrets();
 
     if (isBossWave(wave)) {
-      // A boss wave has no clock: no spawns, no countdown. It ends when the
-      // boss falls.
+      // A boss wave has no clock: it ends when the boss falls. Half of the
+      // usual horde still trickles in beside it, on a slower tick, so the boss
+      // stays the fight and the minions stay pressure.
       this.bossFight = true;
       s.waveLeft = 0;
+      this.wavePlan = bossSpawnPlan(wave);
+      this.spawnTimer = this.time.addEvent({
+        delay: this.wavePlan.delay,
+        loop: true,
+        callback: this.spawnTick,
+        callbackScope: this
+      });
       const bossDef = bossForWave(wave);
       this.banner(
         isEndlessWave(wave) ? `无尽波 ${wave} · 首领` : `第 ${wave} 波 · 首领`,
@@ -4589,9 +5239,9 @@ export class GameScene extends Phaser.Scene {
     this.bossFight = false;
     s.waveLeft = waveDuration(wave);
 
-    const plan = waveSpawnPlan(wave);
+    this.wavePlan = waveSpawnPlan(wave);
     this.spawnTimer = this.time.addEvent({
-      delay: plan.delay,
+      delay: this.wavePlan.delay,
       loop: true,
       callback: this.spawnTick,
       callbackScope: this
@@ -4601,15 +5251,6 @@ export class GameScene extends Phaser.Scene {
       isEndlessWave(wave) ? `无尽波 ${wave}` : `第 ${wave} 波`,
       `坚持 ${Math.round(s.waveLeft)} 秒`
     );
-
-    // An elite joins from wave 5, and a second one from wave 8.
-    if (wave >= 5) {
-      this.time.delayedCall(900, () => {
-        if (!this.running || this.waveEnding) return;
-        this.spawnExtra('elite');
-        if (wave >= 8) this.spawnExtra('elite');
-      });
-    }
   }
 
   /// Drops one extra enemy of a given kind at a random edge of the field.
@@ -5006,8 +5647,19 @@ export class GameScene extends Phaser.Scene {
         if (!this.shopAfterLevels || !this.running) return;
         if (this.flushLevelUps()) return;
         this.shopAfterLevels = false;
-        this.openShop();
+        this.leaveWave();
       });
+      return;
+    }
+
+    this.leaveWave();
+  }
+
+  /// Where a finished wave goes next: the victory summary after the twentieth
+  /// wave, and the shop after every other one.
+  leaveWave() {
+    if (this.state.wave === ENDLESS_FROM && !this.victoryOpen) {
+      this.openVictory();
       return;
     }
 
@@ -5045,7 +5697,7 @@ export class GameScene extends Phaser.Scene {
       y: H * 0.66,
       width: Math.min(W - 80, 260 * s),
       height: Math.round(52 * s),
-      label: '进入补给站',
+      label: this.state.wave === ENDLESS_FROM ? '查看战果' : '进入补给站',
       fontSize: Math.round(16 * s),
       accent: 0xffd166,
       depth: 20,
@@ -5077,7 +5729,15 @@ export class GameScene extends Phaser.Scene {
 
     this.maybeDropHeart();
 
-    const plan = waveSpawnPlan(this.state.wave);
+    // 宝鼠: all run long, a low chance of one coin rat dashing across the
+    // field. Never more than two at once, so the purse stays a treat.
+    let mice = 0;
+    for (const enemy of this.enemies.getChildren()) {
+      if (enemy.active && enemy.getData('kind') === 'mouse') mice += 1;
+    }
+    if (mice < 2 && rand() < 0.04) this.spawnExtra('mouse');
+
+    const plan = this.wavePlan || waveSpawnPlan(this.state.wave);
     if (this.enemies.countActive(true) >= plan.cap) return;
 
     for (let i = 0; i < plan.count; i++) this.spawnEnemy();
@@ -5224,11 +5884,15 @@ export class GameScene extends Phaser.Scene {
 
     enemy.setDepth(3);
     enemy.setData('textureKey', def.texture);
+    // 体型: the ground shadow is sized by the cast scale it was drawn for, so
+    // an actor-sheet enemy (16px frames drawn large) keeps a small shadow.
+    const shadowBase = def.shadow !== undefined ? def.shadow : def.scale || 1;
     const shadow = this.add
       .image(x, y + 16, 'shadow')
       .setDepth(2)
-      .setScale((def.scale || 1) * 0.9 * ART_SCALE);
+      .setScale(shadowBase * 0.9 * ART_SCALE);
     enemy.setData('shadow', shadow);
+    enemy.setData('shadowOffset', Math.round(14 * ART_SCALE * shadowBase));
     if (def.behaviour === 'boss') enemy.play(`${def.texture}-idle`, true);
     // Nothing walks up under the HUD strip; the world bounds take care of it.
     enemy.setCollideWorldBounds(true);
@@ -5259,6 +5923,24 @@ export class GameScene extends Phaser.Scene {
     enemy.setData('hp', hp);
     enemy.setData('maxHp', hp);
 
+    // 新敌人特性: which kind this is (for 骷髅's revive), the giant slime's
+    // split point, and the little switches each behaviour reads.
+    enemy.setData('kind', def.kind || null);
+    enemy.setData('splitAt', def.split ? Math.round(hp * def.split) : 0);
+    enemy.setData('splitType', def.splitType || null);
+    enemy.setData('splitCount', def.splitCount || 0);
+    enemy.setData('reviveLeft', def.revive || 0);
+    enemy.setData('ghost', def.ghost ? 1 : 0);
+    enemy.setData('nearSpeed', def.nearSpeed || 0);
+    enemy.setData('nearRange', def.nearRange || 0);
+    enemy.setData('laser', def.laser ? 1 : 0);
+    enemy.setData('ink', def.ink ? 1 : 0);
+    enemy.setData('fanCount', def.fanCount || 0);
+    enemy.setData('fanSpread', def.fanSpread || 0);
+    enemy.setData('stomp', def.stomp ? 1 : 0);
+    enemy.setData('stompAt', this.time.now + 2400);
+    enemy.setData('chestDrop', def.chestDrop || 0);
+
     // Individuals differ: a herd moving at exactly one speed reads as scenery,
     // a herd with fast and slow members reads as a hunt.
     const jitter =
@@ -5277,7 +5959,12 @@ export class GameScene extends Phaser.Scene {
     // Steering: how far ahead of the player this one aims, plus a slow weave so
     // it never runs in a dead straight line.
     enemy.setData('lead', Phaser.Math.FloatBetween(0.06, 0.26));
-    enemy.setData('weave', Phaser.Math.FloatBetween(0, 0.22));
+    // 蛇: its own weave is a wide S-curve, fixed so the slither keeps its
+    // shape; everyone else gets a small wobble.
+    enemy.setData(
+      'weave',
+      def.weave !== undefined ? def.weave : Phaser.Math.FloatBetween(0, 0.22)
+    );
     enemy.setData('phase', Math.random() * Math.PI * 2);
     enemy.setData('xp', def.xp);
     enemy.setData('gems', def.gems || 1);
@@ -6568,8 +7255,98 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  /// 通关结算: the normal run is won on wave twenty. The summary opens on its
+  /// own and offers the endless mode or the way home.
+  openVictory() {
+    this.victoryOpen = true;
+    duckMusic(0.3);
+
+    const launch = () => {
+      if (!this.victoryOpen) return;
+      this.scene.launch('Victory', {
+        wave: this.state.wave,
+        kills: this.state.kills,
+        time: this.state.runTime,
+        shards: shardsForRun(this.state.wave)
+      });
+      this.scene.pause();
+    };
+
+    if (this.scene.isPaused()) launch();
+    else this.time.delayedCall(0, launch);
+  }
+
+  /// 进入无尽模式: the victory summary closes and wave twenty-one starts at
+  /// once. Waves keep their numbering and the horde keeps scaling from there.
+  enterEndless() {
+    this.scene.stop('Victory');
+    this.victoryOpen = false;
+    duckMusic(1);
+    if (!this.running) return;
+
+    if (this.scene.isPaused()) this.scene.resume();
+    this.startNextWave();
+  }
+
+  /// 结束本局: the run is banked right where the victory summary stands, with
+  /// the same records, achievements and star dust a death would leave behind.
+  finishVictory() {
+    this.scene.stop('Victory');
+    this.victoryOpen = false;
+    if (!this.running) return;
+    this.running = false;
+    duckMusic(1);
+
+    let result = null;
+    try {
+      result = recordRun({
+        wave: this.state.wave,
+        kills: this.state.kills,
+        time: this.state.runTime,
+        difficulty: this.difficulty.key
+      });
+    } catch (error) {
+      console.warn('Saving the run failed:', error);
+    }
+
+    if (this.dailyDate) {
+      try {
+        recordDaily({
+          date: this.dailyDate,
+          wave: this.state.wave,
+          kills: this.state.kills,
+          time: this.state.runTime,
+          difficulty: this.difficulty.key
+        });
+      } catch (error) {
+        console.warn('Saving the daily result failed:', error);
+      }
+    }
+
+    this.announceAchievements(
+      recordAchievement({
+        totalKills: result && result.best ? result.best.totalKills : 0,
+        maxCoins: Math.floor(this.state.coins)
+      })
+    );
+
+    try {
+      addShards(shardsForRun(this.state.wave));
+    } catch (error) {
+      console.warn('Saving star dust failed:', error);
+    }
+
+    this.goToTitle();
+  }
+
   userPause() {
-    if (!this.running || this.choiceOpen || this.shopOpen || this.weaponChoice)
+    if (
+      !this.running ||
+      this.choiceOpen ||
+      this.shopOpen ||
+      this.weaponChoice ||
+      this.victoryOpen
+    )
       return;
     this.pausedByUser = true;
     this.releaseJoystick();
@@ -6589,6 +7366,7 @@ export class GameScene extends Phaser.Scene {
     this.scene.stop('Weapon');
     this.scene.stop('Hud');
     this.scene.stop('GameOver');
+    this.scene.stop('Victory');
     if (this.scene.isPaused()) this.scene.resume();
     this.scene.restart({ daily: this.dailyDate });
   }
@@ -6598,6 +7376,7 @@ export class GameScene extends Phaser.Scene {
     this.scene.stop('Weapon');
     this.scene.stop('Hud');
     this.scene.stop('GameOver');
+    this.scene.stop('Victory');
     if (this.scene.isPaused()) this.scene.resume();
     this.scene.start('Title');
   }
