@@ -384,11 +384,16 @@ export class GameScene extends Phaser.Scene {
 
     this.cameras.main.setBackgroundColor(0x6b4f30);
 
-    // 屏幕固定: every HUD piece lives in one container that is moved to the
-    // camera's top-left each frame. Its children keep plain scrollFactor 1 and
-    // CSS coordinates, so camera zoom (the device pixel ratio) never drags them
-    // off to the corner or scales them up.
-    this.hudLayer = this.add.container(0, 0).setDepth(25);
+    // 屏幕固定: scrollFactor 0 pins the whole layer to the screen. With a
+    // camera zoom (the device pixel ratio) Phaser still shifts scroll-free
+    // objects by half the view times (DPR-1), so the layer is set at that
+    // constant offset and its children keep plain CSS coordinates.
+    const hudPadX = (view.width * (DPR - 1)) / 2;
+    const hudPadY = (view.height * (DPR - 1)) / 2;
+    this.hudLayer = this.add
+      .container(hudPadX, hudPadY)
+      .setDepth(25)
+      .setScrollFactor(0);
     this.hudObjects = [];
     this.slotGfx = this.add.graphics().setDepth(21);
     this.itemGfx = this.add.graphics().setDepth(21);
@@ -638,13 +643,23 @@ export class GameScene extends Phaser.Scene {
     return { x, y };
   }
 
-  /// What the camera is showing, in world units.
+  /// What the camera is showing, in world units. The camera's own worldView
+  /// already accounts for its zoom, so the HUD layer and the spawn ring use it.
   viewRect() {
     const W = this.world;
     const view = viewSize(this);
     const cam = this.cameras.main;
-    const x = Phaser.Math.Clamp(cam.scrollX, 0, Math.max(0, W.width - view.width));
-    const y = Phaser.Math.Clamp(cam.scrollY, 0, Math.max(0, W.height - view.height));
+    const wv = cam.worldView;
+    const x = Phaser.Math.Clamp(
+      wv ? wv.x : cam.scrollX,
+      0,
+      Math.max(0, W.width - view.width)
+    );
+    const y = Phaser.Math.Clamp(
+      wv ? wv.y : cam.scrollY,
+      0,
+      Math.max(0, W.height - view.height)
+    );
     return { x, y, w: view.width, h: view.height };
   }
 
@@ -966,7 +981,7 @@ export class GameScene extends Phaser.Scene {
   tryBlink() {
     if (!this.running || this.time.now < this.blinkReadyAt) return;
 
-    const field = this.layout.field;
+    const view = this.viewRect();
     const dir =
       this.joyDir.lengthSq() > 0.01 ? this.joyDir.clone() : this.lastDir.clone();
     if (dir.lengthSq() < 0.0001) dir.set(1, 0);
@@ -975,15 +990,16 @@ export class GameScene extends Phaser.Scene {
     const fromX = this.player.x;
     const fromY = this.player.y;
     const margin = 20;
+    const W = this.world;
     const toX = Phaser.Math.Clamp(
       fromX + dir.x * 150,
-      field.left + margin,
-      field.right - margin
+      margin,
+      W.width - margin
     );
     const toY = Phaser.Math.Clamp(
       fromY + dir.y * 150,
-      (this.safeTop || field.top) + margin,
-      field.bottom - margin
+      margin,
+      W.height - margin
     );
 
     this.blinkReadyAt = this.time.now + BLINK_COOLDOWN;
@@ -1135,7 +1151,7 @@ export class GameScene extends Phaser.Scene {
     this.coinGap = Math.round(5 * s);
 
     this.coinIcon = this.add
-      .image(barX + barW, xpY, 'coin')
+      .image(barX + barW, xpY, 'pick-coin')
       .setDisplaySize(coinSize, coinSize)
       .setDepth(-5);
     this.coinText = this.add
@@ -1345,12 +1361,6 @@ export class GameScene extends Phaser.Scene {
     this.updateTopBar();
     this.drawDropArrows();
     this.drawMinimap();
-    // The HUD container is carried to the camera's top-left corner after every
-    // piece has been drawn in its own screen coordinates.
-    {
-      const hv = this.viewRect();
-      this.hudLayer.setPosition(hv.x, hv.y);
-    }
     this.updateAura();
 
     this.shadow.setPosition(this.player.x, this.player.y + 11);

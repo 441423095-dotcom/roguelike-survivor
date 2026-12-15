@@ -13,37 +13,13 @@ export function worldSize(viewW, viewH) {
   };
 }
 
-// 素材: whole pictures, never tileset slices. `fw`/`fh` only cut a single
-// complete frame out of an animated sheet (a mill, a water ripple); every other
-// prop is loaded as one plain image and drawn at its own natural size.
+// 素材: only whole, recognisable pictures. The libraries have no whole house,
+// pond, fence or lantern art (only tilesets and UI panels), so per "认不准的
+// 宁可不放" the village is dotted with a few whole plants, bushes and rocks.
 export const WORLD_SPRITES = {
-  'map-house': {
-    lib: 'ui',
-    name: 'Backgrounds-Animated-WaterMill-Watermill_A_34x36',
-    fw: 34,
-    fh: 36,
-    scale: 2.1
-  },
-  'map-pond': {
-    lib: 'ui',
-    name: 'Backgrounds-Animated-Water Ripples-SpriteSheet16x16',
-    fw: 16,
-    fh: 16,
-    scale: 4.4
-  },
-  'map-fence': {
-    lib: 'ui',
-    name: 'Ui-Receptacle-Receptacle Rectangle-BackgroundBamboo',
-    scale: 0.95
-  },
-  'map-lantern': {
-    lib: 'ui',
-    name: 'Ui-Receptacle-Receptacle Sphere-BackgroundRed',
-    scale: 0.95
-  },
-  'map-tree': { lib: 'item', name: 'Items-Resource-Bush', scale: 1.9 },
-  'map-tree2': { lib: 'item', name: 'Items-Resource-Plant', scale: 1.7 },
-  'map-bamboo': { lib: 'fx', name: 'Particle-Bamboo', scale: 1.9 }
+  'map-tree': { lib: 'item', name: 'Items-Resource-Plant', scale: 1.9 },
+  'map-tree2': { lib: 'item', name: 'Items-Resource-Bush', scale: 1.8 },
+  'map-rock': { lib: 'item', name: 'Items-Resource-Rock', scale: 2.0 }
 };
 
 // The quiet ground: one muted deep green, with this much faint speckle.
@@ -99,89 +75,30 @@ export function buildVillage(width, height, seed = 20261215) {
     }
   };
 
-  // 房屋: four corners and one on the top edge, each a whole mill picture.
-  const houses = [
-    [padX, padY + 20],
-    [width - padX, padY + 20],
-    [padX + 10, height - padY - 30],
-    [width - padX - 10, height - padY - 30],
-    [cx + (rnd() < 0.5 ? -1 : 1) * width * 0.2, padY * 0.9]
-  ];
-  for (const [x, y] of houses) {
-    if (!free(x, y, 46)) continue;
-    addProp('map-house', x, y, 68, 72, true);
-  }
-
-  // 竹林: two whole bamboo rows, away from the houses.
-  const groves = [
-    [width * 0.14, cy - height * 0.12],
-    [width * 0.86, cy + height * 0.24],
-    [cx, height - padY * 0.8]
-  ];
-  for (const [gx, gy] of groves) {
-    if (!free(gx, gy, 70)) continue;
-    addProp('map-bamboo', gx, gy, 150, 34, true);
-  }
-
-  // 水池: one wide patch of water on the right, two whole ripple frames.
-  const pond = {
-    x: width - padX - 30,
-    y: cy + height * 0.02,
-    rx: 62,
-    ry: 76
-  };
-  if (free(pond.x, pond.y, 60)) {
-    props.push({ key: 'map-pond', x: pond.x - 16, y: pond.y - 22, scale: 4.8, dir: 1 });
-    props.push({ key: 'map-pond', x: pond.x + 14, y: pond.y + 6, scale: 4.8, dir: -1 });
-    props.push({ key: 'map-pond', x: pond.x - 12, y: pond.y + 38, scale: 4.8, dir: 1 });
-    obstacles.push({ x: pond.x, y: pond.y, w: 104, h: 124, kind: 'pond' });
-  }
-
-  // 栅栏: three short runs of two whole bamboo panels each.
-  const fences = [
-    [pond.x - 20, pond.y - 88, 1],
-    [cx - width * 0.26, cy + height * 0.18, 0],
-    [cx + width * 0.28, cy - height * 0.2, 0]
-  ];
-  for (const [fx, fy, vertical] of fences) {
-    if (!free(fx, fy, 44)) continue;
-    for (let i = 0; i < 2; i++) {
-      const x = fx + (vertical ? 0 : (i === 0 ? -18 : 18));
-      const y = fy + (vertical ? (i === 0 ? -24 : 24) : 0);
-      props.push({ key: 'map-fence', x, y, scale: 0.95, dir: 1 });
-    }
-    obstacles.push({
-      x: fx,
-      y: fy,
-      w: vertical ? 34 : 76,
-      h: vertical ? 86 : 52,
-      kind: 'fence'
-    });
-  }
-
-  // 树: a handful of whole shrubs near the edges, each a small blocker.
-  let trees = 0;
-  for (let i = 0; i < 30 && trees < 7; i++) {
-    const x = 60 + rnd() * (width - 120);
-    const y = 60 + rnd() * (height - 120);
-    if (!free(x, y, 24)) continue;
-    addProp(rnd() < 0.55 ? 'map-tree' : 'map-tree2', x, y, 30, 30, true);
-    trees += 1;
-  }
-
-  // 灯笼: a few whole lanterns along the edges, no collision.
-  let lanterns = 0;
-  for (let i = 0; i < 30 && lanterns < 6; i++) {
+  // 点缀: a few whole plants, bushes and rocks along the edges and corners —
+  // every one is a picture you can name, and each one is a small blocker.
+  let placed = 0;
+  for (let i = 0; i < 60 && placed < 9; i++) {
     const edge = Math.floor(rnd() * 4);
-    const t = 0.12 + rnd() * 0.76;
-    const inset = 76;
+    const t = 0.08 + rnd() * 0.84;
+    const inset = 74;
     const x =
-      edge === 1 ? inset : edge === 3 ? width - inset : inset + t * (width - inset * 2);
+      edge === 1
+        ? inset
+        : edge === 3
+          ? width - inset
+          : inset + t * (width - inset * 2);
     const y =
-      edge === 0 ? inset : edge === 2 ? height - inset - 8 : inset + t * (height - inset * 2);
-    if (!free(x, y, 16)) continue;
-    props.push({ key: 'map-lantern', x, y, scale: 0.95, dir: 1 });
-    lanterns += 1;
+      edge === 0
+        ? inset
+        : edge === 2
+          ? height - inset
+          : inset + t * (height - inset * 2);
+    if (!free(x, y, 26)) continue;
+    const roll = rnd();
+    const key = roll < 0.45 ? 'map-tree' : roll < 0.75 ? 'map-tree2' : 'map-rock';
+    addProp(key, x, y, 26, 26, true);
+    placed += 1;
   }
 
   // Decor tufts on the ground: only in the drawn noise, never as a pattern.

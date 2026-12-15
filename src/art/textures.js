@@ -206,7 +206,11 @@ export function preloadTextures(scene) {
       console.warn(`Actor sheet missing: ${name}`);
       continue;
     }
-    scene.load.spritesheet(key, entry.data, { frameWidth: 16, frameHeight: 16 });
+    // 帧尺寸: a 64x64 monster sheet is 4x4 frames of 16x16; a 64x112 character
+    // sheet is 4x4 frames of 16x28, so its frames must be 28 tall or the
+    // characters come out cut into slivers.
+    const fh = entry.h >= 112 ? 28 : 16;
+    scene.load.spritesheet(key, entry.data, { frameWidth: 16, frameHeight: fh });
   }
   // Only the effect sheets the game plays are handed to the loader.
   for (const [key, def] of Object.entries(FX_SHEETS)) {
