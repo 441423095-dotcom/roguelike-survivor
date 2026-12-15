@@ -5,7 +5,7 @@
 
 import { computeLayout } from '../ui/layout.js';
 import { COLORS, FONT } from '../ui/style.js';
-import { makeButton } from '../ui/widgets.js';
+import { makeButton, addItemIcon } from '../ui/widgets.js';
 import { sharpenText } from '../ui/text.js';
 import { haptic } from '../haptics.js';
 import { Sfx } from '../game/audio.js';
@@ -18,8 +18,8 @@ import { applyCameraZoom, viewSize } from '../ui/view.js';
 
 // The shop's neon accents: cyan for structure, magenta for danger accents and a
 // hot yellow reserved for money.
-const NEON_CYAN = '#39e6cd';
-const NEON_MAGENTA = '#ff2fd0';
+const NEON_CYAN = '#e8b34b';
+const NEON_MAGENTA = '#c8402a';
 const NEON_PRICE = '#ffe66d';
 
 export class ShopScene extends Phaser.Scene {
@@ -121,12 +121,12 @@ export class ShopScene extends Phaser.Scene {
     const s = L.uiScale;
     const items = this.stock();
 
-    this.add.rectangle(W / 2, H / 2, W, H, 0x05080d, 0.86).setDepth(1);
+    this.add.rectangle(W / 2, H / 2, W, H, 0x241708, 1).setDepth(1);
 
     const titleY = Math.max(48 * s, H * 0.085);
 
     this.add
-      .text(W / 2, titleY, '补给站', {
+      .text(W / 2, titleY, '忍具铺', {
         fontFamily: FONT,
         fontSize: `${Math.round(23 * s)}px`,
         color: COLORS.ink,
@@ -134,16 +134,7 @@ export class ShopScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(2)
-      .setShadow(0, 0, NEON_MAGENTA, 12, true, true);
-
-    // A cyan/magenta frame so the whole panel reads as a cyberspace terminal.
-    const frame = this.add.graphics().setDepth(2);
-    frame.lineStyle(1, 0x2bd3c4, 0.16);
-    frame.strokeRect(8, 8, W - 16, H - 16);
-    frame.lineStyle(2, 0xff2fd0, 0.18);
-    frame.lineBetween(8, 8, Math.min(W * 0.32, 150 * s), 8);
-    frame.lineStyle(2, 0x2bd3c4, 0.22);
-    frame.lineBetween(W - Math.min(W * 0.24, 110 * s), H - 8, W - 8, H - 8);
+      .setShadow(0, 2, '#140b05', 3, false, true);
 
     this.add
       .text(
@@ -168,7 +159,7 @@ export class ShopScene extends Phaser.Scene {
       icon: 'rotate-ccw',
       label: `刷新 ${this.refreshCost()}`,
       fontSize: Math.round(13 * s),
-      accent: 0xb07bff,
+      accent: 0xe8b34b,
       depth: 3,
       onPress: () => this.refreshItems()
     });
@@ -182,7 +173,7 @@ export class ShopScene extends Phaser.Scene {
       icon: 'gauge',
       label: '角色属性',
       fontSize: Math.round(12 * s),
-      accent: 0x39e6cd,
+      accent: 0xe8b34b,
       depth: 3,
       onPress: () => this.openStats()
     });
@@ -193,29 +184,28 @@ export class ShopScene extends Phaser.Scene {
     const purseH = 36 * s;
 
     const purseG = this.add.graphics().setDepth(2);
-    purseG.fillStyle(0x0b1220, 0.8);
+    purseG.fillStyle(0x2e2013, 0.8);
     purseG.fillRoundedRect(W / 2 - purseW / 2, purseY - purseH / 2, purseW, purseH, 10);
-    purseG.lineStyle(6, 0x2bd3c4, 0.1);
+    purseG.lineStyle(1, 0xe8b34b, 0.25);
     purseG.strokeRoundedRect(W / 2 - purseW / 2, purseY - purseH / 2, purseW, purseH, 10);
-    purseG.lineStyle(1.5, 0x2bd3c4, 0.55);
+    purseG.lineStyle(1.5, 0xc8402a, 0.55);
     purseG.strokeRoundedRect(W / 2 - purseW / 2, purseY - purseH / 2, purseW, purseH, 10);
 
     this.add
       .image(W / 2 - purseW / 2 + 22 * s, purseY, 'coin')
-      .setDisplaySize(22 * s, 22 * s)
-      .setTint(0xffe66d)
+      .setDisplaySize(24 * s, 24 * s)
       .setDepth(3);
 
     this.coinText = this.add
       .text(W / 2 - purseW / 2 + 40 * s, purseY, this.purse(), {
         fontFamily: FONT,
         fontSize: `${Math.round(22 * s)}px`,
-        color: NEON_PRICE,
+        color: '#8a5a12',
         fontStyle: 'bold'
       })
       .setOrigin(0, 0.5)
       .setDepth(3);
-    this.coinText.setShadow(0, 0, '#ffe66d', 10, true, true);
+    
 
     // Cards, in two shelves between the header and the continue button.
     const cardW = Math.min(W - 32, 430 * s);
@@ -240,7 +230,7 @@ export class ShopScene extends Phaser.Scene {
     const areaTop = purseY + 24 * s + (bannerH > 0 ? bannerH + 8 * s : 0);
     // The gear strip grows taller while a gun is being replaced, so the shelf
     // above it has to give up that room rather than be drawn over.
-    const areaBottom = H - (this.replaceItem ? 216 : 186) * s;
+    const areaBottom = H - (this.replaceItem ? 216 : 176) * s;
 
     // Trinkets on the top shelf, weapons under them, both in a two-column grid:
     // eight cards leave each one tall enough to show its whole intro, and every
@@ -288,33 +278,15 @@ export class ShopScene extends Phaser.Scene {
       const shelfTop = y - 6 * s;
       const shelfH = labelH + rows * cellH + (rows - 1) * rowGap + 10 * s;
 
-      const bg = this.add.graphics().setDepth(1);
-      bg.fillStyle(tint, 0.04);
-      bg.fillRoundedRect(
-        W / 2 - cardW / 2 - 6 * s,
-        shelfTop,
-        cardW + 12 * s,
-        shelfH,
-        12
-      );
-      bg.lineStyle(1, tint, 0.2);
-      bg.lineBetween(
-        W / 2 - cardW / 2 - 6 * s,
-        shelfTop + labelH,
-        W / 2 + cardW / 2 + 6 * s,
-        shelfTop + labelH
-      );
-
       this.add
         .text(W / 2 - cardW / 2 + 4 * s, y + labelH / 2, shelf.label, {
           fontFamily: FONT,
           fontSize: `${Math.round(11 * s)}px`,
-          color: warm ? '#ffc48a' : COLORS.accentHex,
+          color: '#d8c9a8',
           fontStyle: 'bold'
         })
         .setOrigin(0, 0.5)
-        .setDepth(2)
-        .setShadow(0, 0, warm ? '#ff9f40' : NEON_CYAN, 8, true, true);
+        .setDepth(2);
       y += labelH;
 
       shelf.cards.forEach((entry, index) => {
@@ -365,7 +337,7 @@ export class ShopScene extends Phaser.Scene {
     const rarity = rarityFor(slot.rarity || 'common');
 
     const g = this.add.graphics().setDepth(3);
-    g.fillStyle(highlight ? 0x2a2413 : 0x0d1522, 0.96);
+    g.fillStyle(highlight ? 0x2a2413 : 0x332414, 0.96);
     g.fillRoundedRect(cx - width / 2, cy - height / 2, width, height, 10);
     g.lineStyle(
       highlight ? 3 : 2,
@@ -375,18 +347,12 @@ export class ShopScene extends Phaser.Scene {
     g.strokeRoundedRect(cx - width / 2, cy - height / 2, width, height, 10);
 
     const iconY = cy - height / 2 + 5 * s + radius;
-    g.fillStyle(0x05080d, 0.9);
+    g.fillStyle(0x1d130b, 0.9);
     g.fillCircle(cx, iconY, radius);
     g.lineStyle(2, rarity.color, 1);
     g.strokeCircle(cx, iconY, radius);
 
-    this.add
-      .text(cx, iconY, def ? def.emoji : '🔫', {
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-        fontSize: `${Math.round(radius * 1.3)}px`
-      })
-      .setOrigin(0.5)
-      .setDepth(4);
+    addItemIcon(this, cx, iconY, slot.key, radius * 1.5, 4);
 
     const nameY = iconY + radius + 3 * s;
     this.add
@@ -491,16 +457,16 @@ export class ShopScene extends Phaser.Scene {
 
     const replacing = !!this.replaceItem;
     const barW = Math.min(W - 24, 430 * s);
-    const barH = Math.round((replacing ? 104 : 80) * s);
+    const barH = Math.round((replacing ? 104 : 66) * s);
     const x = (W - barW) / 2;
-    const y = H - (replacing ? 162 : 150) * s;
+    const y = H - (replacing ? 162 : 138) * s;
 
     const g = this.add.graphics().setDepth(2);
     // Fully opaque: on a very short screen the shelf shrinks but never slides
     // under this strip, and nothing shows through it either way.
-    g.fillStyle(0x0b1018, 1);
+    g.fillStyle(0x2a1d12, 1);
     g.fillRoundedRect(x, y - barH / 2, barW, barH, 12);
-    g.lineStyle(2, replacing ? 0xffd166 : 0x2bd3c4, replacing ? 0.85 : 0.3);
+    g.lineStyle(2, replacing ? 0xffd166 : 0xc8402a, replacing ? 0.85 : 0.3);
     g.strokeRoundedRect(x, y - barH / 2, barW, barH, 12);
 
     if (replacing) {
@@ -509,7 +475,7 @@ export class ShopScene extends Phaser.Scene {
     }
 
     // Split the strip in half with a hairline.
-    g.lineStyle(1, 0x2bd3c4, 0.18);
+    g.lineStyle(1, 0xc8402a, 0.18);
     g.lineBetween(x + barW / 2, y - barH / 2 + 8 * s, x + barW / 2, y + barH / 2 - 8 * s);
 
     const labelY = y - barH / 2 + 12 * s;
@@ -547,18 +513,12 @@ export class ShopScene extends Phaser.Scene {
       const def = weaponDef(slot);
       const rarity = rarityFor(slot.rarity || 'common');
 
-      g.fillStyle(0x0d1522, 0.9);
+      g.fillStyle(0x332414, 0.9);
       g.fillCircle(cx, chipY, chipR);
       g.lineStyle(2, rarity.color, 0.9);
       g.strokeCircle(cx, chipY, chipR);
 
-      this.add
-        .text(cx, chipY - 1 * s, def ? def.emoji : '🔫', {
-          fontFamily: 'system-ui, -apple-system, sans-serif',
-          fontSize: `${Math.round(chipR * 1.1)}px`
-        })
-        .setOrigin(0.5)
-        .setDepth(3);
+      addItemIcon(this, cx, chipY, slot.key, chipR * 1.45, 3);
 
       this.add
         .text(cx + chipR * 0.62, chipY + chipR * 0.62, `${slot.level || 1}`, {
@@ -588,18 +548,12 @@ export class ShopScene extends Phaser.Scene {
 
       const cx = x + barW / 2 + 26 * s + index * (r * 2 + 5 * s);
 
-      g.fillStyle(0x0d1522, 0.9);
+      g.fillStyle(0x332414, 0.9);
       g.fillCircle(cx, chipY, r);
       g.lineStyle(2, def.color, 0.75);
       g.strokeCircle(cx, chipY, r);
 
-      this.add
-        .text(cx, chipY, def.emoji, {
-          fontFamily: 'system-ui, -apple-system, sans-serif',
-          fontSize: `${Math.round(r * 1.1)}px`
-        })
-        .setOrigin(0.5)
-        .setDepth(3);
+      addItemIcon(this, cx, chipY, key, r * 1.45, 3);
 
       const zone = this.add.zone(cx, chipY, r * 2 + 4, r * 2 + 4).setInteractive();
       zone.on('pointerdown', () => this.tapItem(key));
@@ -726,15 +680,15 @@ export class ShopScene extends Phaser.Scene {
     const cy = H / 2;
 
     const dim = this.add
-      .rectangle(cx, cy, W, H, 0x05080d, 0.7)
+      .rectangle(cx, cy, W, H, 0x1d130b, 0.7)
       .setDepth(20)
       .setInteractive();
     dim.on('pointerdown', () => this.closeSell());
 
     const panel = this.add.graphics().setDepth(21);
-    panel.fillStyle(0x0d1522, 0.99);
+    panel.fillStyle(0x332414, 0.99);
     panel.fillRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 16);
-    panel.lineStyle(2, 0x2bd3c4, 0.4);
+    panel.lineStyle(2, 0xc8402a, 0.4);
     panel.strokeRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 16);
 
     // A tap on the sheet itself does nothing; only the dim edge closes it, so
@@ -788,7 +742,7 @@ export class ShopScene extends Phaser.Scene {
         .text(cx, cy - panelH / 2 + 104 * s, '', {
           fontFamily: FONT,
           fontSize: `${Math.round(11 * s)}px`,
-          color: '#d6e3ee',
+          color: '#e8dcc0',
           align: 'center',
           wordWrap: { width: panelW - 30 * s, useAdvancedWrap: true },
           lineSpacing: Math.round(3 * s)
@@ -808,7 +762,7 @@ export class ShopScene extends Phaser.Scene {
     });
     actions.push({
       label: '取消',
-      accent: 0x2bd3c4,
+      accent: 0xc8402a,
       onPress: () => this.closeSell()
     });
 
@@ -977,7 +931,7 @@ export class ShopScene extends Phaser.Scene {
       })
       .setOrigin(1, 0.5)
       .setDepth(3);
-    priceText.setShadow(0, 0, '#ffe66d', 8, true, true);
+    
 
     const soldText = this.add
       .text(priceX, priceY, '已购买', {
@@ -990,28 +944,22 @@ export class ShopScene extends Phaser.Scene {
       .setDepth(3)
       .setVisible(false);
 
-    const iconSize = Math.min(16 * s, h * 0.3);
-    const iconX = left + 12 * s + iconSize / 2;
-    const iconY = top + 11 * s + iconSize / 2;
+    const iconSize = Math.min(34 * s, h * 0.52);
+    const iconX = left + 10 * s + iconSize / 2;
+    const iconY = top + 8 * s + iconSize / 2;
+    const tileG = this.add.graphics().setDepth(2);
+    tileG.fillStyle(0x3a2817, 1);
+    tileG.fillRoundedRect(iconX - iconSize / 2, iconY - iconSize / 2, iconSize, iconSize, 7);
+    addItemIcon(this, iconX, iconY, item.key, iconSize * 0.82, 3);
 
-    this.add
-      .text(iconX, iconY, item.emoji || '❓', {
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-        fontSize: `${Math.round(iconSize * 0.95)}px`
-      })
-      .setOrigin(0.5)
-      .setDepth(3);
-
-    const textX = iconX + iconSize / 2 + 8 * s;
+    const textX = iconX + iconSize / 2 + 9 * s;
 
     this.add
       .text(textX, iconY, item.name, {
         fontFamily: FONT,
         fontSize: `${Math.round(12.5 * s)}px`,
-        color: COLORS.ink,
-        fontStyle: 'bold',
-        stroke: '#04070c',
-        strokeThickness: Math.max(2, Math.round(2 * s))
+        color: '#3a2817',
+        fontStyle: 'bold'
       })
       .setOrigin(0, 0.5)
       .setDepth(3);
@@ -1020,14 +968,14 @@ export class ShopScene extends Phaser.Scene {
     // trimmed with an ellipsis if it needs more lines than the card can show.
     const descText = this.add
       .text(
-        left + 12 * s,
-        top + 26 * s,
+        textX,
+        top + 30 * s,
         '',
         {
           fontFamily: FONT,
           fontSize: `${Math.round(10.5 * s)}px`,
-          color: '#cfdde9',
-          wordWrap: { width: Math.max(60, w - 24 * s), useAdvancedWrap: true },
+          color: '#6b543a',
+          wordWrap: { width: Math.max(60, w - (textX - left) - 10 * s), useAdvancedWrap: true },
           lineSpacing: Math.round(1 * s)
         }
       )
@@ -1058,7 +1006,7 @@ export class ShopScene extends Phaser.Scene {
       lockIcon.setVisible(usable);
       if (!usable) return;
 
-      lockG.fillStyle(locked ? 0x3a2f10 : 0x0b1018, locked ? 0.95 : 0.45);
+      lockG.fillStyle(locked ? 0xe8b34b : 0x8a6a42, locked ? 0.95 : 0.25);
       lockG.fillRoundedRect(
         lockX - lockSize / 2,
         lockY - lockSize / 2,
@@ -1066,7 +1014,7 @@ export class ShopScene extends Phaser.Scene {
         lockSize,
         5
       );
-      lockG.lineStyle(2, locked ? COLORS.gold : 0x4a5a66, locked ? 1 : 0.4);
+      lockG.lineStyle(1.5, locked ? 0x8a5a12 : 0x8a6a42, locked ? 1 : 0.4);
       lockG.strokeRoundedRect(
         lockX - lockSize / 2,
         lockY - lockSize / 2,
@@ -1076,7 +1024,7 @@ export class ShopScene extends Phaser.Scene {
       );
 
       // Quiet grey while it is a hint; gold only once the card is pinned.
-      lockIcon.setTint(locked ? COLORS.gold : 0x9fb0bb);
+      lockIcon.setTint(locked ? 0x3a2817 : 0x6b543a);
       lockIcon.setAlpha(locked ? 1 : 0.5);
     };
 
@@ -1084,77 +1032,24 @@ export class ShopScene extends Phaser.Scene {
       const affordable = this.coins() >= item.price;
       const locked = !!item.locked;
 
-      // Neon glass: deep space grey at 70% so the shelf behind shows through,
-      // cut with a cyber chamfer at the top-right instead of soft corners.
-      const cut = Math.round(10 * s);
-      const cardPath = () => {
-        g.beginPath();
-        g.moveTo(left + cut * 0.5, top);
-        g.lineTo(right - cut, top);
-        g.lineTo(right, top + cut);
-        g.lineTo(right, bottom - cut * 0.4);
-        g.lineTo(right - cut * 0.4, bottom);
-        g.lineTo(left, bottom);
-        g.lineTo(left, top);
-        g.closePath();
-      };
-
-      const glow = item.sold ? 0.12 : locked ? 1 : 0.8;
-
       g.clear();
-      cardPath();
-      g.fillStyle(0x0b1220, 0.7);
-      g.fillPath();
+      // Parchment card with a rarity stripe down the left edge.
+      g.fillStyle(item.sold ? 0xcbb489 : 0xf0dfba, 0.98);
+      g.fillRoundedRect(left, top, w, h, 10);
+      g.fillStyle(color, 1);
+      g.fillRoundedRect(left, top, 5 * s, h, 3);
+      g.lineStyle(1.5, locked ? 0xe8b34b : 0x8a6a42, locked ? 1 : 0.7);
+      g.strokeRoundedRect(left, top, w, h, 10);
 
-      // A neon tube is drawn as a dim wide halo, a mid glow and a bright core.
-      cardPath();
-      g.lineStyle(8, color, glow * 0.13);
-      g.strokePath();
-
-      cardPath();
-      g.lineStyle(3.5, color, glow * 0.34);
-      g.strokePath();
-
-      cardPath();
-      g.lineStyle(1.5, color, glow);
-      g.strokePath();
-
-      // A spark along the chamfer, like a lit edge.
-      g.lineStyle(2, color, 0.9);
-      g.lineBetween(right - cut, top, right, top + cut);
-
-      // The price band keeps the number the brightest thing in the corner.
-      g.fillStyle(0x03060a, 0.45);
-      g.fillRect(right - 62 * s, bottom - 18 * s, 56 * s, 16 * s);
-      g.lineStyle(1, color, 0.35);
-      g.lineBetween(
-        right - 62 * s,
-        bottom - 18 * s,
-        right - 6 * s,
-        bottom - 18 * s
-      );
-
-      // The outer halo behind the card, reserved for the higher tiers.
       glowG.clear();
-      if (!item.sold && item.rank >= 2) {
-        const spread = 2 + item.rank * 2;
-        glowG.fillStyle(color, 0.03 + item.rank * 0.018);
-        glowG.fillRoundedRect(
-          left - spread,
-          top - spread,
-          w + spread * 2,
-          h + spread * 2,
-          14
-        );
-      }
 
       priceText
         .setVisible(!item.sold)
         .setText(String(item.price))
-        .setColor(affordable ? NEON_PRICE : COLORS.dangerHex);
+        .setColor(affordable ? '#8a5a12' : '#c8402a');
       coinIcon
         .setVisible(!item.sold)
-        .setTint(affordable ? 0xffe66d : 0xff5a72)
+        .clearTint()
         .setAlpha(affordable ? 1 : 0.4);
       // Keep the coin hugging whatever width the number ended up being.
       coinIcon.x = priceX - priceText.width - 7 * s;
@@ -1289,13 +1184,13 @@ export class ShopScene extends Phaser.Scene {
     const top = cy - panelH / 2;
 
     const dim = this.add
-      .rectangle(cx, cy, W, H, 0x05080d, 0.72)
+      .rectangle(cx, cy, W, H, 0x1d130b, 0.72)
       .setDepth(20)
       .setInteractive();
     dim.on('pointerdown', () => this.closeDetail());
 
     const panel = this.add.graphics().setDepth(21);
-    panel.fillStyle(0x0d1522, 0.99);
+    panel.fillStyle(0x332414, 0.99);
     panel.fillRoundedRect(left, top, panelW, panelH, 16);
     panel.lineStyle(2, rarity.color, 0.55);
     panel.strokeRoundedRect(left, top, panelW, panelH, 16);
@@ -1308,13 +1203,7 @@ export class ShopScene extends Phaser.Scene {
       .setInteractive()
       .on('pointerdown', () => {});
 
-    this.add
-      .text(left + 18 * s, top + 34 * s, item.emoji || '❓', {
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-        fontSize: `${Math.round(31 * s)}px`
-      })
-      .setOrigin(0, 0.5)
-      .setDepth(22);
+    addItemIcon(this, left + 34 * s, top + 34 * s, item.key, 40 * s, 22);
 
     const nameText = this.add
       .text(left + 62 * s, top + 27 * s, item.name, {
@@ -1347,7 +1236,7 @@ export class ShopScene extends Phaser.Scene {
       .text(left + 18 * s, top + 72 * s, '', {
         fontFamily: FONT,
         fontSize: `${Math.round(11 * s)}px`,
-        color: '#d6e3ee',
+        color: '#e8dcc0',
         wordWrap: { width: panelW - 36 * s, useAdvancedWrap: true },
         lineSpacing: Math.round(3 * s)
       })
@@ -1385,9 +1274,9 @@ export class ShopScene extends Phaser.Scene {
       },
       {
         label: item.locked ? '解锁' : '锁定',
-        accent: 0x8fa3b0,
+        accent: 0xcbb489,
         strength: 0.85,
-        textColor: '#b6c4cc',
+        textColor: '#d8c9a8',
         onPress: () => {
           const locked = this.run().toggleShopLock(index);
           this.detailIndex = null;
@@ -1400,7 +1289,7 @@ export class ShopScene extends Phaser.Scene {
         label: '关闭',
         accent: 0x3d7a80,
         strength: 0.85,
-        textColor: '#a6bcc0',
+        textColor: '#d0be96',
         onPress: () => this.closeDetail()
       }
     ];

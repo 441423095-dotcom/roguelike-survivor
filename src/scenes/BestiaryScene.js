@@ -64,7 +64,7 @@ export class BestiaryScene extends Phaser.Scene {
 
     const state = bestiaryState();
 
-    this.add.rectangle(W / 2, H / 2, W, H, 0x05080d, 1).setDepth(0);
+    this.add.rectangle(W / 2, H / 2, W, H, 0x1d130b, 1).setDepth(0);
 
     const titleY = Math.max(44 * s, H * 0.07);
 
@@ -159,7 +159,7 @@ export class BestiaryScene extends Phaser.Scene {
       icon: 'chevron-left',
       label: '返回标题',
       fontSize: Math.round(14 * s),
-      accent: 0x2bd3c4,
+      accent: 0xc8402a,
       depth: 4,
       onPress: () => this.goBack()
     });
@@ -177,11 +177,11 @@ export class BestiaryScene extends Phaser.Scene {
     const halfH = height / 2;
 
     const card = this.add.graphics();
-    card.fillStyle(item.done ? 0x0f1521 : 0x0b0f16, 0.97);
+    card.fillStyle(item.done ? 0x382716 : 0x0b0f16, 0.97);
     card.fillRoundedRect(-half, -halfH, cardW, height, 14);
     card.lineStyle(
       2,
-      item.done ? 0x2bd3c4 : 0x2a3644,
+      item.done ? 0xc8402a : 0x74522e,
       item.done ? this.expanded === item.key ? 0.75 : 0.32 : 0.18
     );
     card.strokeRoundedRect(-half, -halfH, cardW, height, 14);

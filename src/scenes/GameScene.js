@@ -4,7 +4,7 @@
 
 import { computeLayout, hudGeometry } from '../ui/layout.js';
 import { COLORS, FONT } from '../ui/style.js';
-import { makeButton } from '../ui/widgets.js';
+import { makeButton, addItemIcon } from '../ui/widgets.js';
 import { rollCards, UPGRADE_BY_KEY } from '../game/upgrades.js';
 import {
   rollShopItems,
@@ -57,6 +57,7 @@ import {
   isEndlessWave
 } from '../game/enemies.js';
 import { haptic } from '../haptics.js';
+import { playWalk, playFx } from '../art/textures.js';
 import { DPR, applyCameraZoom, viewSize } from '../ui/view.js';
 
 const BLINK_COOLDOWN = 4000;
@@ -243,7 +244,7 @@ export class GameScene extends Phaser.Scene {
     this.isMoving = false;
     this.applyCharacterStats(this.state);
 
-    this.cameras.main.setBackgroundColor(0x070a10);
+    this.cameras.main.setBackgroundColor(0x6b4f30);
 
     this.buildWorld();
     this.buildPlayer();
@@ -254,7 +255,7 @@ export class GameScene extends Phaser.Scene {
 
     this.startWave(1);
     this.scene.launch('Hud');
-    this.cameras.main.fadeIn(320, 7, 10, 16);
+    this.cameras.main.fadeIn(320, 107, 79, 48);
 
     // One reminder of what makes this character different, then out of the way.
     if (this.character.skill) {
@@ -298,6 +299,34 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0, 0)
       .setDepth(-20);
 
+    // Village-field dressing: trees and rocks around the edges, grass tufts
+    // and bushes scattered through. Purely visual, no collision.
+    const decorKeys = ['decor-grass', 'decor-bush', 'decor-plant', 'decor-rock'];
+    let seed = 1234567;
+    const rand = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    for (let i = 0; i < 16; i++) {
+      const key = decorKeys[Math.floor(rand() * decorKeys.length)];
+      this.add
+        .image(rand() * field.width, rand() * field.height, key)
+        .setDepth(-19)
+        .setAlpha(0.55);
+    }
+    const treeKeys = ['decor-tree', 'decor-pine', 'decor-tree2'];
+    for (let i = 0; i < 6; i++) {
+      const edge = i % 4;
+      const t = rand();
+      const x = edge === 0 ? 30 : edge === 1 ? field.width - 30 : t * field.width;
+      const y = edge === 2 ? 30 : edge === 3 ? field.height - 30 : t * field.height;
+      this.add
+        .image(x, y, treeKeys[i % treeKeys.length])
+        .setDepth(-18)
+        .setScale(0.8)
+        .setAlpha(0.9);
+    }
+
     this.border = this.add.graphics().setDepth(-10);
     this.drawBorder();
     this.buildAmbiance();
@@ -321,52 +350,7 @@ export class GameScene extends Phaser.Scene {
   /// so the middle of the field is still black and nothing fights the player's
   /// eye for a monster or a bullet.
   buildAmbiance() {
-    const field = this.layout.field;
-    const W = field.width;
-    const H = field.height;
-
-    const edge = this.add.graphics().setDepth(-9);
-    for (let i = 0; i < 6; i++) {
-      const inset = 2 + i * 4;
-      const alpha = 0.05 * (1 - i / 6);
-      edge.lineStyle(4, i % 2 === 0 ? 0x2bd3c4 : 0xff2fd0, alpha);
-      edge.strokeRect(inset, inset, W - inset * 2, H - inset * 2);
-    }
-    edge.fillStyle(0x2bd3c4, 0.05);
-    edge.fillCircle(0, 0, 130);
-    edge.fillCircle(W, H, 130);
-    edge.fillStyle(0xff2fd0, 0.04);
-    edge.fillCircle(W, 0, 120);
-    edge.fillCircle(0, H, 120);
-    this.ambientEdge = edge;
-
-    // Scan lines: one hairline every few pixels, drifting down on a loop.
-    const step = 4;
-    this.scanlines = this.add.graphics().setDepth(-9);
-    for (let y = 0; y < H + step; y += step) {
-      this.scanlines.lineStyle(1, 0x67f7e0, 0.02);
-      this.scanlines.lineBetween(0, y, W, y);
-    }
-    this.tweens.add({
-      targets: this.scanlines,
-      y: step,
-      duration: 2600,
-      repeat: -1,
-      ease: 'Linear'
-    });
-
-    // The playfield outline breathes, never brighter than a hint.
-    this.edgeGlow = this.add.graphics().setDepth(-9);
-    this.edgeGlow.lineStyle(3, 0x2bd3c4, 0.6);
-    this.edgeGlow.strokeRect(9, 9, W - 18, H - 18);
-    this.tweens.add({
-      targets: this.edgeGlow,
-      alpha: { from: 0.18, to: 0.5 },
-      duration: 3400,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.inOut'
-    });
+    // The grass field and its trees carry the mood now; no neon overlay.
   }
 
   drawBorder() {
@@ -374,21 +358,17 @@ export class GameScene extends Phaser.Scene {
     const g = this.border;
     g.clear();
 
-    // Pull the floor down a little so bright sprites read against it.
-    g.fillStyle(0x05080d, 0.45);
-    g.fillRect(0, 0, field.width, field.height);
-
-    g.lineStyle(3, 0x1f5f63, 0.55);
+    g.lineStyle(5, 0x7a4a21, 0.8);
     g.strokeRect(6, 6, field.width - 12, field.height - 12);
 
-    g.lineStyle(1, 0x2bd3c4, 0.3);
+    g.lineStyle(2, 0xa06a35, 0.7);
     g.strokeRect(9, 9, field.width - 18, field.height - 18);
 
     // Corner brackets give the arena a cage feel.
     const len = Math.min(24, field.width * 0.08);
     const w = field.width;
     const h = field.height;
-    g.lineStyle(3, 0x2bd3c4, 0.65);
+    g.lineStyle(3, 0xc8402a, 0.65);
     g.beginPath();
     g.moveTo(11, 11 + len);
     g.lineTo(11, 11);
@@ -442,11 +422,11 @@ export class GameScene extends Phaser.Scene {
     layer.add(g);
 
     if (has('tattoo')) {
-      g.fillStyle(0x39e6cd, 0.85);
+      g.fillStyle(0xe8b34b, 0.85);
       g.fillRect(-7, 2, 2.5, 2.5);
       g.fillRect(5, -2, 2.5, 2.5);
       g.fillRect(-1, 7, 2.5, 2.5);
-      g.fillStyle(0x39e6cd, 0.25);
+      g.fillStyle(0xe8b34b, 0.25);
       g.fillCircle(-6, 3, 5);
       g.fillCircle(6, -1, 4);
     }
@@ -454,7 +434,7 @@ export class GameScene extends Phaser.Scene {
     if (has('shades')) {
       g.fillStyle(0x04070c, 0.96);
       g.fillRoundedRect(-12, -10, 24, 7, 2);
-      g.lineStyle(1, 0x2bd3c4, 0.6);
+      g.lineStyle(1, 0xc8402a, 0.6);
       g.lineBetween(-3, -6, 3, -6);
     }
 
@@ -479,7 +459,7 @@ export class GameScene extends Phaser.Scene {
       g.fillStyle(0x0a0d12, 1);
       g.fillRect(-8, -28, 16, 12);
       g.fillRect(-13, -17, 26, 3);
-      g.fillStyle(0x39e6cd, 0.9);
+      g.fillStyle(0xe8b34b, 0.9);
       g.fillRect(-8, -20, 16, 1.5);
     }
 
@@ -487,7 +467,7 @@ export class GameScene extends Phaser.Scene {
 
     if (has('halo')) {
       const halo = this.add.graphics().setDepth(11);
-      halo.lineStyle(4, 0x39e6cd, 0.3);
+      halo.lineStyle(4, 0xe8b34b, 0.3);
       halo.strokeEllipse(0, 0, 36, 15);
       halo.lineStyle(1.5, 0x9ffcff, 0.85);
       halo.strokeEllipse(0, 0, 32, 12);
@@ -546,7 +526,7 @@ export class GameScene extends Phaser.Scene {
     this.dashIcon = this.add
       .image(0, 0, 'icon-zap')
       .setDepth(20)
-      .setTint(0xa8f0ff);
+      .setTint(0xf5dfae);
 
     this.buttonPressed = false;
     this.buttonPointer = null;
@@ -585,9 +565,9 @@ export class GameScene extends Phaser.Scene {
     // A neon ring: dark glass inside, a dim halo, a bright tube and a hot core.
     g.fillStyle(0x081018, 0.55);
     g.fillCircle(button.x, button.y, r);
-    g.lineStyle(10, 0x39e6cd, 0.1);
+    g.lineStyle(10, 0xe8b34b, 0.1);
     g.strokeCircle(button.x, button.y, r);
-    g.lineStyle(4, 0x39e6cd, 0.34);
+    g.lineStyle(4, 0xe8b34b, 0.34);
     g.strokeCircle(button.x, button.y, r);
     g.lineStyle(1.5, 0x9ffcff, 0.9);
     g.strokeCircle(button.x, button.y, r);
@@ -597,7 +577,7 @@ export class GameScene extends Phaser.Scene {
       ring.clear();
       if (ratio > 0) {
         ring.setAlpha(pressed ? 1 : 0.8);
-        ring.lineStyle(4, 0xa8f0ff, 0.75);
+        ring.lineStyle(4, 0xf5dfae, 0.75);
         ring.beginPath();
         ring.arc(
           button.x,
@@ -703,7 +683,7 @@ export class GameScene extends Phaser.Scene {
       .image(fromX, fromY, this.character.texture)
       .setDepth(12)
       .setAlpha(0.55)
-      .setTint(0xa8f0ff);
+      .setTint(0xf5dfae);
     this.tweens.add({
       targets: ghost,
       alpha: 0,
@@ -715,7 +695,7 @@ export class GameScene extends Phaser.Scene {
     // A streak plus a row of after-images, so the blink reads as a dash with a
     // trail rather than a teleport.
     const streak = this.add.graphics().setDepth(11);
-    streak.lineStyle(7, 0xa8f0ff, 0.45);
+    streak.lineStyle(7, 0xf5dfae, 0.45);
     streak.lineBetween(fromX, fromY, toX, toY);
     this.tweens.add({
       targets: streak,
@@ -735,7 +715,7 @@ export class GameScene extends Phaser.Scene {
         )
         .setDepth(11)
         .setAlpha(0.5 * (1 - t))
-        .setTint(0xa8f0ff);
+        .setTint(0xf5dfae);
 
       this.tweens.add({
         targets: after,
@@ -750,7 +730,7 @@ export class GameScene extends Phaser.Scene {
     if (this.player.body) this.player.body.reset(toX, toY);
 
     const ring = this.add
-      .circle(toX, toY, 16, 0xa8f0ff, 0.5)
+      .circle(toX, toY, 16, 0xf5dfae, 0.5)
       .setDepth(12)
       .setScale(0.6);
     this.tweens.add({
@@ -798,9 +778,9 @@ export class GameScene extends Phaser.Scene {
     const xpH = Math.max(3, Math.round(4 * s));
 
     const panel = this.add.graphics().setDepth(-6);
-    panel.fillStyle(0x0b1018, 0.72);
+    panel.fillStyle(0x2a1d12, 0.72);
     panel.fillRoundedRect(stripX, top, stripW, stripH, 12);
-    panel.lineStyle(2, 0x2bd3c4, 0.5);
+    panel.lineStyle(2, 0xc8402a, 0.5);
     panel.strokeRoundedRect(stripX, top, stripW, stripH, 12);
     this.topBarItems.push(panel);
 
@@ -812,7 +792,7 @@ export class GameScene extends Phaser.Scene {
     this.topBarItems.push(heart);
 
     this.hpBack = this.add
-      .rectangle(barX, hpY, barW, barH, 0x1b2634)
+      .rectangle(barX, hpY, barW, barH, 0x4f3820)
       .setOrigin(0, 0.5)
       .setDepth(-5);
     this.hpFill = this.add
@@ -862,7 +842,7 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(-5);
     this.xpFill = this.add
-      .rectangle(barX, xpY, xpW, xpH, 0x39e6cd)
+      .rectangle(barX, xpY, xpW, xpH, 0xe8b34b)
       .setOrigin(0, 0.5)
       .setDepth(-5);
     this.topBarItems.push(this.xpBack, this.xpFill);
@@ -885,9 +865,9 @@ export class GameScene extends Phaser.Scene {
     const timerY = hud.timerY;
 
     this.timerGfx = this.add.graphics().setDepth(-6);
-    this.timerGfx.fillStyle(0x0b1018, 0.6);
+    this.timerGfx.fillStyle(0x2a1d12, 0.6);
     this.timerGfx.fillRoundedRect(timerX, timerY, timerW, timerH, 12);
-    this.timerGfx.lineStyle(2, 0x2bd3c4, 0.45);
+    this.timerGfx.lineStyle(2, 0xc8402a, 0.45);
     this.timerGfx.strokeRoundedRect(timerX, timerY, timerW, timerH, 12);
     this.topBarItems.push(this.timerGfx);
 
@@ -910,7 +890,7 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(-5);
     this.timerFill = this.add
-      .rectangle(timerX + 10, timerY + timerH - 7, timerBarW, timerBarH, 0x2bd3c4)
+      .rectangle(timerX + 10, timerY + timerH - 7, timerBarW, timerBarH, 0xc8402a)
       .setOrigin(0, 0.5)
       .setDepth(-5);
     this.topBarItems.push(this.timerBack, this.timerFill);
@@ -1022,8 +1002,6 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.halo) this.halo.setPosition(this.player.x, this.player.y + 16);
 
-    // The floor pattern creeps downwards, a few pixels a second.
-    if (this.floor) this.floor.tilePositionY -= dt * 3;
   }
 
   /// Steering, the simple way: the direction from where the drag started to
@@ -1102,6 +1080,15 @@ export class GameScene extends Phaser.Scene {
       }
 
       this.tempo = 1 - 0.3 * Math.min(1, this.idleTime / 2.5);
+    }
+
+    if (this.player.body) {
+      playWalk(
+        this.player,
+        this.character.texture,
+        this.player.body.velocity.x,
+        this.player.body.velocity.y
+      );
     }
   }
 
@@ -1188,8 +1175,8 @@ export class GameScene extends Phaser.Scene {
       if (grow > 1) bullet.setScale(grow);
       bullet.body.setCircle(
         stats.def.bodyRadius * grow,
-        stats.def.bodyOffset,
-        stats.def.bodyOffset
+        bullet.width / 2 - stats.def.bodyRadius,
+        bullet.height / 2 - stats.def.bodyRadius
       );
       bullet.setVelocity(
         Math.cos(angle) * stats.speed,
@@ -1279,6 +1266,8 @@ export class GameScene extends Phaser.Scene {
       onComplete: () => ring.destroy()
     });
 
+    playFx(this, x, y, 'fx-explosion', 1.6);
+    playFx(this, x, y - 8, 'fx-fire', 1.4);
     this.spawnBurst(x, y, 0xff9a3f, 10);
 
     for (const enemy of this.enemies.getChildren()) {
@@ -1387,8 +1376,18 @@ export class GameScene extends Phaser.Scene {
         );
       }
 
+      if (behaviour !== 'boss' && enemy.body) {
+        playWalk(
+          enemy,
+          enemy.getData('textureKey'),
+          enemy.body.velocity.x,
+          enemy.body.velocity.y
+        );
+      }
       const aura = enemy.getData('aura');
       if (aura) aura.setPosition(enemy.x, enemy.y);
+      const shadow = enemy.getData('shadow');
+      if (shadow) shadow.setPosition(enemy.x, enemy.y + 16 * enemy.scaleY);
     }
   }
 
@@ -1967,6 +1966,10 @@ export class GameScene extends Phaser.Scene {
       if (!bullet.active) continue;
       const age = (bullet.getData('age') || 0) + delta;
       bullet.setData('age', age);
+      const tex = bullet.texture && bullet.texture.key;
+      if (tex === 'bullet' || tex === 'disc' || tex === 'evo' || tex === 'pellet' || tex === 'spike') {
+        bullet.rotation += delta * 0.02;
+      }
 
       // 弹射引擎: the arena's walls are mirrors rather than a bin.
       if (bounce) this.bounceBullet(bullet, field);
@@ -2261,6 +2264,14 @@ export class GameScene extends Phaser.Scene {
       enemy.setData('slowUntil', this.time.now + 650);
     }
 
+    playFx(
+      this,
+      this.player.x + Math.cos(base) * r * 0.55,
+      this.player.y + Math.sin(base) * r * 0.55,
+      'fx-slash',
+      2.2,
+      base
+    );
     Sfx.clang(panFor(this.player.x, this.layout.width));
     this.hapticOnce('impact', 120);
   }
@@ -2302,6 +2313,7 @@ export class GameScene extends Phaser.Scene {
         onComplete: () => bolt.destroy()
       });
 
+      playFx(this, enemy.x, enemy.y - 10, 'fx-thunder', 1.6);
       this.spawnBurst(enemy.x, enemy.y, 0xffee88, 3);
       this.damageEnemy(enemy, stats.damage);
     }
@@ -2312,6 +2324,7 @@ export class GameScene extends Phaser.Scene {
   /// 毒液蘑菇: a wide puddle of poison at the player's feet, big enough to close
   /// a lane rather than be walked around.
   dropPoisonPool(stats) {
+    playFx(this, this.player.x, this.player.y, 'fx-plant', 2);
     const pool = this.add
       .circle(this.player.x, this.player.y, 66, 0x9be564, 0.28)
       .setDepth(1);
@@ -2381,11 +2394,9 @@ export class GameScene extends Phaser.Scene {
     }
 
     const sprite = this.add
-      .text(this.player.x, this.player.y, '🌵', {
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-        fontSize: `${Math.round(28 * this.layout.uiScale)}px`
-      })
+      .image(this.player.x, this.player.y, 'decor-plant')
       .setOrigin(0.5, 0.8)
+      .setScale(1.4)
       .setDepth(4);
 
     this.cactuses.push({
@@ -2586,7 +2597,7 @@ export class GameScene extends Phaser.Scene {
       });
 
       this.turrets.push(turret);
-      this.spawnBurst(x, y, 0x39e6cd, 4);
+      this.spawnBurst(x, y, 0xe8b34b, 4);
     }
 
     Sfx.buy();
@@ -2596,7 +2607,7 @@ export class GameScene extends Phaser.Scene {
     for (const turret of this.turrets) {
       if (!turret.active) continue;
       this.tweens.killTweensOf(turret);
-      this.spawnBurst(turret.x, turret.y, 0x39e6cd, 4);
+      this.spawnBurst(turret.x, turret.y, 0xe8b34b, 4);
       turret.destroy();
     }
     this.turrets = [];
@@ -2656,7 +2667,7 @@ export class GameScene extends Phaser.Scene {
 
     bullet.setDepth(7);
     bullet.setRotation(angle);
-    bullet.body.setCircle(5, 3, 3);
+    bullet.body.setCircle(5, bullet.width / 2 - 5, bullet.height / 2 - 5);
     bullet.setVelocity(Math.cos(angle) * 580, Math.sin(angle) * 580);
     bullet.setData('damage', this.state.damage * 0.5 * stacks);
     bullet.setData('pierce', 0);
@@ -2719,11 +2730,11 @@ export class GameScene extends Phaser.Scene {
     const drones = Math.min(2, this.items.drone || 0);
     for (let i = 0; i < drones; i++) {
       const body = this.add
-        .rectangle(this.player.x, this.player.y - 40, 18, 8, 0x1b2634)
-        .setStrokeStyle(2, 0x63ffe0)
+        .rectangle(this.player.x, this.player.y - 40, 18, 8, 0x4f3820)
+        .setStrokeStyle(2, 0xf2c14e)
         .setDepth(11);
       const sprite = this.add
-        .circle(this.player.x, this.player.y - 40, 5, 0x63ffe0, 0.95)
+        .circle(this.player.x, this.player.y - 40, 5, 0xf2c14e, 0.95)
         .setDepth(12);
 
       this.companions.push({
@@ -2842,7 +2853,7 @@ export class GameScene extends Phaser.Scene {
     drone.readyAt = this.time.now + 700 * (this.state.minionRate || 1);
 
     const beam = this.add.graphics().setDepth(11);
-    beam.lineStyle(3, 0x63ffe0, 0.75);
+    beam.lineStyle(3, 0xf2c14e, 0.75);
     beam.lineBetween(x, y, target.x, target.y);
     this.tweens.add({
       targets: beam,
@@ -2993,6 +3004,8 @@ export class GameScene extends Phaser.Scene {
       onComplete: () => ring.destroy()
     });
 
+    playFx(this, x, y, 'fx-explosion', 1.4);
+    playFx(this, x, y - 8, 'fx-fire', 1.2);
     this.spawnBurst(x, y, 0xff7a1f, 10);
 
     for (const enemy of this.enemies.getChildren()) {
@@ -3195,9 +3208,19 @@ export class GameScene extends Phaser.Scene {
 
     this.damageEnemy(enemy, damage);
 
+    const tex = bullet.texture && bullet.texture.key;
+    if (tex === 'ice') playFx(this, enemy.x, enemy.y, 'fx-ice', 1.1);
+    else if (tex === 'beam' || tex === 'evo') playFx(this, enemy.x, enemy.y, 'fx-thunder', 1);
+    else if (tex === 'spike') playFx(this, enemy.x, enemy.y, 'fx-plant', 1);
+    else if (tex === 'disc' || tex === 'dart' || tex === 'lance' || tex === 'slug') {
+      playFx(this, enemy.x, enemy.y, 'fx-slash', 0.9, Math.random() * 6.28);
+    }
+
     // A rocket bursts on impact and catches everything standing nearby.
     const splash = bullet.getData('splash') || 0;
     if (splash > 0) {
+      playFx(this, enemy.x, enemy.y, 'fx-explosion', Math.max(1.2, splash / 55));
+      playFx(this, enemy.x, enemy.y - 6, 'fx-fire', 1.2);
       this.spawnBurst(enemy.x, enemy.y, 0xff9a3f, 9);
 
       for (const other of this.enemies.getChildren()) {
@@ -3385,6 +3408,8 @@ export class GameScene extends Phaser.Scene {
       this.tweens.killTweensOf(aura);
       aura.destroy();
     }
+    const shadow = object.getData ? object.getData('shadow') : null;
+    if (shadow) shadow.destroy();
 
     object.setActive(false);
     object.setVisible(false);
@@ -3734,7 +3759,7 @@ export class GameScene extends Phaser.Scene {
     this.makeEnemy(def, x, y);
   }
 
-  /// 数据盲盒: the reward a boss wave leaves behind. A small pixel box that
+  /// 宝箱: the reward a boss wave leaves behind. A small pixel box that
   /// hovers just off the floor inside a blinking frame, and waits to be walked
   /// onto. No light column: all the glow belongs to the box itself.
   spawnChest(x, y) {
@@ -3793,7 +3818,7 @@ export class GameScene extends Phaser.Scene {
     box.setData('frame', frame);
     this.pickups.push(box);
 
-    this.chestToast('数据盲盒出现，踩上去开！', '#ffe38a');
+    this.chestToast('宝箱出现，踩上去开！', '#ffe38a');
     haptic('level_up');
     Sfx.lootAppear();
   }
@@ -3864,7 +3889,7 @@ export class GameScene extends Phaser.Scene {
     // A purple or gold drop gets a second, cyber-coloured pop on top.
     if (best && best.rank >= 3) {
       this.time.delayedCall(120, () => {
-        this.lootRings(x, y, 0x39e6cd);
+        this.lootRings(x, y, 0xe8b34b);
         Sfx.lootBurst(panFor(x, this.layout.width));
         this.cameras.main.flash(110, 150, 235, 255);
       });
@@ -3948,7 +3973,7 @@ export class GameScene extends Phaser.Scene {
       width: w,
       height: h,
       icon: 'chevrons-right',
-      accent: 0x8fa3b0,
+      accent: 0xcbb489,
       fill: 0x05080b,
       quiet: true,
       depth: 24,
@@ -3961,7 +3986,7 @@ export class GameScene extends Phaser.Scene {
       width: w,
       height: h,
       icon: 'skull',
-      accent: 0x8fa3b0,
+      accent: 0xcbb489,
       fill: 0x05080b,
       quiet: true,
       depth: 24,
@@ -4114,7 +4139,7 @@ export class GameScene extends Phaser.Scene {
     const field = this.layout.field;
     this.spawnChest(field.centerX, field.centerY);
 
-    this.banner('首领已击败', '走到中间的数据盲盒上踩开奖励');
+    this.banner('首领已击败', '走到中间的宝箱上踩开奖励');
     haptic('wave_clear');
   }
 
@@ -4304,14 +4329,22 @@ export class GameScene extends Phaser.Scene {
     this.liveBursts = this.liveBursts || 0;
 
     enemy.setDepth(3);
+    enemy.setData('textureKey', def.texture);
+    const shadow = this.add
+      .image(x, y + 16, 'shadow')
+      .setDepth(2)
+      .setScale((def.scale || 1) * 0.9);
+    enemy.setData('shadow', shadow);
+    if (def.behaviour === 'boss') enemy.play(`${def.texture}-idle`, true);
     // Nothing walks up under the HUD strip; the world bounds take care of it.
     enemy.setCollideWorldBounds(true);
-    const offX = def.offsetX || def.offset;
-    const offY = def.offsetY || def.offset;
-    enemy.body.setCircle(def.radius, offX, offY);
-
-    // A scaled boss keeps its circle in proportion: the body follows the scale.
     if (def.scale && def.scale !== 1) enemy.setScale(def.scale);
+    // The physics circle always sits in the middle of the sprite frame.
+    enemy.body.setCircle(
+      def.radius,
+      enemy.width / 2 - def.radius,
+      enemy.height / 2 - def.radius
+    );
 
     // Every three waves the whole bestiary steps up a tier. The curve lives in
     // enemies.js so the late run cannot quietly drift out of control.
@@ -4891,9 +4924,9 @@ export class GameScene extends Phaser.Scene {
     const x = 8;
     const y = layout.topInset + Math.round(72 * s) + 6;
 
-    g.fillStyle(0x0b1018, 0.42);
+    g.fillStyle(0x2a1d12, 0.42);
     g.fillRoundedRect(x, y, width, height, 10);
-    g.lineStyle(1, 0x2bd3c4, 0.2);
+    g.lineStyle(1, 0xc8402a, 0.2);
     g.strokeRoundedRect(x, y, width, height, 10);
 
     this.slotsBox = { x, y, width, height, chip, gap, pad, cols };
@@ -4921,20 +4954,12 @@ export class GameScene extends Phaser.Scene {
       // A weapon keeps the colour of the rarity it was bought at.
       const ringColor = slot.rarity ? rarityColor(slot.rarity) : def.color;
 
-      g.fillStyle(0x0d1522, 0.9);
+      g.fillStyle(0x332414, 0.9);
       g.fillCircle(cx, cy, r);
       g.lineStyle(2, ringColor, 0.85);
       g.strokeCircle(cx, cy, r);
 
-      this.slotIcons.push(
-        this.add
-          .text(cx, cy, def.emoji || '🔫', {
-            fontFamily: 'system-ui, -apple-system, sans-serif',
-            fontSize: `${Math.round(r * 1.1)}px`
-          })
-          .setOrigin(0.5)
-          .setDepth(21)
-      );
+      this.slotIcons.push(addItemIcon(this, cx, cy, slot.key, r * 1.45, 21));
 
       if (mergeable.has(index)) {
         this.slotIcons.push(
@@ -4990,9 +5015,9 @@ export class GameScene extends Phaser.Scene {
     const x = box.x;
     const y = box.y + box.height + 6;
 
-    g.fillStyle(0x0b1018, 0.42);
+    g.fillStyle(0x2a1d12, 0.42);
     g.fillRoundedRect(x, y, width, height, 10);
-    g.lineStyle(1, 0x2bd3c4, 0.2);
+    g.lineStyle(1, 0xc8402a, 0.2);
     g.strokeRoundedRect(x, y, width, height, 10);
 
     const r = chip / 2;
@@ -5006,20 +5031,12 @@ export class GameScene extends Phaser.Scene {
 
       this.itemPositions[def.key] = { x: cx, y: cy, r };
 
-      g.fillStyle(0x0d1522, 0.9);
+      g.fillStyle(0x332414, 0.9);
       g.fillCircle(cx, cy, r);
       g.lineStyle(2, def.color, def.active ? 0.9 : 0.6);
       g.strokeCircle(cx, cy, r);
 
-      this.itemIcons.push(
-        this.add
-          .text(cx, cy, def.emoji, {
-            fontFamily: 'system-ui, -apple-system, sans-serif',
-            fontSize: `${Math.round(r * 1.15)}px`
-          })
-          .setOrigin(0.5)
-          .setDepth(21)
-      );
+      this.itemIcons.push(addItemIcon(this, cx, cy, def.key, r * 1.45, 21));
 
       const pips = Math.min(stacks, 4);
       for (let p = 0; p < pips; p++) {
@@ -5127,7 +5144,7 @@ export class GameScene extends Phaser.Scene {
         key: slot.key,
         name: carriedDef ? carriedDef.name : slot.key,
         emoji: carriedDef ? carriedDef.emoji : '🔫',
-        color: carriedDef ? carriedDef.color : 0x39e6cd,
+        color: carriedDef ? carriedDef.color : 0xe8b34b,
         level: slot.level || 1
       };
     });
@@ -5445,7 +5462,7 @@ export class GameScene extends Phaser.Scene {
       .text(x, y - 24, text, {
         fontFamily: FONT,
         fontSize: `${Math.round(14 * this.layout.uiScale)}px`,
-        color: '#eafcff',
+        color: '#fff3d6',
         fontStyle: 'bold'
       })
       .setOrigin(0.5)
@@ -5690,7 +5707,7 @@ export class GameScene extends Phaser.Scene {
       .text(field.centerX, field.height * 0.28, title, {
         fontFamily: FONT,
         fontSize: `${size}px`,
-        color: '#eafcff',
+        color: '#fff3d6',
         fontStyle: 'bold'
       })
       .setOrigin(0.5)

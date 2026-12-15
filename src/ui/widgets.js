@@ -1,5 +1,5 @@
-// A wide, tappable button in the game's palette, cut like a neon panel: a
-// chamfered slab with a glowing outline that flares while a thumb is on it.
+// A wide, tappable button styled as a wooden sign board: dark wood face,
+// carved edge and a thin gold inner line, pressed state darkens the wood.
 // Input is handled by a Zone on top, which is a plain rectangle hit area and
 // never fights the graphics.
 //
@@ -15,8 +15,8 @@ export function makeButton(scene, opts) {
     height,
     icon = null,
     label = '',
-    accent = 0x39e6cd,
-    fill = 0x0a1018,
+    accent = 0xc8402a,
+    fill = 0x3a2817,
     fontSize = 17,
     depth = 10,
     // A quiet button is a physical key rather than a lit sign: no halo, a
@@ -28,73 +28,33 @@ export function makeButton(scene, opts) {
     onPress
   } = opts;
 
-  const cut = Math.min(12, Math.max(6, Math.round(height * 0.28)));
+  const radius = Math.min(10, Math.round(height * 0.22));
   const left = x - width / 2;
   const top = y - height / 2;
-  const right = x + width / 2;
-  const bottom = y + height / 2;
   const items = [];
 
   const g = scene.add.graphics().setDepth(depth);
   items.push(g);
 
-  // The chamfered slab is drawn as one path and stroked at three widths, which
-  // is what reads as a neon tube rather than a box.
-  const path = () => {
-    g.beginPath();
-    g.moveTo(left + cut * 0.6, top);
-    g.lineTo(right - cut, top);
-    g.lineTo(right, top + cut);
-    g.lineTo(right - cut * 0.6, bottom);
-    g.lineTo(left + cut, bottom);
-    g.lineTo(left, bottom - cut);
-    g.closePath();
-  };
-
   const paint = (pressed) => {
     g.clear();
-
-    path();
-    g.fillStyle(
-      pressed ? (quiet ? 0x0d1820 : 0x12222e) : fill,
-      quiet ? (pressed ? 0.62 : 0.5) : (pressed ? 0.96 : 0.82)
-    );
-    g.fillPath();
-
-    if (quiet) {
-      // Two hairline passes, both dim: enough to read the shape, no tube.
-      path();
-      g.lineStyle(2.5, accent, (pressed ? 0.3 : 0.16) * quietStrength);
-      g.strokePath();
-
-      path();
-      g.lineStyle(1.1, accent, (pressed ? 0.62 : 0.34) * quietStrength);
-      g.strokePath();
-    } else {
-      // Three passes: a wide dim halo, a mid glow, then the bright tube itself.
-      path();
-      g.lineStyle(9, accent, pressed ? 0.22 : 0.1);
-      g.strokePath();
-
-      path();
-      g.lineStyle(4, accent, pressed ? 0.5 : 0.26);
-      g.strokePath();
-
-      path();
-      g.lineStyle(1.5, accent, pressed ? 1 : 0.62);
-      g.strokePath();
-    }
-
-    // A little spark on the cut corner.
-    g.lineStyle(
-      2,
-      accent,
-      quiet ? (pressed ? 0.52 : 0.26) * quietStrength : (pressed ? 1 : 0.7)
-    );
-    g.lineBetween(right - cut, top, right, top + cut);
+    // Drop shadow, then the board.
+    g.fillStyle(0x140b05, 0.45);
+    g.fillRoundedRect(left, top + 3, width, height, radius);
+    g.fillStyle(pressed ? 0x54381e : fill, quiet ? 0.78 : 0.96);
+    g.fillRoundedRect(left, top, width, height, radius);
+    // Wood grain: two faint horizontal streaks.
+    g.lineStyle(1, 0x000000, 0.14);
+    g.lineBetween(left + 8, top + height * 0.34, left + width - 8, top + height * 0.34);
+    g.lineBetween(left + 8, top + height * 0.68, left + width - 8, top + height * 0.68);
+    // Carved outer edge in the accent, thin gold inner line.
+    g.lineStyle(2.5, accent, quiet ? 0.55 * quietStrength : 0.95);
+    g.strokeRoundedRect(left + 1, top + 1, width - 2, height - 2, radius);
+    g.lineStyle(1, 0xe8b34b, quiet ? 0.3 * quietStrength : 0.55);
+    g.strokeRoundedRect(left + 4, top + 4, width - 8, height - 8, Math.max(3, radius - 3));
   };
 
-  const ink = textColor || (quiet ? '#c2d0d8' : '#eafcff');
+  const ink = textColor || (quiet ? '#e0d2ae' : '#fff3d6');
 
   paint(false);
 
@@ -120,7 +80,7 @@ export function makeButton(scene, opts) {
       })
       .setOrigin(icon ? 0 : 0.5, 0.5)
       .setDepth(depth);
-    if (!quiet) text.setShadow(0, 0, '#2bd3c4', 8, true, true);
+    text.setShadow(0, 1, '#140b05', 2, false, true);
     items.push(text);
   }
 
@@ -131,7 +91,6 @@ export function makeButton(scene, opts) {
     if (image) image.setAlpha(pressed ? 1 : 0.9);
     if (text) {
       text.setColor(pressed ? '#ffffff' : ink);
-      if (!quiet) text.setShadow(0, 0, '#2bd3c4', pressed ? 16 : 8, true, true);
     }
   };
 
@@ -144,4 +103,15 @@ export function makeButton(scene, opts) {
   items.push(zone);
 
   return { items, zone, paint: setPressed };
+}
+
+/// Pack sprite icon for a weapon/passive key, sized to fit a square box.
+export function addItemIcon(scene, x, y, key, size, depth = 3) {
+  const tex = `item-${key}`;
+  const img = scene.add
+    .image(x, y, scene.textures.exists(tex) ? tex : 'gun')
+    .setDepth(depth);
+  const scale = size / Math.max(img.width, img.height);
+  img.setScale(scale);
+  return img;
 }

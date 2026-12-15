@@ -9,15 +9,15 @@ export const FONT =
   'system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
 
 export const COLORS = {
-  accent: 0x39e6cd,
-  accentHex: '#39e6cd',
+  accent: 0xc8402a,
+  accentHex: '#c8402a',
   danger: 0xff5a72,
   dangerHex: '#ff5a72',
   gold: 0xffb038,
   goldHex: '#ffb038',
   purple: 0xa884d0,
-  panel: 0x0b1018,
-  panelLift: 0x141c28,
-  ink: '#f5fdff',
-  dim: '#b6c7d4'
+  panel: 0x2a1d12,
+  panelLift: 0x3d2a18,
+  ink: '#fff6e0',
+  dim: '#d8c9a8'
 };

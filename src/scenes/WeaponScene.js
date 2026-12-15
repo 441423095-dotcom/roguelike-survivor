@@ -4,7 +4,7 @@
 
 import { computeLayout } from '../ui/layout.js';
 import { COLORS, FONT } from '../ui/style.js';
-import { makeButton } from '../ui/widgets.js';
+import { makeButton, addItemIcon } from '../ui/widgets.js';
 import { sharpenText } from '../ui/text.js';
 import { applyCameraZoom, viewSize } from '../ui/view.js';
 import { haptic } from '../haptics.js';
@@ -17,7 +17,7 @@ export class WeaponScene extends Phaser.Scene {
 
   init(data) {
     this.newWeapon =
-      (data && data.weapon) || { name: '武器', emoji: '🔫', color: 0x39e6cd };
+      (data && data.weapon) || { name: '武器', emoji: '🔫', color: 0xe8b34b };
     this.carried = (data && data.carried) || [];
     this.settled = false;
   }
@@ -69,7 +69,7 @@ export class WeaponScene extends Phaser.Scene {
     const merge = this.mergePair();
     const rows = Math.max(1, this.carried.length + (merge ? 1 : 0));
 
-    this.add.rectangle(W / 2, H / 2, W, H, 0x05080d, 0.86).setDepth(1);
+    this.add.rectangle(W / 2, H / 2, W, H, 0x241708, 1).setDepth(1);
 
     const titleY = Math.max(44 * s, H * 0.075);
 
@@ -87,7 +87,7 @@ export class WeaponScene extends Phaser.Scene {
       .text(
         W / 2,
         titleY + 26 * s,
-        `新武器：${this.newWeapon.emoji} ${this.newWeapon.name}`,
+        `新武器：${this.newWeapon.name}`,
         {
           fontFamily: FONT,
           fontSize: `${Math.round(14 * s)}px`,
@@ -115,9 +115,9 @@ export class WeaponScene extends Phaser.Scene {
         w: cardW,
         h: cardH,
         s,
-        title: `${slot.emoji} ${slot.name}`,
+        title: slot.name,
         sub: `Lv ${slot.level} · 点这里用它换下新武器`,
-        emoji: slot.emoji,
+        iconKey: slot.key,
         color: slot.color,
         action: () => this.replace(index)
       });
@@ -137,7 +137,7 @@ export class WeaponScene extends Phaser.Scene {
         s,
         title: `合成进化：${a.name} + ${b.name}`,
         sub: '两把 3 级武器合为一把进化武器，并额外保留新武器',
-        emoji: '🌟',
+        iconKey: 'void',
         color: 0xffd166,
         action: () => this.merge(merge.a, merge.b)
       });
@@ -150,7 +150,7 @@ export class WeaponScene extends Phaser.Scene {
       height: Math.round(44 * s),
       icon: 'chevron-left',
       label: '放弃这把武器',
-      accent: 0x8fa3b0,
+      accent: 0xcbb489,
       depth: 4,
       onPress: () => this.skip()
     });
@@ -168,11 +168,11 @@ export class WeaponScene extends Phaser.Scene {
   }
 
   buildCard(opts) {
-    const { cx, cy, w, h, s, title, sub, emoji, color, action } = opts;
-    const stroke = color || 0x2bd3c4;
+    const { cx, cy, w, h, s, title, sub, iconKey, color, action } = opts;
+    const stroke = color || 0xc8402a;
 
     const g = this.add.graphics().setDepth(2);
-    g.fillStyle(0x0f1521, 0.97);
+    g.fillStyle(0xf0dfba, 0.98);
     g.fillRoundedRect(cx - w / 2, cy - h / 2, w, h, 14);
     g.lineStyle(2, stroke, 0.75);
     g.strokeRoundedRect(cx - w / 2, cy - h / 2, w, h, 14);
@@ -180,13 +180,10 @@ export class WeaponScene extends Phaser.Scene {
     const iconSize = Math.min(h * 0.46, 36 * s);
     const iconX = cx - w / 2 + 20 * s + iconSize / 2;
 
-    this.add
-      .text(iconX, cy, emoji || '🔫', {
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-        fontSize: `${Math.round(iconSize * 0.95)}px`
-      })
-      .setOrigin(0.5)
-      .setDepth(3);
+    const tile = this.add.graphics().setDepth(2);
+    tile.fillStyle(0x3a2817, 1);
+    tile.fillRoundedRect(iconX - iconSize / 2, cy - iconSize / 2, iconSize, iconSize, 7);
+    addItemIcon(this, iconX, cy, iconKey, iconSize * 0.82, 3);
 
     const textX = iconX + iconSize / 2 + 14 * s;
     const textW = Math.max(70, cx + w / 2 - 16 * s - textX);
@@ -195,7 +192,7 @@ export class WeaponScene extends Phaser.Scene {
       .text(textX, cy - h * 0.18, title, {
         fontFamily: FONT,
         fontSize: `${Math.round(15 * s)}px`,
-        color: COLORS.ink,
+        color: '#3a2817',
         fontStyle: 'bold',
         wordWrap: { width: textW }
       })
@@ -206,7 +203,7 @@ export class WeaponScene extends Phaser.Scene {
       .text(textX, cy + h * 0.18, sub, {
         fontFamily: FONT,
         fontSize: `${Math.round(12 * s)}px`,
-        color: COLORS.dim,
+        color: '#6b543a',
         wordWrap: { width: textW }
       })
       .setOrigin(0, 0.5)

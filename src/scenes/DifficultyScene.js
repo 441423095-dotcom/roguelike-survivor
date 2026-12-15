@@ -41,7 +41,7 @@ export class DifficultyScene extends Phaser.Scene {
 
     const progress = loadProgress();
 
-    this.add.rectangle(W / 2, H / 2, W, H, 0x05080d, 1).setDepth(0);
+    this.add.rectangle(W / 2, H / 2, W, H, 0x1d130b, 1).setDepth(0);
 
     const titleY = Math.max(48 * s, H * 0.11);
 
@@ -83,7 +83,7 @@ export class DifficultyScene extends Phaser.Scene {
       icon: 'chevron-left',
       label: '返回',
       fontSize: Math.round(14 * s),
-      accent: 0x2bd3c4,
+      accent: 0xc8402a,
       depth: 3,
       onPress: () => this.goBack()
     });
@@ -96,7 +96,7 @@ export class DifficultyScene extends Phaser.Scene {
     const best = progress.bests[def.key] || { wave: 0 };
 
     const card = this.add.graphics().setDepth(2);
-    card.fillStyle(0x0f1521, 0.97);
+    card.fillStyle(0x382716, 0.97);
     card.fillRoundedRect(cx - w / 2, cy - h / 2, w, h, 16);
     card.lineStyle(2, selected ? 0xffd166 : def.color, selected ? 0.95 : 0.45);
     card.strokeRoundedRect(cx - w / 2, cy - h / 2, w, h, 16);
@@ -104,7 +104,7 @@ export class DifficultyScene extends Phaser.Scene {
     const iconX = cx - w / 2 + 34 * s;
     const radius = Math.min(h * 0.26, 20 * s);
 
-    const disc = this.add.circle(iconX, cy, radius, 0x141c28).setDepth(3);
+    const disc = this.add.circle(iconX, cy, radius, 0x3d2a18).setDepth(3);
     disc.setStrokeStyle(2, def.color, 0.85);
 
     this.add

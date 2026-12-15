@@ -1,104 +1,107 @@
-// Builds every texture the game uses once, at boot, so scenes can just ask for
-// them by key.
+// Ninja Adventure art (Pixel-Boy, CC0): sprites are embedded as data URIs in
+// ninja-assets.js and loaded in BootScene.preload. The old code-drawn sets
+// (stardust.js, sprites.js / palette.js) are kept untouched for rollback.
 
-import { renderPixelArt } from './pixel.js';
-import {
-  HERO,
-  MONSTER,
-  FX,
-  FLOOR,
-  ELITE,
-  ORB,
-  BOSS,
-  BOSS_RED,
-  BOSS_ORB,
-  COIN,
-  PELLET,
-  LANCE,
-  CRATE,
-  LOOTBOX,
-  LOOT_RING,
-  IRON,
-  SPARK,
-  GALE,
-  EMBER,
-  MOUSE,
-  DART,
-  SLUG,
-  BEAM,
-  ROCKET,
-  ICE,
-  SPIKE,
-  DISC,
-  EVO,
-  SPRINTER,
-  TURRET
-} from './palette.js';
-import {
-  HERO_PIXELS,
-  HERO_IRON_PIXELS,
-  HERO_SPARK_PIXELS,
-  HERO_GALE_PIXELS,
-  HERO_EMBER_PIXELS,
-  GRUNT_PIXELS,
-  RUSHER_PIXELS,
-  BRUTE_PIXELS,
-  CASTER_PIXELS,
-  ELITE_PIXELS,
-  BOSS_PIXELS,
-  BOSS_CHARGER_PIXELS,
-  BOSS_ORB_PIXELS,
-  MOUSE_PIXELS,
-  SPRINTER_PIXELS,
-  TURRET_PIXELS,
-  BULLET_PIXELS,
-  GEM_PIXELS,
-  ORB_PIXELS,
-  COIN_PIXELS,
-  CRATE_PIXELS,
-  LOOTBOX_PIXELS,
-  LOOT_RING_PIXELS,
-  GUN_PIXELS,
-  buildFloorPixels
-} from './sprites.js';
+import { NINJA_SHEETS, NINJA_IMAGES } from './ninja-assets.js';
+
+const WALK_KEYS = [
+  'hero', 'hero-iron', 'hero-spark', 'hero-gale', 'hero-ember',
+  'grunt', 'rusher', 'brute', 'caster', 'sprinter', 'elite', 'mouse'
+];
+const BOSS_KEYS = ['boss', 'boss-charger', 'boss-orb'];
+const FX_KEYS = [
+  'fx-fire', 'fx-explosion', 'fx-thunder', 'fx-ice',
+  'fx-water', 'fx-plant', 'fx-slash', 'fx-circle'
+];
+const DIRS = ['down', 'up', 'left', 'right'];
+
+export function preloadTextures(scene) {
+  for (const [key, sheet] of Object.entries(NINJA_SHEETS)) {
+    scene.load.spritesheet(key, sheet.data, {
+      frameWidth: sheet.frameWidth,
+      frameHeight: sheet.frameHeight
+    });
+  }
+  for (const [key, data] of Object.entries(NINJA_IMAGES)) {
+    scene.load.image(key, data);
+  }
+}
 
 export function buildTextures(scene) {
-  // Canvas sizes follow the matrices: hero/grunt/caster 42px and under, rusher
-  // 36px, brute 60px, elite 80px, boss 120px, bullet and gem 16px, floor tile
-  // 32px. Bodies are sized to match in GameScene and src/game/enemies.js.
-  renderPixelArt(scene, 'hero', HERO_PIXELS, HERO, 3);
-  renderPixelArt(scene, 'hero-iron', HERO_IRON_PIXELS, IRON, 3);
-  renderPixelArt(scene, 'hero-spark', HERO_SPARK_PIXELS, SPARK, 3);
-  renderPixelArt(scene, 'hero-gale', HERO_GALE_PIXELS, GALE, 3);
-  renderPixelArt(scene, 'hero-ember', HERO_EMBER_PIXELS, EMBER, 3);
-  renderPixelArt(scene, 'grunt', GRUNT_PIXELS, MONSTER, 3);
-  renderPixelArt(scene, 'rusher', RUSHER_PIXELS, MONSTER, 3);
-  renderPixelArt(scene, 'brute', BRUTE_PIXELS, MONSTER, 3);
-  renderPixelArt(scene, 'caster', CASTER_PIXELS, MONSTER, 3);
-  renderPixelArt(scene, 'sprinter', SPRINTER_PIXELS, SPRINTER, 3);
-  renderPixelArt(scene, 'turret', TURRET_PIXELS, TURRET, 2);
-  renderPixelArt(scene, 'mouse', MOUSE_PIXELS, MOUSE, 2);
-  renderPixelArt(scene, 'elite', ELITE_PIXELS, ELITE, 4);
-  renderPixelArt(scene, 'boss', BOSS_PIXELS, BOSS, 5);
-  renderPixelArt(scene, 'boss-charger', BOSS_CHARGER_PIXELS, BOSS_RED, 5);
-  renderPixelArt(scene, 'boss-orb', BOSS_ORB_PIXELS, BOSS_ORB, 5);
-  renderPixelArt(scene, 'bullet', BULLET_PIXELS, FX, 2);
-  renderPixelArt(scene, 'pellet', BULLET_PIXELS, PELLET, 2);
-  renderPixelArt(scene, 'lance', BULLET_PIXELS, LANCE, 2);
-  renderPixelArt(scene, 'dart', BULLET_PIXELS, DART, 2);
-  renderPixelArt(scene, 'slug', BULLET_PIXELS, SLUG, 3);
-  renderPixelArt(scene, 'beam', BULLET_PIXELS, BEAM, 3);
-  renderPixelArt(scene, 'rocket', BULLET_PIXELS, ROCKET, 3);
-  renderPixelArt(scene, 'ice', BULLET_PIXELS, ICE, 2);
-  renderPixelArt(scene, 'spike', GEM_PIXELS, SPIKE, 2);
-  renderPixelArt(scene, 'disc', ORB_PIXELS, DISC, 2);
-  renderPixelArt(scene, 'evo', BULLET_PIXELS, EVO, 3);
-  renderPixelArt(scene, 'orb', ORB_PIXELS, ORB, 3);
-  renderPixelArt(scene, 'gem', GEM_PIXELS, FX, 2);
-  renderPixelArt(scene, 'coin', COIN_PIXELS, COIN, 2);
-  renderPixelArt(scene, 'crate', CRATE_PIXELS, CRATE, 3);
-  renderPixelArt(scene, 'lootbox', LOOTBOX_PIXELS, LOOTBOX, 4);
-  renderPixelArt(scene, 'loot-ring', LOOT_RING_PIXELS, LOOT_RING, 4);
-  renderPixelArt(scene, 'floor', buildFloorPixels(), FLOOR, 2);
-  renderPixelArt(scene, 'gun', GUN_PIXELS, IRON, 3);
+  // Walk cycles: each sheet is 4 rows (down/up/left/right) x 4 frames.
+  for (const key of WALK_KEYS) {
+    DIRS.forEach((dir, row) => {
+      const animKey = `${key}-${dir}`;
+      if (scene.anims.exists(animKey)) return;
+      scene.anims.create({
+        key: animKey,
+        frames: scene.anims.generateFrameNumbers(key, {
+          start: row * 4,
+          end: row * 4 + 3
+        }),
+        frameRate: 9,
+        repeat: -1
+      });
+    });
+  }
+  for (const key of FX_KEYS) {
+    const animKey = `${key}-anim`;
+    if (scene.anims.exists(animKey)) continue;
+    scene.anims.create({
+      key: animKey,
+      frames: scene.anims.generateFrameNumbers(key, { start: 0, end: -1 }),
+      frameRate: 16,
+      repeat: 0
+    });
+  }
+  // Soft ellipse shadow so sprites lift off the dirt.
+  if (!scene.textures.exists('shadow')) {
+    const g = scene.make.graphics({ x: 0, y: 0 }, false);
+    g.fillStyle(0x000000, 0.32);
+    g.fillEllipse(24, 10, 44, 18);
+    g.generateTexture('shadow', 48, 20);
+    g.destroy();
+  }
+  for (const key of BOSS_KEYS) {
+    const animKey = `${key}-idle`;
+    if (scene.anims.exists(animKey)) continue;
+    scene.anims.create({
+      key: animKey,
+      frames: scene.anims.generateFrameNumbers(key, { start: 0, end: -1 }),
+      frameRate: 7,
+      repeat: -1
+    });
+  }
+}
+
+/// Play the walk cycle matching a velocity; idle keeps the last direction.
+export function playWalk(sprite, textureKey, vx, vy) {
+  if (!sprite.anims) return;
+  const speed = Math.hypot(vx, vy);
+  if (speed < 8) {
+    if (sprite.anims.isPlaying) sprite.anims.pause();
+    return;
+  }
+  const dir =
+    Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 'left' : 'right') : vy < 0 ? 'up' : 'down';
+  const animKey = `${textureKey}-${dir}`;
+  if (sprite.anims.currentAnim?.key !== animKey || !sprite.anims.isPlaying) {
+    sprite.play(animKey, true);
+  }
+}
+
+/// One-shot elemental effect at a point; destroys itself when done.
+export function playFx(scene, x, y, key, scale = 1, rotation = 0) {
+  if (!scene.textures.exists(key)) return;
+  const fx = scene.add
+    .sprite(x, y, key)
+    .setDepth(9)
+    .setScale(scale)
+    .setRotation(rotation);
+  fx.play(`${key}-anim`);
+  fx.once('animationcomplete', () => fx.destroy());
+  // Safety net if the animation is interrupted.
+  scene.time.delayedCall(900, () => {
+    if (fx.active) fx.destroy();
+  });
 }

@@ -40,7 +40,7 @@ export class ChoiceScene extends Phaser.Scene {
     const L = computeLayout(W, H);
     const s = L.uiScale;
 
-    this.add.rectangle(W / 2, H / 2, W, H, 0x05080d, 0.82).setDepth(1);
+    this.add.rectangle(W / 2, H / 2, W, H, 0x1d130b, 0.82).setDepth(1);
 
     const titleY = Math.max(50 * s, H * 0.1);
     this.add
@@ -92,11 +92,11 @@ export class ChoiceScene extends Phaser.Scene {
     const g = this.add.graphics().setDepth(2);
     const paint = (highlight) => {
       g.clear();
-      g.fillStyle(highlight ? 0x1d3a38 : 0x0f1521, 0.97);
+      g.fillStyle(highlight ? 0xf7ead0 : 0xf0dfba, 0.98);
       g.fillRoundedRect(cx - w / 2, cy - h / 2, w, h, 14);
-      g.fillStyle(colour, highlight ? 0.1 : 0.06);
-      g.fillRoundedRect(cx - w / 2, cy - h / 2, w, h, 14);
-      g.lineStyle(2, highlight ? COLORS.accent : colour, highlight ? 1 : 0.55);
+      g.fillStyle(colour, 1);
+      g.fillRoundedRect(cx - w / 2, cy - h / 2, 6, h, 3);
+      g.lineStyle(1.5, highlight ? COLORS.accent : 0x8a6a42, highlight ? 1 : 0.7);
       g.strokeRoundedRect(cx - w / 2, cy - h / 2, w, h, 14);
     };
     paint(false);
@@ -116,7 +116,7 @@ export class ChoiceScene extends Phaser.Scene {
       .text(textX, cy - h * 0.2, card.name, {
         fontFamily: FONT,
         fontSize: `${Math.round(17 * s)}px`,
-        color: COLORS.ink,
+        color: '#3a2817',
         fontStyle: 'bold'
       })
       .setOrigin(0, 0.5)
@@ -126,7 +126,7 @@ export class ChoiceScene extends Phaser.Scene {
       .text(textX, cy + h * 0.16, card.desc, {
         fontFamily: FONT,
         fontSize: `${Math.round(13 * s)}px`,
-        color: COLORS.dim,
+        color: '#6b543a',
         wordWrap: { width: wrapWidth, useAdvancedWrap: true }
       })
       .setOrigin(0, 0.5)

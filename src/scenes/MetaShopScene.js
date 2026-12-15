@@ -92,7 +92,7 @@ export class MetaShopScene extends Phaser.Scene {
       });
     }
 
-    list.push({ type: 'header', text: '解锁角色', sub: '花星尘提前解锁，不用等活动' });
+    list.push({ type: 'header', text: '解锁角色', sub: '花忍具币提前解锁，不用等活动' });
     for (const character of CHARACTERS) {
       if (!character.unlock) continue;
 
@@ -160,12 +160,12 @@ export class MetaShopScene extends Phaser.Scene {
     const s = L.uiScale;
     const meta = loadMeta();
 
-    this.add.rectangle(W / 2, H / 2, W, H, 0x05080d, 1).setDepth(0);
+    this.add.rectangle(W / 2, H / 2, W, H, 0x1d130b, 1).setDepth(0);
 
     const titleY = Math.max(44 * s, H * 0.07);
 
     this.add
-      .text(W / 2, titleY, '星尘商店', {
+      .text(W / 2, titleY, '忍具商店', {
         fontFamily: FONT,
         fontSize: `${Math.round(23 * s)}px`,
         color: COLORS.ink,
@@ -181,7 +181,7 @@ export class MetaShopScene extends Phaser.Scene {
       .setDepth(2);
 
     this.add
-      .text(W / 2 - 32 * s, titleY + 27 * s, `星尘 ${meta.shards}`, {
+      .text(W / 2 - 32 * s, titleY + 27 * s, `忍具币 ${meta.shards}`, {
         fontFamily: FONT,
         fontSize: `${Math.round(14 * s)}px`,
         color: COLORS.goldHex,
@@ -266,7 +266,7 @@ export class MetaShopScene extends Phaser.Scene {
       icon: 'chevron-left',
       label: '返回标题',
       fontSize: Math.round(14 * s),
-      accent: 0x2bd3c4,
+      accent: 0xc8402a,
       depth: 4,
       onPress: () => this.goBack()
     });
@@ -304,21 +304,21 @@ export class MetaShopScene extends Phaser.Scene {
     const halfH = height / 2;
 
     const card = this.add.graphics();
-    card.fillStyle(0x0f1521, 0.97);
+    card.fillStyle(0x382716, 0.97);
     card.fillRoundedRect(-half, -halfH, cardW, height, 14);
-    card.lineStyle(2, 0x2bd3c4, 0.28);
+    card.lineStyle(2, 0xc8402a, 0.28);
     card.strokeRoundedRect(-half, -halfH, cardW, height, 14);
 
     const iconX = -half + 30 * s;
     const iconR = Math.min(halfH - 6 * s, 16 * s);
 
-    const disc = this.add.circle(iconX, 0, iconR, 0x141c28);
+    const disc = this.add.circle(iconX, 0, iconR, 0x3d2a18);
     disc.setStrokeStyle(2, 0x3a4450, 0.6);
 
     const icon = this.add
       .image(iconX, 0, `icon-${entry.icon}`)
       .setDisplaySize(iconR * 1.15, iconR * 1.15)
-      .setTint(0x8fa3b0);
+      .setTint(0xcbb489);
 
     const textX = iconX + iconR + 14 * s;
     const wrapWidth = Math.max(80, cardW - (textX + half) - 96 * s);

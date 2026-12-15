@@ -2,13 +2,17 @@
 // needs, then hands over to the title screen. Everything here is synchronous —
 // the sprites are drawn in code, so there are no files to load.
 
-import { buildTextures } from '../art/textures.js';
+import { buildTextures, preloadTextures } from '../art/textures.js';
 import { registerIcons } from '../icons.js';
 import { initAudio } from '../game/audio.js';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('Boot');
+  }
+
+  preload() {
+    preloadTextures(this);
   }
 
   create() {
