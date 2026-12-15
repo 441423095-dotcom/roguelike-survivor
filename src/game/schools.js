@@ -5,6 +5,8 @@
 // The bonds themselves live in GameScene (fire, ice, thunder, poison, blade and
 // summon), read from `schoolTiers` — the tier this module works out.
 
+import { ITEM_BY_KEY } from './passives.js';
+
 export const SCHOOLS = [
   {
     key: 'fire',
@@ -80,7 +82,7 @@ export function schoolCounts(owned, loadout, weaponDefFor) {
 
   for (const key of Object.keys(owned || {})) {
     if (!owned[key]) continue;
-    const def = owned[key];
+    const def = ITEM_BY_KEY[key];
     const school = def && def.school ? def.school : null;
     if (school && counts[school] !== undefined) counts[school] += 1;
   }

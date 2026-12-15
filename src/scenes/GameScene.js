@@ -2368,7 +2368,7 @@ export class GameScene extends Phaser.Scene {
     );
     if (room <= 0) return;
 
-    const field = this.layout.field;
+    const field = this.world;
     let spawned = 0;
 
     for (let i = 0; i < room; i++) {
@@ -2384,7 +2384,7 @@ export class GameScene extends Phaser.Scene {
       );
       const y = Phaser.Math.Clamp(
         boss.y + Math.sin(a) * 60,
-        this.safeTop + 30,
+        30,
         field.height - 30
       );
 
@@ -2818,7 +2818,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   updateShots(delta) {
-    const field = this.layout.field;
+    const field = this.world;
 
     for (const shot of this.enemyShots.getChildren()) {
       if (!shot.active) continue;
@@ -2930,7 +2930,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   updateBullets(delta) {
-    const field = this.layout.field;
+    const field = this.world;
     const bounce = !!this.state.bounceShots;
     // A bouncing shot deserves the time to come back around.
     const life = bounce ? 2600 : 1700;
@@ -4200,14 +4200,18 @@ export class GameScene extends Phaser.Scene {
     }
     if (live >= 2) return;
 
-    const field = this.layout.field;
-    let x = field.centerX;
-    let y = field.centerY;
+    // 鸣笛壶: the mouse pops up near the player, inside the village.
+    const W = this.world;
+    let x = this.player.x;
+    let y = this.player.y;
 
-    for (let i = 0; i < 10; i++) {
-      x = Phaser.Math.Between(34, Math.max(35, field.width - 34));
-      y = Phaser.Math.Between(34, Math.max(35, field.height - 34));
+    for (let i = 0; i < 12; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = 160 + Math.random() * 140;
+      x = Phaser.Math.Clamp(this.player.x + Math.cos(a) * d, 34, W.width - 34);
+      y = Phaser.Math.Clamp(this.player.y + Math.sin(a) * d, 34, W.height - 34);
 
+      if (this.isBlocked(x, y, 12)) continue;
       const far = Phaser.Math.Distance.Between(x, y, this.player.x, this.player.y);
       if (far > 140) break;
     }
@@ -5040,8 +5044,8 @@ export class GameScene extends Phaser.Scene {
       this.difficulty.coin *
       this.comboCoinBonus() *
       this.dailyCoinMult();
-    const field = this.layout.field;
-    const top = (this.safeTop || 0) + 26;
+    const field = this.world;
+    const top = 30;
 
     const ring = this.add.circle(x, y, 26, 0xffd166, 0.3).setDepth(2);
     this.tweens.add({
@@ -6041,8 +6045,12 @@ export class GameScene extends Phaser.Scene {
       if (shot.active) this.kill(shot);
     }
 
-    const field = this.layout.field;
-    this.spawnChest(field.centerX, field.centerY);
+    // 首领宝箱: set down beside the hero wherever the fight ended.
+    const W = this.world;
+    this.spawnChest(
+      Phaser.Math.Clamp(this.player.x + 90, 60, W.width - 60),
+      Phaser.Math.Clamp(this.player.y, 60, W.height - 60)
+    );
 
     this.banner('首领已击败', '走到中间的宝箱上踩开奖励');
     haptic('wave_clear');
@@ -7850,39 +7858,33 @@ export class GameScene extends Phaser.Scene {
   // ---------------------------------------------------------------- resize
 
   onResize() {
+    if (!this.world || !this.player || !this.running) return;
+
     const view = viewSize(this);
     this.layout = computeLayout(view.width, view.height);
-    const field = this.layout.field;
+    this.safeTop = hudGeometry(this.layout).safeTop;
+    this.world = worldSize(view.width, view.height);
+    const field = this.world;
 
-    this.floor.setSize(field.width, field.height);
-    this.drawBorder();
+    // 扩大场地: the map, its props and its blockers are rebuilt for the new
+    // panel shape, and the camera follows over the new bounds.
+    this.rebuildMap();
+    this.physics.world.setBounds(0, 0, field.width, field.height);
+    this.buildBlockers();
+    this.setupCamera();
 
-    // The ambience is sized to the panel, so it is rebuilt on a resize.
-    for (const layer of [this.ambientEdge, this.scanlines, this.edgeGlow]) {
-      if (!layer) continue;
-      this.tweens.killTweensOf(layer);
-      layer.destroy();
-    }
-    this.buildAmbiance();
-
-    const hud = hudGeometry(this.layout);
-    this.safeTop = hud.safeTop;
-    this.physics.world.setBounds(
-      0,
-      this.safeTop,
-      Math.max(40, field.width),
-      Math.max(40, field.height - this.safeTop)
-    );
+    const padX = (view.width * (DPR - 1)) / 2;
+    const padY = (view.height * (DPR - 1)) / 2;
+    if (this.hudLayer) this.hudLayer.setPosition(padX, padY);
 
     this.player.x = Phaser.Math.Clamp(this.player.x, 18, field.width - 18);
-    this.player.y = Phaser.Math.Clamp(
-      this.player.y,
-      this.safeTop + 18,
-      field.height - 18
-    );
+    this.player.y = Phaser.Math.Clamp(this.player.y, 18, field.height - 18);
+    if (this.player.body) this.player.body.reset(this.player.x, this.player.y);
 
-    this.drawFlashButton();
     this.buildTopBar();
+    this.adoptHud([...this.topBarItems, this.dashGfx, this.dashRing, this.dashIcon]);
+    this.drawWeaponSlots();
+    this.drawItemBar();
 
     // The test buttons live on the edge of the panel, so a resize rebuilds them.
     if (this.cheatMode) this.setCheatMode(true);
