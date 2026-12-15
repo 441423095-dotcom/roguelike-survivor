@@ -66,6 +66,9 @@ const BLINK_COOLDOWN = 4000;
 const BLINK_INVULN = 900;
 // 连杀赏金: a chain closes after three seconds without a kill.
 const COMBO_WINDOW = 3000;
+// 体型: every sprite on the field is drawn at this share of its 48px frame, so
+// the hero stops filling the arena and a crowd still reads as a crowd.
+const ART_SCALE = 0.72;
 
 export class GameScene extends Phaser.Scene {
   constructor() {
@@ -415,7 +418,14 @@ export class GameScene extends Phaser.Scene {
     const field = this.layout.field;
 
     this.shadow = this.add
-      .ellipse(field.centerX, field.centerY + 15, 30, 12, 0x000000, 0.35)
+      .ellipse(
+        field.centerX,
+        field.centerY + 11,
+        22,
+        9,
+        0x000000,
+        0.35
+      )
       .setDepth(1);
 
     this.player = this.physics.add.sprite(
@@ -424,6 +434,9 @@ export class GameScene extends Phaser.Scene {
       this.character.texture
     );
     this.player.setDepth(12);
+    // 体型: the hero is drawn at the shared cast scale, so the outfit drawn
+    // over the sprite is scaled by the same amount to stay on the body.
+    this.player.setScale(ART_SCALE);
     // The hero texture is 48x48; a 30px square body sits centred inside it.
     this.player.body.setSize(30, 30, true);
     this.player.setCollideWorldBounds(true);
@@ -444,6 +457,9 @@ export class GameScene extends Phaser.Scene {
     const has = (key) => worn.indexOf(key) !== -1;
 
     const layer = this.add.container(this.player.x, this.player.y).setDepth(13);
+    // The hat and the shades are drawn for the full 48px hero, so the whole
+    // layer shrinks with the sprite and stays on the head.
+    layer.setScale(ART_SCALE);
     const g = this.add.graphics();
     layer.add(g);
 
@@ -497,7 +513,8 @@ export class GameScene extends Phaser.Scene {
       halo.strokeEllipse(0, 0, 36, 15);
       halo.lineStyle(1.5, 0x9ffcff, 0.85);
       halo.strokeEllipse(0, 0, 32, 12);
-      halo.setPosition(this.player.x, this.player.y + 16);
+      halo.setScale(ART_SCALE);
+      halo.setPosition(this.player.x, this.player.y + 12);
       this.halo = halo;
       this.tweens.add({
         targets: halo,
@@ -1025,11 +1042,11 @@ export class GameScene extends Phaser.Scene {
     this.drawFlashButton();
     this.updateTopBar();
 
-    this.shadow.setPosition(this.player.x, this.player.y + 15);
+    this.shadow.setPosition(this.player.x, this.player.y + 11);
     if (this.accessoryLayer) {
       this.accessoryLayer.setPosition(this.player.x, this.player.y);
     }
-    if (this.halo) this.halo.setPosition(this.player.x, this.player.y + 16);
+    if (this.halo) this.halo.setPosition(this.player.x, this.player.y + 12);
 
   }
 
@@ -2823,7 +2840,7 @@ export class GameScene extends Phaser.Scene {
 
       this.tweens.add({
         targets: turret,
-        scale: 1,
+        scale: 0.9,
         duration: 220,
         ease: 'Back.out'
       });
@@ -2931,7 +2948,7 @@ export class GameScene extends Phaser.Scene {
         .image(this.player.x, this.player.y + 20, 'mouse')
         .setDepth(11)
         .setTint(0xffd166)
-        .setScale(0.95);
+        .setScale(0.68);
 
       this.companions.push({
         kind: 'pet',
@@ -2945,10 +2962,10 @@ export class GameScene extends Phaser.Scene {
     const orbs = Math.min(2, this.items.orb || 0);
     for (let i = 0; i < orbs; i++) {
       const glow = this.add
-        .circle(this.player.x, this.player.y, 14, 0x8fd8ff, 0.18)
+        .circle(this.player.x, this.player.y, 11, 0x8fd8ff, 0.18)
         .setDepth(10);
       const sprite = this.add
-        .circle(this.player.x, this.player.y, 7, 0x8fd8ff, 0.95)
+        .circle(this.player.x, this.player.y, 6, 0x8fd8ff, 0.95)
         .setDepth(11);
 
       this.companions.push({
@@ -2963,11 +2980,11 @@ export class GameScene extends Phaser.Scene {
     const drones = Math.min(2, this.items.drone || 0);
     for (let i = 0; i < drones; i++) {
       const body = this.add
-        .rectangle(this.player.x, this.player.y - 40, 18, 8, 0x4f3820)
+        .rectangle(this.player.x, this.player.y - 32, 14, 6, 0x4f3820)
         .setStrokeStyle(2, 0xf2c14e)
         .setDepth(11);
       const sprite = this.add
-        .circle(this.player.x, this.player.y - 40, 5, 0xf2c14e, 0.95)
+        .circle(this.player.x, this.player.y - 32, 4, 0xf2c14e, 0.95)
         .setDepth(12);
 
       this.companions.push({
@@ -3013,7 +3030,7 @@ export class GameScene extends Phaser.Scene {
         targets: pet.sprite,
         x: tx,
         y: ty,
-        scale: 1.25,
+        scale: 0.9,
         duration: 180,
         ease: 'Quad.out',
         onComplete: () => {
@@ -3024,7 +3041,7 @@ export class GameScene extends Phaser.Scene {
 
           this.tweens.add({
             targets: pet.sprite,
-            scale: 0.95,
+            scale: 0.68,
             duration: 160,
             onComplete: () => {
               pet.state = 'follow';
@@ -3036,8 +3053,8 @@ export class GameScene extends Phaser.Scene {
     }
 
     pet.phase += delta / 650;
-    const tx = px + Math.cos(pet.phase) * 34;
-    const ty = py + Math.sin(pet.phase) * 20 + 12;
+    const tx = px + Math.cos(pet.phase) * 28;
+    const ty = py + Math.sin(pet.phase) * 17 + 10;
     const k = Math.min(1, delta / 90);
 
     pet.sprite.x += (tx - pet.sprite.x) * k;
@@ -3048,8 +3065,8 @@ export class GameScene extends Phaser.Scene {
   updateOrb(orb, delta, px, py) {
     orb.angle += delta * 0.0024;
 
-    const x = px + Math.cos(orb.angle) * 58;
-    const y = py + Math.sin(orb.angle) * 46;
+    const x = px + Math.cos(orb.angle) * 52;
+    const y = py + Math.sin(orb.angle) * 42;
 
     orb.sprite.setPosition(x, y);
     if (orb.glow) orb.glow.setPosition(x, y);
@@ -3072,8 +3089,8 @@ export class GameScene extends Phaser.Scene {
   updateDrone(drone, delta, px, py) {
     drone.angle += delta * 0.0012;
 
-    const x = px + Math.cos(drone.angle) * 44;
-    const y = py - 38 + Math.sin(drone.angle * 1.6) * 12;
+    const x = px + Math.cos(drone.angle) * 36;
+    const y = py - 30 + Math.sin(drone.angle * 1.6) * 10;
 
     if (drone.body) drone.body.setPosition(x, y);
     if (drone.sprite) drone.sprite.setPosition(x, y);
@@ -3708,7 +3725,7 @@ export class GameScene extends Phaser.Scene {
         icons[key] = this.add
           .image(enemy.x, enemy.y, `icon-${ELEMENTS[key].icon}`)
           .setDepth(5)
-          .setScale(0.16)
+          .setScale(0.12)
           .setTint(ELEMENTS[key].color);
       }
 
@@ -3717,11 +3734,12 @@ export class GameScene extends Phaser.Scene {
 
     if (live.length === 0) return;
 
-    const top = enemy.y - enemy.displayHeight * 0.5 - 11;
+    // 体型: the glyphs ride a smaller head, so they sit closer and smaller.
+    const top = enemy.y - enemy.displayHeight * 0.5 - 7;
     for (let i = 0; i < live.length; i++) {
       const icon = icons[live[i]];
       if (icon && icon.active) {
-        icon.setPosition(enemy.x + (i - (live.length - 1) / 2) * 13, top);
+        icon.setPosition(enemy.x + (i - (live.length - 1) / 2) * 10, top);
       }
     }
   }
@@ -4117,8 +4135,9 @@ export class GameScene extends Phaser.Scene {
     pickup.setData('kind', kind);
     pickup.setData('value', value);
     // Shards are deliberately small: the field stays readable even when a big
-    // drop is flying at the player.
-    const targetScale = kind === 'coin' ? 0.8 : 0.62;
+    // drop is flying at the player. 体型: they are trimmed with the cast, so a
+    // coin is a coin and not a plate.
+    const targetScale = kind === 'coin' ? 0.58 : 0.5;
     this.tweens.add({
       targets: pickup,
       scale: targetScale,
@@ -4950,7 +4969,7 @@ export class GameScene extends Phaser.Scene {
     const shadow = this.add
       .image(x, y + 16, 'shadow')
       .setDepth(2)
-      .setScale((def.scale || 1) * 0.9);
+      .setScale((def.scale || 1) * 0.9 * ART_SCALE);
     enemy.setData('shadow', shadow);
     if (def.behaviour === 'boss') enemy.play(`${def.texture}-idle`, true);
     // Nothing walks up under the HUD strip; the world bounds take care of it.
@@ -5028,7 +5047,14 @@ export class GameScene extends Phaser.Scene {
     // Only the elite gets a glow beneath it: one look tells you it matters.
     if (def.aura) {
       const aura = this.add
-        .ellipse(x, y, def.aura, def.aura * 0.62, def.auraColor || 0xff3d8b, 0.18)
+        .ellipse(
+          x,
+          y,
+          def.aura * ART_SCALE,
+          def.aura * 0.62 * ART_SCALE,
+          def.auraColor || 0xff3d8b,
+          0.18
+        )
         .setDepth(2);
       enemy.setData('aura', aura);
       this.tweens.add({
@@ -5043,8 +5069,9 @@ export class GameScene extends Phaser.Scene {
 
     // Spawn-in: scale only, so the physics circle never changes size. The def's
     // own scale is the resting size, which is how a recalled boss stays visibly
-    // smaller than the real thing.
-    const restScale = def.scale || 1;
+    // smaller than the real thing. 体型: everything is drawn at the shared cast
+    // scale, bosses included, so the hero no longer dwarfs the horde.
+    const restScale = (def.scale || 1) * ART_SCALE;
     enemy.setScale(0.2 * restScale);
     enemy.setAlpha(0.4);
     this.tweens.add({
