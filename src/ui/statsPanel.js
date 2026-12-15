@@ -11,6 +11,8 @@ import { makeButton } from './widgets.js';
 import { sharpenText } from './text.js';
 import { viewSize } from './view.js';
 import { haptic } from '../haptics.js';
+import { SCHOOLS, schoolCounts } from '../game/schools.js';
+import { weaponDef } from '../game/weapons.js';
 
 /// A percentage change of `value` against `from`, or an em dash when the run has
 /// no baseline to compare with.
@@ -91,7 +93,7 @@ export function openStatsPanel(scene) {
   items.push(dim);
 
   const panelW = Math.min(W - 36, 344 * s);
-  const panelH = Math.round(292 * s);
+  const panelH = Math.round(376 * s);
   const left = W / 2 - panelW / 2;
   const top = H / 2 - panelH / 2;
   const cut = Math.round(14 * s);
@@ -217,6 +219,57 @@ export function openStatsPanel(scene) {
   drawGroup(groups[0], columns[0]);
   drawGroup(groups[2], columns[0]);
   drawGroup(groups[1], columns[1]);
+
+  // 流派羁绊: every school, how many pieces the run carries and which bond
+  // is lit — the same count the shop and the arena read.
+  const bondsTitle = scene.add
+    .text(left + pad, top + 292 * s, '流派羁绊', {
+      fontFamily: FONT,
+      fontSize: `${Math.round(11 * s)}px`,
+      color: '#e8b34b',
+      fontStyle: 'bold'
+    })
+    .setOrigin(0, 0.5)
+    .setDepth(32);
+  bondsTitle.setShadow(0, 0, '#c8402a', 6, true, true);
+  items.push(bondsTitle);
+
+  const counts = schoolCounts(run.items, run.state.weapons, weaponDef);
+  SCHOOLS.forEach((school, index) => {
+    const col = index % 2;
+    const row = Math.floor(index / 2);
+    const bx = left + pad + col * (colW + pad);
+    const by = top + (312 + row * 21) * s;
+    const have = counts[school.key] || 0;
+    const tier = have >= 4 ? 4 : have >= 2 ? 2 : 0;
+
+    const name = scene.add
+      .text(bx, by, school.name, {
+        fontFamily: FONT,
+        fontSize: `${Math.round(11.5 * s)}px`,
+        color: school.hex,
+        fontStyle: 'bold'
+      })
+      .setOrigin(0, 0.5)
+      .setDepth(32);
+    items.push(name);
+
+    const value = scene.add
+      .text(
+        bx + colW,
+        by,
+        `${Math.min(4, have)}/4 · ${tier >= 4 ? '4件羁绊' : tier >= 2 ? '2件羁绊' : '未成'}`,
+        {
+          fontFamily: FONT,
+          fontSize: `${Math.round(10.5 * s)}px`,
+          color: tier > 0 ? '#ffe66d' : COLORS.dim,
+          fontStyle: tier > 0 ? 'bold' : 'normal'
+        }
+      )
+      .setOrigin(1, 0.5)
+      .setDepth(32);
+    items.push(value);
+  });
 
   sharpenText(scene);
 

@@ -1,6 +1,11 @@
 // The shop's shelf. Level-ups hand out numbers; the shop hands out habits,
 // trades, pests and gadgets.
 //
+// 第三期: every trinket is named in ninja style, wears an item-library icon
+// (`icon`, loaded by src/art/textures.js as `item-<key>`) and carries one of the
+// six schools (`school`, see src/game/schools.js). Keys never changed, so old
+// saves still load.
+//
 // Passive items are always on. Active items carry a cooldown: they fire
 // themselves every few seconds and show a recharge ring in the HUD column. The
 // ones that touch the arena — the frog's gas, the teapot's mice, the piggy
@@ -25,7 +30,8 @@ const ACTIVE_COOLDOWNS = {
   totem: [12, 9],
   emp: [9, 7],
   chicken: [10, 8],
-  blackhole: [15, 12]
+  blackhole: [15, 12],
+  lifepot: [16, 12]
 };
 
 export function activeCooldown(key, stacks) {
@@ -37,10 +43,11 @@ export function activeCooldown(key, stacks) {
 export const PASSIVE_POOL = [
   {
     key: 'frog',
-    name: '发条青蛙',
-    emoji: '🐸',
+    name: '式神蛙',
+    icon: 'Items-Equipment-Hat-MaskFrog',
     color: 0x7fe36b,
     hex: '#7fe36b',
+    school: 'summon',
     max: 3,
     basePrice: 24,
     desc: (level) =>
@@ -48,8 +55,8 @@ export const PASSIVE_POOL = [
   },
   {
     key: 'rustycoin',
-    name: '存钱罐',
-    emoji: '🐷',
+    name: '招财钱袋',
+    icon: 'Items-Treasure-Money',
     color: 0xffc94d,
     hex: '#ffc94d',
     max: 1,
@@ -58,8 +65,8 @@ export const PASSIVE_POOL = [
   },
   {
     key: 'teapot',
-    name: '尖叫的茶壶',
-    emoji: '🫖',
+    name: '鸣笛壶',
+    icon: 'Items-Object-Pot',
     color: 0x63ffe0,
     hex: '#63ffe0',
     max: 2,
@@ -72,8 +79,8 @@ export const PASSIVE_POOL = [
   },
   {
     key: 'coupon',
-    name: '打折券',
-    emoji: '🎟️',
+    name: '商人令牌',
+    icon: 'Items-Other-Stamp',
     color: 0xffd166,
     hex: '#ffd166',
     max: 2,
@@ -82,8 +89,8 @@ export const PASSIVE_POOL = [
   },
   {
     key: 'membercard',
-    name: '会员卡',
-    emoji: '💳',
+    name: '贵宾符',
+    icon: 'Items-Other-Letter2',
     color: 0x63ffe0,
     hex: '#63ffe0',
     max: 1,
@@ -92,10 +99,11 @@ export const PASSIVE_POOL = [
   },
   {
     key: 'bandaid',
-    name: '沾血的创可贴',
-    emoji: '🩹',
+    name: '毒绷带',
+    icon: 'Items-Equipment-Hand-BandageBlood',
     color: 0xff5a72,
     hex: '#ff5a72',
+    school: 'poison',
     max: 3,
     basePrice: 22,
     desc: () => '吸血 +5%，但生命上限 -20',
@@ -107,10 +115,11 @@ export const PASSIVE_POOL = [
   },
   {
     key: 'frost',
-    name: '打嗝的冰块',
-    emoji: '🧊',
+    name: '寒冰玉',
+    icon: 'Items-Resource-BarSilver',
     color: 0x9ce6ff,
     hex: '#9ce6ff',
+    school: 'ice',
     max: 1,
     basePrice: 22,
     desc: () => '子弹类武器改打冰弹：命中减速 40%，并附加冰冻',
@@ -122,8 +131,8 @@ export const PASSIVE_POOL = [
   },
   {
     key: 'pillow',
-    name: '午睡枕',
-    emoji: '💤',
+    name: '榻榻米枕',
+    icon: 'Items-Object-Bag',
     color: 0xc79df0,
     hex: '#c79df0',
     max: 2,
@@ -136,7 +145,7 @@ export const PASSIVE_POOL = [
   {
     key: 'dice',
     name: '灌铅骰子',
-    emoji: '🎲',
+    icon: 'Items-Object-Dice 6',
     color: 0xb07bff,
     hex: '#b07bff',
     max: 1,
@@ -151,21 +160,21 @@ export const PASSIVE_POOL = [
   // ---------------------------------------------------- style synergy
   {
     key: 'chip',
-    name: '弹药芯片',
-    emoji: '🧩',
+    name: '忍术卷轴',
+    icon: 'Items-Object-Scroll',
     color: 0x39e6cd,
     hex: '#39e6cd',
     max: 3,
     basePrice: 24,
-    desc: () => '子弹类武器（手炮、散弹、冲锋、毒针）伤害 +20%',
+    desc: () => '子弹类武器（手里剑、千本散射、连发苦无、毒千本）伤害 +20%',
     apply(state) {
       state.styleBonus.bullet = (state.styleBonus.bullet || 1) * 1.2;
     }
   },
   {
     key: 'capacitor',
-    name: '能量电容',
-    emoji: '🔋',
+    name: '查克拉珠',
+    icon: 'Items-Resource-GemGreen',
     color: 0x8fd8ff,
     hex: '#8fd8ff',
     max: 2,
@@ -178,10 +187,11 @@ export const PASSIVE_POOL = [
   },
   {
     key: 'boom',
-    name: '烈性炸药',
-    emoji: '🧨',
+    name: '起爆符',
+    icon: 'Items-Projectile-Dynamite',
     color: 0xff7a1f,
     hex: '#ff7a1f',
+    school: 'fire',
     max: 2,
     basePrice: 26,
     desc: () => '爆炸类武器伤害 +25%，所有溅射范围 +20',
@@ -192,23 +202,25 @@ export const PASSIVE_POOL = [
   },
   {
     key: 'link',
-    name: '弹链',
-    emoji: '⛓️',
+    name: '千本囊',
+    icon: 'Items-Equipment-Belt-BeltPouch',
     color: 0xffd166,
     hex: '#ffd166',
+    school: 'blade',
     max: 3,
     basePrice: 25,
-    desc: () => '每多带一把武器，全部武器伤害 +8%（带满 3 把收益最高）',
+    desc: () => '每多带一把武器，全部武器伤害 +8%（带满武器收益最高）',
     apply(state) {
       state.weaponSynergy += 0.08;
     }
   },
   {
     key: 'coolant',
-    name: '冷冻剂',
-    emoji: '🧴',
+    name: '寒霜粉',
+    icon: 'Items-Potion-EmptyPot',
     color: 0x9ce6ff,
     hex: '#9ce6ff',
+    school: 'ice',
     max: 2,
     basePrice: 26,
     desc: () => '被减速的敌人受到的伤害 +25%',
@@ -218,10 +230,11 @@ export const PASSIVE_POOL = [
   },
   {
     key: 'chain',
-    name: '连锁反应',
-    emoji: '☄️',
+    name: '引雷针',
+    icon: 'Items-Projectile-Shuriken',
     color: 0xff9a3f,
     hex: '#ff9a3f',
+    school: 'thunder',
     max: 2,
     basePrice: 27,
     desc: () => '击杀敌人时引发小爆炸，波及周围敌人',
@@ -233,49 +246,53 @@ export const PASSIVE_POOL = [
   // ---------------------------------------------------- summons
   {
     key: 'turret',
-    name: '固定炮塔',
-    emoji: '🗼',
+    name: '守卫灯笼',
+    icon: 'Items-Other-Moon',
     color: 0x39e6cd,
     hex: '#39e6cd',
+    school: 'summon',
     max: 2,
     basePrice: 30,
     desc: (level) =>
-      `每波开始时在身旁架起 ${Math.min(2, level)} 座炮塔，自动射击靠近的敌人，波次结束后收起`
+      `每波开始时在身旁架起 ${Math.min(2, level)} 盏守卫灯笼，自动射击靠近的敌人，波次结束后收起`
   },
   {
     key: 'pet',
-    name: '宠物鼠',
-    emoji: '🐭',
+    name: '忍鼠',
+    icon: 'Items-Equipment-Hat-MaskRaccoon',
     color: 0xffd166,
     hex: '#ffd166',
+    school: 'summon',
     max: 2,
     basePrice: 26,
-    desc: () => '一只跟着你的宠物鼠，会扑上去撕咬靠近的敌人，咬完再跑回来'
+    desc: () => '一只跟着你的忍鼠，会扑上去撕咬靠近的敌人，咬完再跑回来'
   },
   {
     key: 'orb',
-    name: '环绕光球',
-    emoji: '🔮',
+    name: '式神火',
+    icon: 'Items-Symbol-Sun',
     color: 0x8fd8ff,
     hex: '#8fd8ff',
+    school: 'summon',
     max: 2,
     basePrice: 26,
-    desc: () => '一颗绕着身体旋转的光球，碰到敌人就造成伤害'
+    desc: () => '一团绕着身体旋转的式神火，碰到敌人就造成伤害'
   },
   {
     key: 'drone',
-    name: '守卫无人机',
-    emoji: '🛸',
+    name: '守卫纸鹤',
+    icon: 'Items-Object-Paper',
     color: 0x63ffe0,
     hex: '#63ffe0',
+    school: 'summon',
     max: 2,
     basePrice: 30,
-    desc: () => '跟随你的无人机，自动向最近的敌人发射激光'
+    desc: () => '跟着你的守卫纸鹤，自动向最近的敌人吐出光弹'
   },
   {
     key: 'mania',
-    name: '狂躁症药丸',
-    emoji: '💊',
+    name: '兴奋丸',
+    icon: 'Items-Potion-Medipack',
     color: 0xff5a72,
     hex: '#ff5a72',
     max: 2,
@@ -289,8 +306,8 @@ export const PASSIVE_POOL = [
   // ---------------------------------------------------- late-run power
   {
     key: 'core',
-    name: '虚空核心',
-    emoji: '🧿',
+    name: '封印石',
+    icon: 'Items-Resource-Rock',
     color: 0xb07bff,
     hex: '#b07bff',
     max: 1,
@@ -303,8 +320,8 @@ export const PASSIVE_POOL = [
   },
   {
     key: 'crown',
-    name: '暴君王冠',
-    emoji: '👑',
+    name: '大名冠',
+    icon: 'Items-Equipment-Helmet-HelmetKnightGold',
     color: 0xffd166,
     hex: '#ffd166',
     max: 2,
@@ -317,9 +334,10 @@ export const PASSIVE_POOL = [
   {
     key: 'whetstone',
     name: '淬火磨刀石',
-    emoji: '🗡️',
+    icon: 'Items-Equipment-Tool-Anvil',
     color: 0xd7e3ea,
     hex: '#d7e3ea',
+    school: 'blade',
     max: 2,
     basePrice: 30,
     desc: () => '近战类武器伤害 +35%，且刀口烧红：命中附加燃烧',
@@ -331,8 +349,8 @@ export const PASSIVE_POOL = [
   },
   {
     key: 'overclock',
-    name: '超频芯片',
-    emoji: '🔥',
+    name: '疾风符',
+    icon: 'Items-Other-Letter3',
     color: 0xff7a1f,
     hex: '#ff7a1f',
     max: 3,
@@ -344,31 +362,28 @@ export const PASSIVE_POOL = [
   },
 
   // ---------------------------------------------------- build cores
-  // The four archetypes. Each card is one piece of a build rather than a flat
-  // number, and carries its archetype in `build` for future synergies. `minRank`
-  // is the quality the shop always sells it at.
   {
     key: 'collar',
-    name: '宠物项圈',
-    emoji: '📿',
+    name: '式神铃',
+    icon: 'Items-Equipment-Jewelry-PendantJewelGold',
     color: 0x53f08a,
     hex: '#53f08a',
-    build: 'summon',
+    school: 'summon',
     minRank: 1,
     max: 2,
     basePrice: 28,
-    desc: () => '所有召唤物（宠物鼠、炮塔、无人机、光球、小飞机）攻速 +30%',
+    desc: () => '所有召唤物（忍鼠、守卫灯笼、守卫纸鹤、式神火、起爆纸鹤）攻速 +30%',
     apply(state) {
       state.minionRate = (state.minionRate || 1) * 0.77;
     }
   },
   {
     key: 'bounce',
-    name: '弹射引擎',
-    emoji: '🧲',
+    name: '回旋符',
+    icon: 'Items-Equipment-Ring-RingShurikenGold',
     color: 0x4fb8ff,
     hex: '#4fb8ff',
-    build: 'bounce',
+    school: 'blade',
     minRank: 2,
     max: 1,
     basePrice: 34,
@@ -379,12 +394,10 @@ export const PASSIVE_POOL = [
   },
   {
     key: 'giantcore',
-    name: '巨大化核心',
-    emoji: '🔵',
+    name: '巨力丹',
+    icon: 'Items-Food-Nut',
     color: 0xb07bff,
     hex: '#b07bff',
-    build: 'bounce',
-    minRank: 3,
     max: 1,
     basePrice: 36,
     desc: () => '所有子弹与弹射物体积 +100%，但射程 -20%',
@@ -395,12 +408,10 @@ export const PASSIVE_POOL = [
   },
   {
     key: 'berserk',
-    name: '狂战士之血',
-    emoji: '🩸',
+    name: '修罗血',
+    icon: 'Items-Resource-GemRed',
     color: 0xb07bff,
     hex: '#b07bff',
-    build: 'rage',
-    minRank: 3,
     max: 1,
     basePrice: 38,
     desc: () => '每损失 10% 生命，全局伤害 +15%（满血没有加成）',
@@ -410,12 +421,10 @@ export const PASSIVE_POOL = [
   },
   {
     key: 'thorncoat',
-    name: '荆棘刺甲',
-    emoji: '🌵',
+    name: '刺甲',
+    icon: 'Items-Equipment-Armor-ArmorNinjaDark',
     color: 0x4fb8ff,
     hex: '#4fb8ff',
-    build: 'rage',
-    minRank: 2,
     max: 1,
     basePrice: 34,
     desc: () => '受到伤害时，对全屏敌人反弹一次等额的伤害',
@@ -426,11 +435,9 @@ export const PASSIVE_POOL = [
   {
     key: 'luckycoin',
     name: '幸运硬币',
-    emoji: '🪙',
+    icon: 'Items-Treasure-GoldCoin',
     color: 0x53f08a,
     hex: '#53f08a',
-    build: 'gamble',
-    minRank: 1,
     max: 2,
     basePrice: 30,
     desc: () => '暴击率 +20%，暴击伤害 +50%，但每次攻击有 5% 概率丢 2 金币',
@@ -441,17 +448,226 @@ export const PASSIVE_POOL = [
   },
   {
     key: 'treasury',
-    name: '贪婪金库',
-    emoji: '🏦',
+    name: '金库',
+    icon: 'Items-Object-CrateEmpty',
     color: 0xb07bff,
     hex: '#b07bff',
-    build: 'gamble',
-    minRank: 3,
     max: 1,
     basePrice: 36,
     desc: () => '每拥有 10 个金币，攻击力 +1',
     apply(state) {
       state.greedyBonus = (state.greedyBonus || 0) + 1;
+    }
+  },
+
+  // ---------------------------------------------------- 16 new trinkets
+  {
+    key: 'scrollfire',
+    name: '火遁卷轴',
+    icon: 'Items-Object-ScrollFire',
+    color: 0xff5a3f,
+    hex: '#ff5a3f',
+    school: 'fire',
+    minRank: 1,
+    max: 1,
+    basePrice: 28,
+    desc: () => '展开即燃，火势不等人。火焰武器伤害 +20%，燃烧持续 +1 秒',
+    apply(state) {
+      state.fireWeaponBonus = (state.fireWeaponBonus || 1) * 1.2;
+      state.burnDuration = (state.burnDuration || 0) + 1000;
+    }
+  },
+  {
+    key: 'scrollice',
+    name: '冰遁卷轴',
+    icon: 'Items-Object-ScrollIce',
+    color: 0x6fb8ff,
+    hex: '#6fb8ff',
+    school: 'ice',
+    minRank: 1,
+    max: 1,
+    basePrice: 28,
+    desc: () => '寒气逼人，脚步都慢了。冰冻减速效果 +15%',
+    apply(state) {
+      state.frostSlowBonus = (state.frostSlowBonus || 1) * 1.15;
+    }
+  },
+  {
+    key: 'scrollthunder',
+    name: '雷遁卷轴',
+    icon: 'Items-Object-ScrollThunder',
+    color: 0xffe066,
+    hex: '#ffe066',
+    school: 'thunder',
+    minRank: 1,
+    max: 1,
+    basePrice: 28,
+    desc: () => '天雷滚滚，专劈扎堆的。雷电连锁目标 +1',
+    apply(state) {
+      state.thunderChain = (state.thunderChain || 0) + 1;
+    }
+  },
+  {
+    key: 'scrollrock',
+    name: '土遁卷轴',
+    icon: 'Items-Object-ScrollRock',
+    color: 0xd9b36a,
+    hex: '#d9b36a',
+    school: 'poison',
+    minRank: 1,
+    max: 1,
+    basePrice: 28,
+    desc: () => '脚下生刺，寸步难行。地刺 / 荆棘类伤害 +25%',
+    apply(state) {
+      state.rockBonus = (state.rockBonus || 1) * 1.25;
+    }
+  },
+  {
+    key: 'gourd',
+    name: '葫芦酒',
+    icon: 'Items-Object-Gourd',
+    color: 0xffb038,
+    hex: '#ffb038',
+    max: 2,
+    basePrice: 24,
+    desc: () => '喝一口，胆气壮三分。最大生命 +20，移速 +5%',
+    apply(state) {
+      state.maxHp += 20;
+      state.hp += 20;
+      state.speed *= 1.05;
+    }
+  },
+  {
+    key: 'mirror',
+    name: '铜镜',
+    icon: 'Items-Object-Mirror',
+    color: 0xc9d6e2,
+    hex: '#c9d6e2',
+    max: 2,
+    basePrice: 26,
+    desc: () => '妖怪最怕照镜子。10% 概率反弹飞来的投射物',
+    apply(state) {
+      state.mirrorChance = (state.mirrorChance || 0) + 0.1;
+    }
+  },
+  {
+    key: 'hourglass',
+    name: '沙漏',
+    icon: 'Items-Object-Hourglass',
+    color: 0xe8c66d,
+    hex: '#e8c66d',
+    max: 1,
+    basePrice: 30,
+    desc: () => '时间站在你这边。主动技能冷却 -10%',
+    apply(state) {
+      state.cooldownMult = (state.cooldownMult || 1) * 0.9;
+    }
+  },
+  {
+    key: 'goldkey',
+    name: '金钥匙',
+    icon: 'Items-Treasure-GoldKey',
+    color: 0xffd166,
+    hex: '#ffd166',
+    max: 1,
+    basePrice: 32,
+    desc: () => '宝箱见了都要让路。宝箱奖励 +50%',
+    apply(state) {
+      state.chestBonus = (state.chestBonus || 1) * 1.5;
+    }
+  },
+  {
+    key: 'silvercup',
+    name: '银杯',
+    icon: 'Items-Treasure-SilverCup',
+    color: 0xc9d6e2,
+    hex: '#c9d6e2',
+    max: 2,
+    basePrice: 26,
+    desc: () => '村长家的传家宝。每波结束 +10 金币',
+    apply(state) {
+      state.waveCoins = (state.waveCoins || 0) + 10;
+    }
+  },
+  {
+    key: 'milkpot',
+    name: '牛奶壶',
+    icon: 'Items-Potion-MilkPot',
+    color: 0xf0ece0,
+    hex: '#f0ece0',
+    max: 2,
+    basePrice: 24,
+    desc: () => '长身体的时候。每波回复 5 点生命',
+    apply(state) {
+      state.waveHeal = (state.waveHeal || 0) + 5;
+    }
+  },
+  {
+    key: 'dice20',
+    name: '骰子·二十面',
+    icon: 'Items-Object-Dice 20',
+    color: 0xb07bff,
+    hex: '#b07bff',
+    max: 2,
+    basePrice: 28,
+    desc: () => '运气也是实力的一部分。暴击率 +8%',
+    apply(state) {
+      state.critChance = Math.min(0.9, (state.critChance || 0) + 0.08);
+    }
+  },
+  {
+    key: 'panflute',
+    name: '排箫',
+    icon: 'Items-Object-PanFlute',
+    color: 0x8fd8ff,
+    hex: '#8fd8ff',
+    max: 2,
+    basePrice: 28,
+    desc: () => '吹起来，妖怪都犯困。全场敌人移速 -8%',
+    apply(state) {
+      state.enemySlow = (state.enemySlow || 1) * 0.92;
+    }
+  },
+  {
+    key: 'moneybag',
+    name: '钱袋',
+    icon: 'Items-Object-MoneyBag',
+    color: 0xffc94d,
+    hex: '#ffc94d',
+    max: 2,
+    basePrice: 26,
+    desc: () => '沉甸甸的，听个响。金币获取 +15%',
+    apply(state) {
+      state.coinBonus = (state.coinBonus || 1) * 1.15;
+    }
+  },
+  {
+    key: 'skullhead',
+    name: '骷髅头',
+    icon: 'Items-Object-Skull',
+    color: 0x7fe36b,
+    hex: '#7fe36b',
+    school: 'poison',
+    minRank: 1,
+    max: 2,
+    basePrice: 28,
+    desc: () => '以毒攻毒。中毒伤害 +30%',
+    apply(state) {
+      state.poisonBonus = (state.poisonBonus || 1) * 1.3;
+    }
+  },
+  {
+    key: 'waterbottle',
+    name: '水壶',
+    icon: 'Items-Resource-Water',
+    color: 0x63d8ff,
+    hex: '#63d8ff',
+    school: 'poison',
+    max: 2,
+    basePrice: 26,
+    desc: () => '浇花也浇妖怪。毒系 / 植物系特效范围 +20%',
+    apply(state) {
+      state.plantRange = (state.plantRange || 1) * 1.2;
     }
   }
 ];
@@ -459,31 +675,33 @@ export const PASSIVE_POOL = [
 export const ACTIVE_POOL = [
   {
     key: 'flamer',
-    name: '喷火器',
-    emoji: '🔥',
+    name: '火遁葫芦',
+    icon: 'Items-Equipment-Book-BookFire',
     color: 0xff7a1f,
     hex: '#ff7a1f',
+    school: 'fire',
     active: true,
     max: 2,
     basePrice: 26,
-    desc: (level) => `每 ${activeCooldown('flamer', level)} 秒向四周喷火，灼烧身边的敌人`
+    desc: (level) => `每 ${activeCooldown('flamer', level)} 秒喷出葫芦火，灼烧身边的敌人`
   },
   {
     key: 'mine',
-    name: '地雷发生器',
-    emoji: '💣',
+    name: '引爆符',
+    icon: 'Items-Projectile-CrateDynamite',
     color: 0xff5a72,
     hex: '#ff5a72',
+    school: 'fire',
     active: true,
     max: 2,
     basePrice: 24,
     desc: (level) =>
-      `每 ${activeCooldown('mine', level)} 秒埋一颗地雷，踩到就爆炸`
+      `每 ${activeCooldown('mine', level)} 秒埋一张引爆符，踩到就爆炸`
   },
   {
     key: 'totem',
-    name: '急救图腾',
-    emoji: '💉',
+    name: '药师像',
+    icon: 'Items-Equipment-Jewelry-TiaraGold',
     color: 0x39e6cd,
     hex: '#39e6cd',
     active: true,
@@ -493,20 +711,21 @@ export const ACTIVE_POOL = [
   },
   {
     key: 'emp',
-    name: '电磁脉冲',
-    emoji: '🌀',
+    name: '雷遁符',
+    icon: 'Items-Equipment-Book-BookThunder',
     color: 0x8fd8ff,
     hex: '#8fd8ff',
+    school: 'thunder',
     active: true,
     max: 2,
     basePrice: 30,
     desc: (level) =>
-      `每 ${activeCooldown('emp', level)} 秒冲击波，伤害并减速敌人`
+      `每 ${activeCooldown('emp', level)} 秒落一道雷环，伤害并减速敌人`
   },
   {
     key: 'chicken',
-    name: '尖叫鸡',
-    emoji: '🐔',
+    name: '忍鸡',
+    icon: 'Items-Food-Yakitori',
     color: 0xffd166,
     hex: '#ffd166',
     active: true,
@@ -517,15 +736,27 @@ export const ACTIVE_POOL = [
   },
   {
     key: 'blackhole',
-    name: '黑洞发生器',
-    emoji: '🕳️',
+    name: '封印壶',
+    icon: 'Items-Magic-AlchemyCircle',
     color: 0xb07bff,
     hex: '#b07bff',
     active: true,
     max: 2,
     basePrice: 32,
     desc: (level) =>
-      `每 ${activeCooldown('blackhole', level)} 秒开黑洞，吸住敌人再炸开`
+      `每 ${activeCooldown('blackhole', level)} 秒开一道封印，吸住敌人再炸开`
+  },
+  {
+    key: 'lifepot',
+    name: '生命药水',
+    icon: 'Items-Potion-LifePot',
+    color: 0x39ff9e,
+    hex: '#39ff9e',
+    active: true,
+    max: 2,
+    basePrice: 26,
+    desc: (level) =>
+      `每 ${activeCooldown('lifepot', level)} 秒喝一口：立即回复 30% 生命`
   }
 ];
 
@@ -550,14 +781,14 @@ export function itemPrice(def, owned, wave) {
   return Math.min(60, Math.max(15, Math.round(base / 5) * 5));
 }
 
-/// How much 打折券 takes off the shelf: 15% a copy, with a floor so a couple of
-/// them cannot make the shop free.
+/// How much 商人令牌 takes off the shelf: 15% a copy, with a floor so a couple
+/// of them cannot make the shop free.
 export function shopDiscount(owned) {
   const coupons = owned && owned.coupon ? owned.coupon : 0;
   return Math.max(0.6, 1 - 0.15 * coupons);
 }
 
-/// How much 会员卡 takes off a re-roll.
+/// How much 贵宾符 takes off a re-roll.
 export function refreshDiscount(owned) {
   return owned && owned.membercard ? 0.6 : 1;
 }

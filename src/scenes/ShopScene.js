@@ -8,6 +8,7 @@ import { COLORS, FONT } from '../ui/style.js';
 import { makeButton, addItemIcon } from '../ui/widgets.js';
 import { sharpenText } from '../ui/text.js';
 import { haptic } from '../haptics.js';
+import { SCHOOL_BY_KEY } from '../game/schools.js';
 import { Sfx } from '../game/audio.js';
 import { SHOP_REFRESH_COST } from '../game/shop.js';
 import { WEAPONS, WEAPON_SLOTS, weaponDef, weaponStats } from '../game/weapons.js';
@@ -1054,13 +1055,12 @@ export class ShopScene extends Phaser.Scene {
       .setOrigin(0, 0)
       .setDepth(3);
 
-    this.fitLines(
-      descText,
-      item.kind === 'weapon'
-        ? `Lv${item.level || 1} · ${item.desc}`
-        : item.desc,
-      2
-    );
+    // 流派: the card names its school first, then what the card does.
+    const school = item.school ? SCHOOL_BY_KEY[item.school] : null;
+    const shown = item.kind === 'weapon'
+      ? `${school ? `${school.name} · ` : ''}Lv${item.level || 1} · ${item.desc}`
+      : `${school ? `${school.name} · ` : ''}${item.desc}`;
+    this.fitLines(descText, shown, 2);
 
     const paintLock = () => {
       const locked = !!item.locked;

@@ -97,3 +97,33 @@ export function elementFor(def, state) {
 export function elementDef(key) {
   return key ? ELEMENTS[key] || null : null;
 }
+
+/// 冰冻: the speed an enemy keeps while chilled. 冰遁卷轴 and 寒冰流 2 件 each
+/// deepen the slow by a fifth; the layer count never drops below 15% speed, so
+/// nothing is ever pinned for free.
+export function frostSpeed(state, iceTier = 0) {
+  const base = 1 - ELEMENTS.frost.slow;
+  const bonus = (state && state.frostSlowBonus) || 1;
+  const bond = iceTier >= 2 ? 1.2 : 1;
+  return 1 - Math.min(0.85, base * bonus * bond);
+}
+
+/// 灼烧: how long a burn lasts — three seconds, plus a second per 火遁卷轴.
+export function burnDuration(state) {
+  return ELEMENTS.burn.duration + ((state && state.burnDuration) || 0);
+}
+
+/// 剧毒: the cap on poison layers. 剧毒流 4 件 adds three more.
+export function poisonMaxStacks(poisonTier = 0) {
+  return ELEMENTS.poison.maxStacks + (poisonTier >= 4 ? 3 : 0);
+}
+
+/// Every layer of poison lifts everything the enemy takes. 骷髅头 lifts poison
+/// by 30% and a 2-piece 剧毒流 lifts it another 30%.
+export function poisonAmp(state, layers, poisonTier = 0) {
+  const base =
+    1 + ELEMENTS.poison.ampPerStack * Math.max(0, layers || 0);
+  const items = (state && state.poisonBonus) || 1;
+  const bond = poisonTier >= 2 ? 1.3 : 1;
+  return base * items * bond;
+}

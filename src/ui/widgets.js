@@ -109,7 +109,7 @@ export function makeButton(scene, opts) {
 export function addItemIcon(scene, x, y, key, size, depth = 3) {
   const tex = `item-${key}`;
   const img = scene.add
-    .image(x, y, scene.textures.exists(tex) ? tex : 'gun')
+    .image(x, y, scene.textures.exists(tex) ? tex : 'item-blaster')
     .setDepth(depth);
   const scale = size / Math.max(img.width, img.height);
   img.setScale(scale);

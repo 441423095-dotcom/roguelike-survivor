@@ -22,7 +22,14 @@ import {
   shopDiscount
 } from '../game/passives.js';
 import { Sfx, setMusicTrack, duckMusic, panFor } from '../game/audio.js';
-import { ELEMENTS, summonElement } from '../game/elements.js';
+import {
+  ELEMENTS,
+  summonElement,
+  frostSpeed,
+  burnDuration,
+  poisonMaxStacks,
+  poisonAmp
+} from '../game/elements.js';
 import { beginDaily, endDaily, recordDaily, rand } from '../game/daily.js';
 import { xpForLevel, coinBudgetForWave } from '../game/loot.js';
 import { rarityColor, rarityFor } from '../game/rarities.js';
@@ -60,6 +67,7 @@ import {
   isEndlessWave,
   ENDLESS_FROM
 } from '../game/enemies.js';
+import { schoolTiers } from '../game/schools.js';
 import { haptic } from '../haptics.js';
 import { playWalk, playFx } from '../art/textures.js';
 import { DPR, applyCameraZoom, viewSize } from '../ui/view.js';
@@ -98,6 +106,32 @@ const WEAPON_HIT_FX = {
   storm: ['fx-explosion', 'fx-smoke-circle', 'fx-thunder'],
   plane: ['fx-explosion', 'fx-smoke-circle'],
   turret: ['fx-spark']
+};
+
+// 枪口特效: the sheet each gun spits from its muzzle, so no two guns open a
+// shot the same way.
+const WEAPON_MUZZLE_FX = {
+  blaster: ['fx-spark', 0.8],
+  smg: ['fx-spark', 0.6],
+  shotgun: ['fx-cut', 0.9],
+  piercer: ['fx-spark', 0.9],
+  sniper: ['fx-spark', 1.1],
+  laser: ['fx-spark', 1.0],
+  rocket: ['fx-flam', 1.0],
+  frost: ['fx-ice', 0.8],
+  venom: ['fx-plant', 0.9],
+  disc: ['fx-slash', 0.9],
+  pan: ['fx-slash', 1.4],
+  knife: ['fx-spark', 0.7],
+  cactus: ['fx-rock', 1.0],
+  staff: ['fx-thunder', 1.0],
+  mushroom: ['fx-plant', 0.9],
+  void: ['fx-thunder', 1.1],
+  plasma: ['fx-spark', 1.1],
+  rail: ['fx-thunder', 1.2],
+  storm: ['fx-flam', 1.2],
+  plane: ['fx-spark', 0.8],
+  turret: ['fx-spark', 0.6]
 };
 
 export class GameScene extends Phaser.Scene {
@@ -196,6 +230,8 @@ export class GameScene extends Phaser.Scene {
     this.chargeTelegraph = null;
     this.blinkReadyAt = 0;
     this.hapticAt = 0;
+    // 雷电流 4 件: when the next thunderbolt falls.
+    this.thunderAt = 0;
     this.facing = 0;
 
     // 濒死怜悯掉率: one mercy heart starts this cooldown, and the HUD watches
@@ -265,6 +301,23 @@ export class GameScene extends Phaser.Scene {
       // keyed by style ('bullet', 'energy', 'explosive', 'blade').
       elementOverride: {},
       chainKill: 0,
+      // 流派: the bond tier of each school, refilled every frame.
+      schoolTiers: {},
+      // 新物品: the switches the sixteen new trinkets write.
+      burnDuration: 0,
+      fireWeaponBonus: 1,
+      frostSlowBonus: 1,
+      thunderChain: 0,
+      rockBonus: 1,
+      plantRange: 1,
+      mirrorChance: 0,
+      cooldownMult: 1,
+      chestBonus: 1,
+      waveCoins: 0,
+      waveHeal: 0,
+      enemySlow: 1,
+      coinBonus: 1,
+      poisonBonus: 1,
       runTime: 0
     };
     // The starting stats before any card or item touches them. Selling an item
@@ -1070,6 +1123,21 @@ export class GameScene extends Phaser.Scene {
 
     const dt = Math.min(delta, 48) / 1000;
 
+    // 流派: the six bonds are re-read every frame, and a 4-piece 雷电流 calls
+    // a thunderbolt down on the thickest knot of the horde every five seconds.
+    this.state.schoolTiers = schoolTiers(
+      this.items,
+      this.state.weapons,
+      weaponDef
+    );
+    if (
+      this.running &&
+      this.schoolTier('thunder') >= 4 &&
+      this.time.now >= (this.thunderAt || 0)
+    ) {
+      this.thunderStrike();
+    }
+
     // The i-frames of the last hit burn down here, a frame at a time.
     if (this.invulnLeft > 0) this.invulnLeft = Math.max(0, this.invulnLeft - dt);
 
@@ -1271,26 +1339,31 @@ export class GameScene extends Phaser.Scene {
     );
     this.facing = base;
 
+    // 投射物: the shot wears its gun's own fx-library projectile sheet.
+    const projectile = stats.def.projectile || 'proj-shuriken';
     const count = stats.count;
     for (let i = 0; i < count; i++) {
       const angle = base + (i - (count - 1) / 2) * stats.spread;
       const bullet = this.bullets.create(
         this.player.x + Math.cos(angle) * 20,
         this.player.y + Math.sin(angle) * 20,
-        stats.def.texture
+        projectile
       );
       if (!bullet) continue;
 
       bullet.setDepth(7);
       bullet.setRotation(angle);
+      // The projectile sprite sheet runs its own loop while it flies.
+      if (this.anims && this.anims.exists(`${projectile}-anim`)) {
+        bullet.play(`${projectile}-anim`);
+      }
       // 巨大化核心: twice the picture and twice the hitbox.
       const grow = this.state.giantShots ? 2 : 1;
       if (grow > 1) bullet.setScale(grow);
-      bullet.body.setCircle(
-        stats.def.bodyRadius * grow,
-        bullet.width / 2 - stats.def.bodyRadius,
-        bullet.height / 2 - stats.def.bodyRadius
-      );
+      const bw = bullet.width;
+      const bh = bullet.height;
+      const r = Math.max(3, Math.round(Math.min(bw, bh) * 0.34));
+      bullet.body.setCircle(r, bw / 2 - r, bh / 2 - r);
       bullet.setVelocity(
         Math.cos(angle) * stats.speed,
         Math.sin(angle) * stats.speed
@@ -1309,6 +1382,10 @@ export class GameScene extends Phaser.Scene {
       bullet.setData('style', stats.def.style || 'bullet');
       // 武器命中特效: which gun fired it, so the hit picks its own sheet.
       bullet.setData('weapon', stats.def.key || null);
+      // 流派 and 投射物: the school it belongs to, and the sheet it wears so
+      // a split shard looks like its parent.
+      bullet.setData('school', stats.def.school || null);
+      bullet.setData('projectile', projectile);
       bullet.setData('hits', []);
       bullet.setData('age', 0);
       bullet.setData('trailAt', this.time.now + 40);
@@ -1318,128 +1395,26 @@ export class GameScene extends Phaser.Scene {
     this.muzzleFlash(stats, base);
   }
 
-  /// 枪口: a short burst at the muzzle shaped by the weapon's family — a cone
-  /// of sparks for a bullet gun, a ring and a hairline for an energy gun, a puff
-  /// for a launcher, a swept arc for a blade.
+  /// 枪口: every gun shows its own fx-library sheet at the muzzle, turned to
+  /// the line of the shot, so no two guns open fire the same way.
   muzzleFlash(stats, angle) {
     const x = this.player.x + Math.cos(angle) * 18;
     const y = this.player.y + Math.sin(angle) * 18;
-    const color = stats.def.color || 0xfff3d6;
-    const style = stats.def.style || 'bullet';
+    const entry = WEAPON_MUZZLE_FX[stats.def.key] || ['fx-spark', 0.8];
 
-    if (style === 'energy') {
-      // 能量: a hairline tracer down the barrel, a bright core and a ring.
-      const line = this.add.graphics().setDepth(6);
-      line.lineStyle(2, color, 0.7);
-      line.lineBetween(
-        x,
-        y,
-        x + Math.cos(angle) * 46,
-        y + Math.sin(angle) * 46
-      );
-      this.tweens.add({
-        targets: line,
-        alpha: 0,
-        duration: 120,
-        onComplete: () => line.destroy()
-      });
-
-      const ring = this.add.circle(x, y, 6, color, 0.18).setDepth(6);
-      ring.setStrokeStyle(2, color, 0.85);
-      this.tweens.add({
-        targets: ring,
-        scale: 2.3,
-        alpha: 0,
-        duration: 190,
-        onComplete: () => ring.destroy()
-      });
-
-      const core = this.add.circle(x, y, 4.5, 0xffffff, 0.9).setDepth(7);
-      this.tweens.add({
-        targets: core,
-        scale: 0.5,
-        alpha: 0,
-        duration: 110,
-        onComplete: () => core.destroy()
-      });
-      return;
-    }
-
-    if (style === 'explosive') {
-      // 爆炸: the barrel coughs a puff of smoke and a hot lick of flame.
-      const puff = this.add.circle(x, y, 7, 0xc7b49a, 0.5).setDepth(6);
-      this.tweens.add({
-        targets: puff,
-        x: x + Math.cos(angle) * 16,
-        y: y + Math.sin(angle) * 16,
-        scale: 2.4,
-        alpha: 0,
-        duration: 280,
-        onComplete: () => puff.destroy()
-      });
-
-      const core = this.add.circle(x, y, 6, color, 0.9).setDepth(7);
-      this.tweens.add({
-        targets: core,
-        scale: 1.9,
-        alpha: 0,
-        duration: 140,
-        onComplete: () => core.destroy()
-      });
-      return;
-    }
-
-    if (style === 'blade') {
-      // 刀光: a thin arc swept out from the hand.
-      const arc = this.add.graphics().setDepth(6);
-      arc.lineStyle(3, color, 0.8);
-      arc.beginPath();
-      arc.arc(this.player.x, this.player.y, 30, angle - 0.5, angle + 0.5, false);
-      arc.strokePath();
-      this.tweens.add({
-        targets: arc,
-        alpha: 0,
-        duration: 160,
-        onComplete: () => arc.destroy()
-      });
-      return;
-    }
-
-    // 子弹: a short flash with a cone of sparks thrown forward.
-    const flash = this.add.circle(x, y, 7, color, 0.85).setDepth(6);
-    this.tweens.add({
-      targets: flash,
-      alpha: 0,
-      scale: 1.9,
-      duration: 120,
-      onComplete: () => flash.destroy()
-    });
-
-    for (let i = 0; i < 3; i++) {
-      const spread = (i - 1) * 0.26 + (Math.random() - 0.5) * 0.12;
-      const spark = this.add.circle(x, y, 2, 0xfff3d6, 0.9).setDepth(7);
-      this.tweens.add({
-        targets: spark,
-        x: x + Math.cos(angle + spread) * 24,
-        y: y + Math.sin(angle + spread) * 24,
-        alpha: 0,
-        scale: 0.4,
-        duration: 130,
-        onComplete: () => spark.destroy()
-      });
-    }
+    playFx(this, x, y, entry[0], entry[1], angle);
   }
 
-  /// 自爆小飞机: one kamikaze drone flies at the nearest enemy and pops on it.
+  /// 自爆纸鹤: one paper crane flies at the nearest enemy and pops on it.
   launchPlane(stats) {
     const target = this.nearestEnemy(stats.range);
     if (!target) return;
 
     const plane = this.add
-      .image(this.player.x, this.player.y, 'rocket')
+      .image(this.player.x, this.player.y, 'item-plane')
       .setDepth(9)
       .setTint(0xffd166)
-      .setScale(this.state.giantShots ? 1.5 : 0.8);
+      .setScale(this.state.giantShots ? 1.7 : 0.95);
 
     plane.setRotation(
       Phaser.Math.Angle.Between(this.player.x, this.player.y, target.x, target.y)
@@ -1475,22 +1450,14 @@ export class GameScene extends Phaser.Scene {
 
     const radius = Math.max(50, stats.splash || 60);
 
-    const ring = this.add.circle(x, y, radius, 0xffd166, 0.26).setDepth(6);
-    this.tweens.add({
-      targets: ring,
-      alpha: 0,
-      scale: 1.35,
-      duration: 260,
-      onComplete: () => ring.destroy()
-    });
-
     this.explosionFx(x, y, radius);
     this.spawnBurst(x, y, 0xff9a3f, 10);
 
+    const summonBonus = this.schoolTier('summon') >= 2 ? 1.25 : 1;
     for (const enemy of this.enemies.getChildren()) {
       if (!enemy.active) continue;
       if (Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y) > radius) continue;
-      this.damageEnemy(enemy, stats.damage, summonElement('plane'));
+      this.damageEnemy(enemy, stats.damage * summonBonus, summonElement('plane'));
     }
 
     Sfx.mine(panFor(x, this.layout.width));
@@ -1541,9 +1508,19 @@ export class GameScene extends Phaser.Scene {
 
       const slowed = (enemy.getData('slowUntil') || 0) > this.time.now;
       let speed = (enemy.getData('speed') || 60) * (slowed ? 0.6 : 1);
-      // 冰冻: chilled enemies walk at 40% of their pace.
+      // 冰冻: chilled enemies walk slower — 冰遁卷轴 and 寒冰流 2 件 deepen it.
       if ((enemy.getData('frostUntil') || 0) > this.time.now) {
-        speed *= ELEMENTS.frost.slow;
+        speed *= frostSpeed(this.state, this.schoolTier('ice'));
+      }
+      // 排箫: every enemy on the field drags its feet.
+      speed *= this.state.enemySlow || 1;
+      // 剧毒流 4 件: a body at the last poison layer can barely walk.
+      if (
+        (enemy.getData('poisonUntil') || 0) > this.time.now &&
+        (enemy.getData('poisonStacks') || 0) >=
+          poisonMaxStacks(this.schoolTier('poison'))
+      ) {
+        speed *= 0.65;
       }
       // 河童: the closer the player comes the faster it runs.
       const nearSpeed = enemy.getData('nearSpeed') || 0;
@@ -1741,16 +1718,24 @@ export class GameScene extends Phaser.Scene {
   }
 
   spawnOrb(x, y, angle, speed, damage, ink = 0) {
+    // 投射物: enemy fire is a fireball sheet, and 章鱼's ink a blue energy orb.
+    const tex = ink ? 'proj-energyball' : 'proj-fireball';
     const shot = this.enemyShots.create(
       x + Math.cos(angle) * 16,
       y + Math.sin(angle) * 16,
-      'orb'
+      tex
     );
     if (!shot) return;
 
     shot.setDepth(6);
-    shot.setTint(ink ? 0x8f7bff : 0xff8f4d);
-    shot.body.setCircle(8, 4, 4);
+    if (this.anims && this.anims.exists(`${tex}-anim`)) {
+      shot.play(`${tex}-anim`);
+    }
+    shot.setTint(ink ? 0x8f7bff : 0xffb060);
+    const bw = shot.width;
+    const bh = shot.height;
+    const r = Math.max(4, Math.round(Math.min(bw, bh) * 0.34));
+    shot.body.setCircle(r, bw / 2 - r, bh / 2 - r);
     shot.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
     shot.setData('damage', damage);
     shot.setData('age', 0);
@@ -1936,7 +1921,6 @@ export class GameScene extends Phaser.Scene {
       this.player.x,
       this.player.y
     );
-    const color = boss.getData('bossColor') || 0xff3d6e;
 
     // A wider ring: the gaps between orbs are where a player lives, so a ring of
     // them turns a boss barrage into a real dodge.
@@ -1950,14 +1934,7 @@ export class GameScene extends Phaser.Scene {
       );
     }
 
-    const flash = this.add.circle(boss.x, boss.y, 26, color, 0.5).setDepth(4);
-    this.tweens.add({
-      targets: flash,
-      alpha: 0,
-      scale: 2.2,
-      duration: 320,
-      onComplete: () => flash.destroy()
-    });
+    playFx(this, boss.x, boss.y, 'fx-circle', 2.0);
     haptic('impact');
   }
 
@@ -2026,15 +2003,8 @@ export class GameScene extends Phaser.Scene {
       );
     }
 
-    const color = boss.getData('bossColor') || 0xb07bff;
-    const flash = this.add.circle(boss.x, boss.y, 22, color, 0.45).setDepth(4);
-    this.tweens.add({
-      targets: flash,
-      alpha: 0,
-      scale: 2.4,
-      duration: 380,
-      onComplete: () => flash.destroy()
-    });
+    playFx(this, boss.x, boss.y, 'fx-circle', 1.8);
+    playFx(this, boss.x, boss.y, 'fx-spark', 1.3);
     haptic('charge');
   }
 
@@ -2044,13 +2014,19 @@ export class GameScene extends Phaser.Scene {
     const shot = this.enemyShots.create(
       x + Math.cos(angle) * 18,
       y + Math.sin(angle) * 18,
-      'orb'
+      'proj-shuriken-magic'
     );
     if (!shot) return;
 
     shot.setDepth(6);
+    if (this.anims && this.anims.exists('proj-shuriken-magic-anim')) {
+      shot.play('proj-shuriken-magic-anim');
+    }
     shot.setTint(0xc98bff);
-    shot.body.setCircle(8, 4, 4);
+    const bw = shot.width;
+    const bh = shot.height;
+    const r = Math.max(4, Math.round(Math.min(bw, bh) * 0.38));
+    shot.body.setCircle(r, bw / 2 - r, bh / 2 - r);
     shot.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
     shot.setData('damage', damage);
     shot.setData('age', 0);
@@ -2331,18 +2307,8 @@ export class GameScene extends Phaser.Scene {
     const color = (source && source.getData('bossColor')) || 0x7dff8a;
 
     playFx(this, x, y + 6, 'fx-rock', 2.6);
+    playFx(this, x, y, 'fx-circle', 2.6);
     this.spawnBurst(x, y, color, 16);
-
-    const ring = this.add.circle(x, y, 30, color, 0.25).setDepth(2);
-    ring.setStrokeStyle(2, 0xfff3d6, 0.6);
-    this.tweens.add({
-      targets: ring,
-      scale: 3.8,
-      alpha: 0,
-      duration: 380,
-      ease: 'Cubic.out',
-      onComplete: () => ring.destroy()
-    });
 
     this.cameras.main.shake(220, 0.009);
     this.hitStop(34);
@@ -2618,6 +2584,18 @@ export class GameScene extends Phaser.Scene {
     // Dashing carries the player clean through enemy fire, and the hurt
     // recovery window does the same: neither one takes the hit.
     if (this.invulnLeft > 0) return;
+
+    // 铜镜: a tenth of every mirror on the shelf can throw a shot straight
+    // back, with the shield sheet flaring at the hero.
+    const mirrorChance = this.state.mirrorChance || 0;
+    if (mirrorChance > 0 && Math.random() < mirrorChance) {
+      playFx(this, this.player.x, this.player.y, 'fx-shield', 1.4);
+      this.spawnBurst(shot.x, shot.y, 0xc9d6e2, 5);
+      this.kill(shot);
+      this.notify('反弹', this.player.x, this.player.y - 8);
+      Sfx.clang(panFor(this.player.x, this.layout.width));
+      return;
+    }
 
     // 极限闪避: on the move, the phantom slips a tenth of all incoming fire.
     if (
@@ -2977,7 +2955,8 @@ export class GameScene extends Phaser.Scene {
       this.activeTimers[key] = (this.activeTimers[key] || 0) - dt;
       if (this.activeTimers[key] > 0) continue;
 
-      this.activeTimers[key] = activeCooldown(key, owned[key]);
+      this.activeTimers[key] =
+        activeCooldown(key, owned[key]) * (this.state.cooldownMult || 1);
       this.triggerActive(key, owned[key]);
     }
   }
@@ -2989,22 +2968,17 @@ export class GameScene extends Phaser.Scene {
     else if (key === 'emp') this.burstEmp(stacks);
     else if (key === 'chicken') this.squawk();
     else if (key === 'blackhole') this.spawnBlackhole();
+    else if (key === 'lifepot') {
+      // 生命药水: one long swallow, a third of the bar back at once.
+      this.healNow(Math.round(this.state.maxHp * 0.3));
+    }
   }
 
   /// 尖叫鸡: one scream, every enemy takes a little damage and flinches.
   squawk() {
     const damage = this.state.damage * 0.35;
-    const ring = this.add
-      .circle(this.player.x, this.player.y, 40, 0xffd166, 0.3)
-      .setDepth(6);
-
-    this.tweens.add({
-      targets: ring,
-      scale: 8,
-      alpha: 0,
-      duration: 520,
-      onComplete: () => ring.destroy()
-    });
+    playFx(this, this.player.x, this.player.y, 'fx-circle', 2.4);
+    playFx(this, this.player.x, this.player.y - 8, 'fx-spark', 1.4);
 
     for (const enemy of this.enemies.getChildren()) {
       if (!enemy.active) continue;
@@ -3017,7 +2991,8 @@ export class GameScene extends Phaser.Scene {
     Sfx.zap();
   }
 
-  /// 黑洞发生器: a hole opens at a random spot, drags the horde in, then pops.
+  /// 封印壶: a seal opens at a random spot, drags the horde in, then pops. The
+  /// seal itself is the item-library picture of the gourd, spinning in place.
   spawnBlackhole() {
     const x = Phaser.Math.Between(70, Math.max(80, this.layout.width - 70));
     const y = Phaser.Math.Between(
@@ -3025,8 +3000,12 @@ export class GameScene extends Phaser.Scene {
       Math.max(this.safeTop + 80, this.layout.height - 70)
     );
 
-    const sprite = this.add.circle(x, y, 26, 0x1b0f2a, 0.92).setDepth(5);
-    sprite.setStrokeStyle(2, 0xb07bff, 0.9);
+    const sprite = this.add
+      .image(x, y, 'item-blackhole')
+      .setDepth(5)
+      .setScale(0.4)
+      .setTint(0xb07bff);
+    playFx(this, x, y, 'fx-circle', 1.6);
 
     this.blackholes.push({
       sprite,
@@ -3036,9 +3015,10 @@ export class GameScene extends Phaser.Scene {
 
     this.tweens.add({
       targets: sprite,
-      scale: { from: 0.4, to: 1 },
-      duration: 200,
-      ease: 'Back.out'
+      scale: 2.2,
+      angle: 360,
+      duration: 1200,
+      ease: 'Sine.in'
     });
 
     Sfx.zap();
@@ -3108,21 +3088,6 @@ export class GameScene extends Phaser.Scene {
     );
     const r = stats.range;
 
-    const arc = this.add.graphics().setDepth(8);
-    arc.fillStyle(stats.def.color, 0.3);
-    arc.beginPath();
-    arc.arc(this.player.x, this.player.y, r, base - 1.15, base + 1.15, false);
-    arc.lineTo(this.player.x, this.player.y);
-    arc.closePath();
-    arc.fillPath();
-
-    this.tweens.add({
-      targets: arc,
-      alpha: 0,
-      duration: 200,
-      onComplete: () => arc.destroy()
-    });
-
     for (const enemy of this.enemies.getChildren()) {
       if (!enemy.active) continue;
 
@@ -3176,28 +3141,15 @@ export class GameScene extends Phaser.Scene {
       pool.push(enemy);
     }
 
-    const count = Math.min(stats.count, pool.length);
+    // 雷电流 2 件 and 雷遁卷轴 each add one more bolt to the storm.
+    const extra = (this.state.thunderChain || 0) + (this.schoolTier('thunder') >= 2 ? 1 : 0);
+    const count = Math.min(stats.count + extra, pool.length);
 
     for (let i = 0; i < count; i++) {
       const enemy = pool.splice(Phaser.Math.Between(0, pool.length - 1), 1)[0];
 
-      const bolt = this.add.graphics().setDepth(9);
-      bolt.lineStyle(3, 0xffee88, 0.95);
-      bolt.lineBetween(
-        enemy.x + Phaser.Math.Between(-40, 40),
-        this.safeTop,
-        enemy.x,
-        enemy.y
-      );
-
-      this.tweens.add({
-        targets: bolt,
-        alpha: 0,
-        duration: 180,
-        onComplete: () => bolt.destroy()
-      });
-
-      playFx(this, enemy.x, enemy.y - 10, 'fx-thunder', 1.6);
+      // 落雷: the thunder sheet falls on the enemy from the top of the arena.
+      playFx(this, enemy.x, enemy.y - 8, 'fx-thunder', 1.6);
       this.spawnBurst(enemy.x, enemy.y, 0xffee88, 3);
       this.damageEnemy(enemy, stats.damage, stats.element || null);
     }
@@ -3208,15 +3160,17 @@ export class GameScene extends Phaser.Scene {
   /// 毒液蘑菇: a wide puddle of poison at the player's feet, big enough to close
   /// a lane rather than be walked around.
   dropPoisonPool(stats) {
-    // 毒液蘑菇: the puddle gushes up out of the floor as a liquid spout, then
-    // settles into the pool that stays behind.
-    playFx(this, this.player.x, this.player.y, 'fx-water', 1.8);
+    // 毒液蘑菇: the puddle gushes up out of the floor as a plant sheet, then
+    // settles into the pool that stays behind. 水壶 widens its reach.
+    playFx(this, this.player.x, this.player.y, 'fx-plant', 1.8);
+    const radius = Math.round(66 * (this.state.plantRange || 1));
     const pool = this.add
-      .circle(this.player.x, this.player.y, 66, 0x9be564, 0.28)
+      .circle(this.player.x, this.player.y, radius, 0x9be564, 0.28)
       .setDepth(1);
 
     this.poisonPools.push({
       sprite: pool,
+      radius,
       damage: stats.damage,
       // 毒液蘑菇: the pool is poison itself, so standing in it stacks the element.
       element: stats.element || 'poison',
@@ -3263,7 +3217,7 @@ export class GameScene extends Phaser.Scene {
             pool.sprite.y,
             enemy.x,
             enemy.y
-          ) > 74
+          ) > (pool.radius || 74) * 1.12
         ) {
           continue;
         }
@@ -3282,10 +3236,11 @@ export class GameScene extends Phaser.Scene {
     }
 
     const sprite = this.add
-      .image(this.player.x, this.player.y, 'decor-plant')
+      .image(this.player.x, this.player.y, 'item-cactus')
       .setOrigin(0.5, 0.8)
-      .setScale(1.4)
-      .setDepth(4);
+      .setScale(1.6)
+      .setDepth(4)
+      .setTint(0x9be564);
 
     // 地刺: the ground cracks open as the cactus is planted.
     playFx(this, this.player.x, this.player.y + 6, 'fx-rock', 1.3);
@@ -3294,6 +3249,7 @@ export class GameScene extends Phaser.Scene {
       sprite,
       damage: stats.damage,
       element: stats.element || null,
+      reach: 46 * (this.state.plantRange || 1),
       tickAt: 0,
       until: this.time.now + 12000
     });
@@ -3339,7 +3295,7 @@ export class GameScene extends Phaser.Scene {
           enemy.x,
           enemy.y
         );
-        if (dist > 46) continue;
+        if (dist > (cactus.reach || 46)) continue;
 
         const angle = Math.atan2(
           enemy.y - cactus.sprite.y,
@@ -3361,9 +3317,13 @@ export class GameScene extends Phaser.Scene {
     );
 
     const sprite = this.add
-      .image(this.player.x, this.player.y, 'disc')
+      .image(this.player.x, this.player.y, stats.def.projectile || 'proj-bigshuriken')
       .setDepth(9)
+      .setRotation(angle)
       .setTint(stats.def.color);
+    if (this.anims && this.anims.exists(`${stats.def.projectile || 'proj-bigshuriken'}-anim`)) {
+      sprite.play(`${stats.def.projectile || 'proj-bigshuriken'}-anim`);
+    }
 
     // 巨大化核心 grows the boomerang too, and its hitbox with it.
     const grow = this.state.giantShots ? 1.9 : 1;
@@ -3462,7 +3422,8 @@ export class GameScene extends Phaser.Scene {
     const stacks = this.items ? this.items.turret || 0 : 0;
     if (stacks <= 0) return;
 
-    const count = Math.min(2, stacks);
+    // 召唤流 4 件 adds a lantern to the ring; 固定炮塔's own stacks still cap.
+    const count = Math.min(2, stacks) + (this.schoolTier('summon') >= 4 ? 1 : 0);
     const field = this.layout.field;
     const base = Math.random() * Math.PI * 2;
 
@@ -3479,13 +3440,17 @@ export class GameScene extends Phaser.Scene {
         field.height - 28
       );
 
-      const turret = this.add.image(x, y, 'turret').setDepth(4).setScale(0.2);
+      const turret = this.add
+        .image(x, y, 'item-turret')
+        .setDepth(4)
+        .setScale(0.3)
+        .setTint(0xffd166);
       turret.setData('cool', 400);
       turret.setData('stacks', stacks);
 
       this.tweens.add({
         targets: turret,
-        scale: 0.9,
+        scale: 1.2,
         duration: 220,
         ease: 'Back.out'
       });
@@ -3555,15 +3520,23 @@ export class GameScene extends Phaser.Scene {
     const bullet = this.bullets.create(
       turret.x + Math.cos(angle) * 14,
       turret.y + Math.sin(angle) * 14,
-      'bullet'
+      'proj-energyball'
     );
     if (!bullet) return;
 
     bullet.setDepth(7);
     bullet.setRotation(angle);
-    bullet.body.setCircle(5, bullet.width / 2 - 5, bullet.height / 2 - 5);
+    if (this.anims && this.anims.exists('proj-energyball-anim')) {
+      bullet.play('proj-energyball-anim');
+    }
+    const bw = bullet.width;
+    const bh = bullet.height;
+    const r = Math.max(3, Math.round(Math.min(bw, bh) * 0.34));
+    bullet.body.setCircle(r, bw / 2 - r, bh / 2 - r);
     bullet.setVelocity(Math.cos(angle) * 580, Math.sin(angle) * 580);
-    bullet.setData('damage', this.state.damage * 0.5 * stacks);
+    // 召唤流 2 件 lifts every summon — the lantern's shot included.
+    const summonBonus = this.schoolTier('summon') >= 2 ? 1.25 : 1;
+    bullet.setData('damage', this.state.damage * 0.5 * stacks * summonBonus);
     bullet.setData('pierce', 0);
     bullet.setData('slow', 0);
     bullet.setData('element', summonElement('turret'));
@@ -3590,13 +3563,16 @@ export class GameScene extends Phaser.Scene {
     }
     this.companions = [];
 
-    const pets = Math.min(2, this.items.pet || 0);
+    // 召唤流 4 件 gives every summon one more body.
+    const extra = this.schoolTier('summon') >= 4 ? 1 : 0;
+
+    const pets = Math.min(2, this.items.pet || 0) + (this.items.pet ? extra : 0);
     for (let i = 0; i < pets; i++) {
       const sprite = this.add
-        .image(this.player.x, this.player.y + 20, 'mouse')
+        .image(this.player.x, this.player.y + 20, 'item-pet')
         .setDepth(11)
         .setTint(0xffd166)
-        .setScale(0.68);
+        .setScale(0.72);
 
       this.companions.push({
         kind: 'pet',
@@ -3607,38 +3583,35 @@ export class GameScene extends Phaser.Scene {
       });
     }
 
-    const orbs = Math.min(2, this.items.orb || 0);
+    const orbs = Math.min(2, this.items.orb || 0) + (this.items.orb ? extra : 0);
     for (let i = 0; i < orbs; i++) {
-      const glow = this.add
-        .circle(this.player.x, this.player.y, 11, 0x8fd8ff, 0.18)
-        .setDepth(10);
       const sprite = this.add
-        .circle(this.player.x, this.player.y, 6, 0x8fd8ff, 0.95)
-        .setDepth(11);
+        .image(this.player.x, this.player.y, 'item-orb')
+        .setDepth(11)
+        .setScale(0.9)
+        .setTint(0x8fd8ff);
 
       this.companions.push({
         kind: 'orb',
         sprite,
-        glow,
+        glow: null,
         angle: (i / Math.max(1, orbs)) * Math.PI * 2,
         readyAt: 0
       });
     }
 
-    const drones = Math.min(2, this.items.drone || 0);
+    const drones = Math.min(2, this.items.drone || 0) + (this.items.drone ? extra : 0);
     for (let i = 0; i < drones; i++) {
-      const body = this.add
-        .rectangle(this.player.x, this.player.y - 32, 14, 6, 0x4f3820)
-        .setStrokeStyle(2, 0xf2c14e)
-        .setDepth(11);
       const sprite = this.add
-        .circle(this.player.x, this.player.y - 32, 4, 0xf2c14e, 0.95)
-        .setDepth(12);
+        .image(this.player.x, this.player.y - 32, 'item-drone')
+        .setDepth(11)
+        .setScale(0.85)
+        .setTint(0x63ffe0);
 
       this.companions.push({
         kind: 'drone',
         sprite,
-        body,
+        body: null,
         angle: i * Math.PI,
         readyAt: 0
       });
@@ -3678,12 +3651,17 @@ export class GameScene extends Phaser.Scene {
         targets: pet.sprite,
         x: tx,
         y: ty,
-        scale: 0.9,
+        scale: 1.15,
         duration: 180,
         ease: 'Quad.out',
         onComplete: () => {
           if (target.active && this.running) {
-            this.damageEnemy(target, this.state.damage * 0.9, summonElement('pet'));
+            const summonBonus = this.schoolTier('summon') >= 2 ? 1.25 : 1;
+            this.damageEnemy(
+              target,
+              this.state.damage * 0.9 * summonBonus,
+              summonElement('pet')
+            );
             // 爪击: the pet's bite leaves its claws on the body.
             playFx(this, tx, ty, 'fx-claw-double', 1.3, Math.random() * 6.28);
             this.spawnBurst(tx, ty, 0xffd166, 4);
@@ -3691,7 +3669,7 @@ export class GameScene extends Phaser.Scene {
 
           this.tweens.add({
             targets: pet.sprite,
-            scale: 0.68,
+            scale: 0.72,
             duration: 160,
             onComplete: () => {
               pet.state = 'follow';
@@ -3728,7 +3706,12 @@ export class GameScene extends Phaser.Scene {
       if (Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y) > 22) continue;
 
       orb.readyAt = this.time.now + 260 * (this.state.minionRate || 1);
-      this.damageEnemy(enemy, this.state.damage * 0.5, summonElement('orb'));
+      const summonBonus = this.schoolTier('summon') >= 2 ? 1.25 : 1;
+      this.damageEnemy(
+        enemy,
+        this.state.damage * 0.5 * summonBonus,
+        summonElement('orb')
+      );
       this.spawnBurst(x, y, 0x8fd8ff, 3);
       break;
     }
@@ -3752,17 +3735,16 @@ export class GameScene extends Phaser.Scene {
 
     drone.readyAt = this.time.now + 700 * (this.state.minionRate || 1);
 
-    const beam = this.add.graphics().setDepth(11);
-    beam.lineStyle(3, 0xf2c14e, 0.75);
-    beam.lineBetween(x, y, target.x, target.y);
-    this.tweens.add({
-      targets: beam,
-      alpha: 0,
-      duration: 140,
-      onComplete: () => beam.destroy()
-    });
-
-    this.damageEnemy(target, this.state.damage * 0.45, summonElement('drone'));
+    // 守卫纸鹤: the shot is a spark sheet at the target where the old drawn
+    // beam used to be.
+    playFx(this, target.x, target.y, 'fx-spark', 1.2);
+    this.spawnBurst(target.x, target.y, 0xf2c14e, 4);
+    const summonBonus = this.schoolTier('summon') >= 2 ? 1.25 : 1;
+    this.damageEnemy(
+      target,
+      this.state.damage * 0.45 * summonBonus,
+      summonElement('drone')
+    );
     Sfx.hit(panFor(target.x, this.layout.width));
   }
 
@@ -3813,15 +3795,8 @@ export class GameScene extends Phaser.Scene {
     const radius = 110 + 20 * stacks;
     const damage = this.state.damage * (0.5 + 0.2 * stacks);
 
-    const ring = this.add.circle(x, y, radius * 0.4, 0xff7a1f, 0.28).setDepth(6);
-    this.tweens.add({
-      targets: ring,
-      scale: 2.2,
-      alpha: 0,
-      duration: 420,
-      onComplete: () => ring.destroy()
-    });
-
+    playFx(this, this.player.x, this.player.y, 'fx-flam', 2.2);
+    playFx(this, this.player.x, this.player.y, 'fx-circle', 2.4);
     this.spawnBurst(x, y, 0xff9a3f, 8);
 
     for (const enemy of this.enemies.getChildren()) {
@@ -3833,11 +3808,13 @@ export class GameScene extends Phaser.Scene {
     Sfx.flame();
   }
 
-  /// 便携地雷: a little charge left on the floor.
+  /// 引爆符: a little bomb from the item library left on the floor.
   dropMine() {
     const mine = this.add
-      .circle(this.player.x, this.player.y, 7, 0xff5a72, 0.9)
-      .setDepth(4);
+      .image(this.player.x, this.player.y, 'item-mine')
+      .setDepth(4)
+      .setScale(1.1)
+      .setTint(0xff8a7a);
     mine.setData('age', 0);
     this.mines.push(mine);
 
@@ -3895,16 +3872,7 @@ export class GameScene extends Phaser.Scene {
     const radius = 76;
     const damage = this.state.damage * 1.3;
 
-    const ring = this.add.circle(x, y, radius * 0.4, 0xffb038, 0.35).setDepth(6);
-    this.tweens.add({
-      targets: ring,
-      scale: 2.2,
-      alpha: 0,
-      duration: 320,
-      onComplete: () => ring.destroy()
-    });
-
-    // 喷火器: the ring of fire opens with the flame sheet and leaves smoke
+    // 引爆符: the blast sheet opens with the flame sheet and leaves smoke
     // behind it, scaled to its own reach.
     this.explosionFx(x, y, radius);
     this.spawnBurst(x, y, 0xff7a1f, 10);
@@ -3925,14 +3893,11 @@ export class GameScene extends Phaser.Scene {
     const radius = 210 + 30 * stacks;
     const damage = this.state.damage * (0.45 + 0.15 * stacks);
 
-    const ring = this.add.circle(x, y, radius * 0.35, 0x8fd8ff, 0.25).setDepth(6);
-    this.tweens.add({
-      targets: ring,
-      scale: 3,
-      alpha: 0,
-      duration: 520,
-      onComplete: () => ring.destroy()
-    });
+    // 雷遁符: a bolt of thunder and a ring thrown wide, so the shockwave
+    // reads as the whole crowd being caught at once.
+    playFx(this, x, y, 'fx-thunder', 2.0);
+    playFx(this, x, y, 'fx-circle', 2.6);
+    this.spawnBurst(x, y, 0x8fd8ff, 8);
 
     for (const enemy of this.enemies.getChildren()) {
       if (!enemy.active) continue;
@@ -3949,9 +3914,40 @@ export class GameScene extends Phaser.Scene {
     const before = this.state.hp;
     this.state.hp = Math.min(this.state.maxHp, this.state.hp + amount);
     if (this.state.hp > before) {
-      this.notify('+生命', this.player.x, this.player.y);
+      const x = this.player.x;
+      const y = this.player.y - 14;
+      // 回血: a spark of light and a green number over the hero.
+      playFx(this, x, y + 12, 'fx-spark', 1.2);
+      this.healNumber(x, y, Math.round(this.state.hp - before));
     }
     Sfx.heal();
+  }
+
+  /// 回血数字: a green number rising over the hero, the mirror of the damage
+  /// numbers, so every heal reads at a glance.
+  healNumber(x, y, amount) {
+    if (!this.running || amount <= 0) return;
+    const scale = this.layout.uiScale;
+    const label = this.add
+      .text(x, y, `+${amount}`, {
+        fontFamily: FONT,
+        fontSize: `${Math.max(10, Math.round(14 * scale))}px`,
+        color: '#39ff9e',
+        fontStyle: 'bold',
+        stroke: '#04140c',
+        strokeThickness: 3
+      })
+      .setOrigin(0.5)
+      .setDepth(30);
+
+    this.tweens.add({
+      targets: label,
+      y: y - 30,
+      alpha: 0,
+      duration: 620,
+      ease: 'Cubic.out',
+      onComplete: () => label.destroy()
+    });
   }
 
   /// 发条青蛙: a puff of green gas at the player's feet. Whatever is standing in
@@ -3964,39 +3960,20 @@ export class GameScene extends Phaser.Scene {
     const radius = 88 + 8 * stacks;
     const damage = this.state.damage * (0.55 + 0.25 * stacks);
 
-    for (let i = 0; i < 5; i++) {
-      const angle = (i / 5) * Math.PI * 2 + Math.random();
-      const bubble = this.add
-        .circle(
-          x + Math.cos(angle) * 12,
-          y + Math.sin(angle) * 12,
-          9 + Math.random() * 8,
-          0x7fe36b,
-          0.4
-        )
-        .setDepth(6);
-
-      this.tweens.add({
-        targets: bubble,
-        x: x + Math.cos(angle) * radius * 0.8,
-        y: y + Math.sin(angle) * radius * 0.8,
-        alpha: 0,
-        scale: 1.6,
-        duration: 520 + Math.random() * 180,
-        onComplete: () => bubble.destroy()
-      });
+    // 式神蛙: the gas puffs out of the floor as plant sheets round the hero.
+    const puffs = 5;
+    for (let i = 0; i < puffs; i++) {
+      const angle = (i / puffs) * Math.PI * 2 + Math.random();
+      playFx(
+        this,
+        x + Math.cos(angle) * radius * 0.4,
+        y + Math.sin(angle) * radius * 0.4,
+        'fx-plant',
+        1.2,
+        angle
+      );
     }
-
-    const ring = this.add
-      .circle(x, y, radius * 0.5, 0x7fe36b, 0.18)
-      .setDepth(5);
-    this.tweens.add({
-      targets: ring,
-      scale: 2,
-      alpha: 0,
-      duration: 480,
-      onComplete: () => ring.destroy()
-    });
+    playFx(this, x, y, 'fx-circle', 1.8);
 
     for (const enemy of this.enemies.getChildren()) {
       if (!enemy.active) continue;
@@ -4112,6 +4089,17 @@ export class GameScene extends Phaser.Scene {
     const shotColor = bullet.getData('color') || 0xfff3d6;
     const weaponKey = bullet.getData('weapon') || null;
 
+    // 暗器流 4 件: a blade hit can split into two small blades that fly on
+    // from the same spot, each half as hard.
+    if (
+      bullet.getData('school') === 'blade' &&
+      this.schoolTier('blade') >= 4 &&
+      !bullet.getData('split') &&
+      Math.random() < 0.25
+    ) {
+      this.splitBullet(bullet);
+    }
+
     this.damageEnemy(enemy, damage, element, crit ? 'crit' : null);
 
     // 命中: the gun's own sheet and the element's mark land where the shot
@@ -4168,6 +4156,53 @@ export class GameScene extends Phaser.Scene {
   // single player sprite. Phaser hands those callbacks the lone object FIRST and
   // the group member second, whatever order overlap() was given — so each
   // handler works out which argument is the player instead of trusting order.
+
+  /// 暗器流 4 件: one blade in two — two smaller projectiles leave the hit at
+  /// once, spread a little either side, each carrying half the damage.
+  splitBullet(bullet) {
+    if (!bullet.active || !bullet.body) return;
+    const body = bullet.body;
+    const heading = Math.atan2(body.velocity.y, body.velocity.x);
+    const speed = Math.hypot(body.velocity.x, body.velocity.y);
+    if (speed < 40) return;
+
+    const tex = bullet.getData('projectile') || 'proj-shuriken';
+    const damage = (bullet.getData('damage') || 1) * 0.5;
+    const element = bullet.getData('element') || null;
+    const style = bullet.getData('style') || 'blade';
+
+    for (let i = 0; i < 2; i++) {
+      const angle = heading + (i === 0 ? -0.35 : 0.35);
+      const child = this.bullets.create(bullet.x, bullet.y, tex);
+      if (!child) continue;
+
+      child.setDepth(7);
+      child.setRotation(angle);
+      child.setScale(0.7);
+      if (this.anims && this.anims.exists(`${tex}-anim`)) {
+        child.play(`${tex}-anim`);
+      }
+      const bw = child.width;
+      const bh = child.height;
+      const r = Math.max(2, Math.round(Math.min(bw, bh) * 0.3));
+      child.body.setCircle(r, bw / 2 - r, bh / 2 - r);
+      child.setVelocity(Math.cos(angle) * speed * 0.85, Math.sin(angle) * speed * 0.85);
+      child.setData('damage', damage);
+      child.setData('pierce', 1);
+      child.setData('slow', bullet.getData('slow') || 0);
+      child.setData('element', element);
+      child.setData('splash', 0);
+      child.setData('color', bullet.getData('color'));
+      child.setData('style', style);
+      child.setData('weapon', bullet.getData('weapon') || null);
+      child.setData('school', 'blade');
+      child.setData('projectile', tex);
+      child.setData('split', 1);
+      child.setData('hits', []);
+      child.setData('age', 0);
+      child.setData('trailAt', this.time.now + 60);
+    }
+  }
   onEnemyTouch(a, b) {
     const enemy = a === this.player ? b : a;
     if (!this.running || !enemy || enemy === this.player || !enemy.active)
@@ -4333,10 +4368,13 @@ export class GameScene extends Phaser.Scene {
     playFx(this, enemy.x, enemy.y, key, big ? 2.4 : 1.6, Math.random() * 6.28);
   }
 
-  /// 光环: 打嗝的冰块 and 荆棘刺甲 open a ring at the hero's feet and keep
-  /// it there for as long as one of them is carried.
+  /// 光环: 寒冰玉, 刺甲 and 排箫 open a ring at the hero's feet and keep it
+  /// there for as long as one of them is carried.
   updateAura() {
-    const on = !!(this.items && (this.items.frost || this.items.thorncoat));
+    const on = !!(
+      this.items &&
+      (this.items.frost || this.items.thorncoat || this.items.panflute)
+    );
 
     if (on && !this.auraFx && this.textures.exists('fx-aura')) {
       this.auraFx = this.add
@@ -4354,6 +4392,56 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  schoolTier(key) {
+    const tiers = this.state.schoolTiers;
+    return (tiers && tiers[key]) || 0;
+  }
+
+  /// 雷电流 4 件: a bolt falls on the thickest knot of the horde every five
+  /// seconds, with the thunder sheet over it and the ground shaking under it.
+  thunderStrike() {
+    const s = this.state;
+    this.thunderAt = this.time.now + 5000;
+    if (!this.running || this.waveEnding) return;
+
+    const enemies = this.enemies.getChildren().filter((e) => e.active);
+    if (enemies.length === 0) return;
+
+    let best = null;
+    let bestCount = 0;
+    for (const enemy of enemies) {
+      let near = 0;
+      for (const other of enemies) {
+        if (
+          Phaser.Math.Distance.Between(enemy.x, enemy.y, other.x, other.y) <= 96
+        ) {
+          near += 1;
+        }
+      }
+      if (near > bestCount) {
+        bestCount = near;
+        best = enemy;
+      }
+    }
+    if (!best) return;
+
+    const x = best.x;
+    const y = best.y;
+    const radius = 96;
+    const damage = s.damage * 1.5;
+
+    playFx(this, x, y - 20, 'fx-thunder', 2.4);
+    playFx(this, x, y, 'fx-circle', 1.8);
+    this.spawnBurst(x, y, 0xffee88, 8);
+    this.cameras.main.shake(140, 0.005);
+    Sfx.zap();
+
+    for (const enemy of enemies) {
+      if (Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y) > radius) continue;
+      this.damageEnemy(enemy, damage);
+    }
+  }
+
   // -------------------------------------------------------------- elements
 
   /// One hit laying its element on an enemy. Burn smoulders on a clock, frost
@@ -4368,7 +4456,10 @@ export class GameScene extends Phaser.Scene {
       const def = ELEMENTS.burn;
       enemy.setData(
         'burnUntil',
-        Math.max(enemy.getData('burnUntil') || 0, now + def.duration)
+        Math.max(
+          enemy.getData('burnUntil') || 0,
+          now + burnDuration(this.state)
+        )
       );
       enemy.setData(
         'burnTick',
@@ -4402,7 +4493,10 @@ export class GameScene extends Phaser.Scene {
       const def = ELEMENTS.poison;
       enemy.setData(
         'poisonStacks',
-        Math.min(def.maxStacks, (enemy.getData('poisonStacks') || 0) + 1)
+        Math.min(
+          poisonMaxStacks(this.schoolTier('poison')),
+          (enemy.getData('poisonStacks') || 0) + 1
+        )
       );
       enemy.setData('poisonUntil', now + def.duration);
     } else {
@@ -4445,7 +4539,13 @@ export class GameScene extends Phaser.Scene {
           if (!enemy.active) return;
         }
 
-        this.damageEnemy(enemy, enemy.getData('burnTick') || 1, null, 'burn');
+        const fireTier = this.schoolTier('fire') >= 2 ? 1.3 : 1;
+        this.damageEnemy(
+          enemy,
+          (enemy.getData('burnTick') || 1) * fireTier,
+          null,
+          'burn'
+        );
         if (!enemy.active) return;
       }
     }
@@ -4583,6 +4683,7 @@ export class GameScene extends Phaser.Scene {
 
   damageEnemy(enemy, amount, element = null, cause = null) {
     const s = this.state;
+    if (enemy.getData('dying')) return;
 
     // 幽灵: while it has faded clean out of reach, nothing lands on it at all.
     if ((enemy.getData('invulnUntil') || 0) > this.time.now) return;
@@ -4609,10 +4710,14 @@ export class GameScene extends Phaser.Scene {
         : 1;
 
     // 中毒: every layer makes everything that lands on this one hurt a little
-    // more, whatever the source.
+    // more, whatever the source — and 骷髅头 / 剧毒流 2 件 deepen it further.
     const venom =
       (enemy.getData('poisonUntil') || 0) > this.time.now
-        ? 1 + ELEMENTS.poison.ampPerStack * (enemy.getData('poisonStacks') || 0)
+        ? poisonAmp(
+            s,
+            enemy.getData('poisonStacks') || 0,
+            this.schoolTier('poison')
+          )
         : 1;
 
     const dealt =
@@ -4645,6 +4750,17 @@ export class GameScene extends Phaser.Scene {
     // — so a poison layer boosts what comes after it, never its own hit.
     if (element) this.applyElement(enemy, element, dealt);
 
+    // 寒冰流 4 件: a chilled body that is hit again can crack apart — the
+    // foam sheet and a flake burst, with the frost biting everyone nearby.
+    if (
+      this.schoolTier('ice') >= 4 &&
+      ((enemy.getData('frostUntil') || 0) > this.time.now ||
+        (enemy.getData('frozenUntil') || 0) > this.time.now) &&
+      Math.random() < 0.2
+    ) {
+      this.shatterBurst(enemy);
+    }
+
     enemy.setTint(0xffffff);
 
     if (enemy.getData('aura')) {
@@ -4657,6 +4773,25 @@ export class GameScene extends Phaser.Scene {
       // A hit flash that expires on its own, cleared in the enemy loop instead of
       // leaving a timer behind for every single bullet that lands.
       enemy.setData('flashUntil', this.time.now + 70);
+    }
+  }
+
+  /// 寒冰流 4 件: a chilled enemy struck again shatters, and the ice thrown
+  /// off bites every other enemy standing close by.
+  shatterBurst(enemy) {
+    const x = enemy.x;
+    const y = enemy.y;
+    const radius = 74;
+    const damage = this.state.damage * 0.8;
+
+    playFx(this, x, y, 'fx-ice', 1.6);
+    playFx(this, x + Phaser.Math.Between(-10, 10), y - 6, 'fx-flake', 1.3);
+    this.spawnBurst(x, y, 0x9ce6ff, 8);
+
+    for (const other of this.enemies.getChildren()) {
+      if (!other.active || other === enemy) continue;
+      if (Phaser.Math.Distance.Between(x, y, other.x, other.y) > radius) continue;
+      this.damageEnemy(other, damage, 'frost');
     }
   }
 
@@ -4703,6 +4838,7 @@ export class GameScene extends Phaser.Scene {
     const count = 18;
     const value =
       (this.state.coinMult || 1) *
+      (this.state.coinBonus || 1) *
       this.difficulty.coin *
       this.comboCoinBonus() *
       this.dailyCoinMult();
@@ -4735,7 +4871,17 @@ export class GameScene extends Phaser.Scene {
   }
 
   killEnemy(enemy) {
-    if (!enemy.active) return;
+    if (!enemy.active || enemy.getData('dying')) return;
+    enemy.setData('dying', 1);
+
+    // 烈火流 4 件: a body still burning when it falls goes off like a bomb,
+    // lighting everyone standing close to it.
+    if (
+      (enemy.getData('burnUntil') || 0) > this.time.now &&
+      this.schoolTier('fire') >= 4
+    ) {
+      this.burnExplosion(enemy);
+    }
 
     // 骷髅: the first time it falls it gets back up two seconds later at half
     // health. No kill, no drops and no chain until the second fall.
@@ -4812,6 +4958,7 @@ export class GameScene extends Phaser.Scene {
       // the chain, and a hard run pays a little more on top of that.
       const value =
         (this.state.coinMult || 1) *
+        (this.state.coinBonus || 1) *
         this.difficulty.coin *
         this.comboCoinBonus() *
         this.dailyCoinMult();
@@ -4857,6 +5004,24 @@ export class GameScene extends Phaser.Scene {
       // slime has fallen, and then it ends like any other boss kill.
       this.slimeAdds = Math.max(0, (this.slimeAdds || 1) - 1);
       if (this.slimeAdds === 0 && this.bossFight) this.onBossDefeated();
+    }
+  }
+
+  /// 烈火流 4 件: a burning corpse bursts, and the blast sets everyone close
+  /// to it alight. The dying mark stops the chain from doubling back.
+  burnExplosion(enemy) {
+    const x = enemy.x;
+    const y = enemy.y;
+    const radius = 80;
+    const damage = this.state.damage * 0.9;
+
+    this.explosionFx(x, y, radius);
+    this.spawnBurst(x, y, 0xff9a3f, 10);
+
+    for (const other of this.enemies.getChildren()) {
+      if (!other.active || other === enemy || other.getData('dying')) continue;
+      if (Phaser.Math.Distance.Between(x, y, other.x, other.y) > radius) continue;
+      this.damageEnemy(other, damage, 'burn');
     }
   }
 
@@ -4933,45 +5098,63 @@ export class GameScene extends Phaser.Scene {
     this.dead.push(object);
   }
 
+  /// 击杀粒子: a small fx-library particle sheet pops where the body fell,
+  /// picked by the colour of the kill. The count is capped so a late wave's
+  /// deaths never flood the frame.
   spawnBurst(x, y, color, count) {
-    // A late wave spawns dozens of these a second. Past a point they stop
-    // reading as sparks and start costing frames, so the count is trimmed.
     const live = this.liveBursts || 0;
-    if (live > 200) return;
+    if (live > 40) return;
 
-    const want = live > 120 ? Math.max(2, Math.ceil(count / 2)) : count;
-    this.liveBursts = live + want;
+    const red = (color >> 16) & 255;
+    const green = (color >> 8) & 255;
+    const blue = color & 255;
+    let key = 'fx-particle-spark';
+    if (red > 180 && green < 170) key = 'fx-particle-fire';
+    else if (green > red && green > blue) key = 'fx-particle-leaf';
+
+    if (this.textures && !this.textures.exists(key)) return;
+
+    // One sheet is enough to read as a burst; a huge count simply plays a
+    // bigger one rather than a pixel storm.
+    const want = Math.min(2, 40 - live, Math.max(1, Math.ceil(count / 8)));
 
     for (let i = 0; i < want; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const dist = 30 + Math.random() * 70;
-      const dot = this.add
-        .circle(x, y, 2 + Math.random() * 2, color, 0.95)
-        .setDepth(8);
-      this.tweens.add({
-        targets: dot,
-        x: x + Math.cos(angle) * dist,
-        y: y + Math.sin(angle) * dist,
-        alpha: 0,
-        scale: 0.4,
-        duration: 260 + Math.random() * 180,
-        onComplete: () => {
-          this.liveBursts = Math.max(0, (this.liveBursts || 1) - 1);
-          dot.destroy();
-        }
-      });
+      const fx = this.add
+        .sprite(
+          x + Phaser.Math.Between(-6, 6),
+          y + Phaser.Math.Between(-6, 6),
+          key
+        )
+        .setDepth(8)
+        .setScale(0.7 + Math.random() * 0.6)
+        .setAlpha(0.9)
+        .setRotation(Math.random() * 6.28);
+
+      if (this.anims.exists(`${key}-anim`)) fx.play(`${key}-anim`);
+      this.liveBursts = (this.liveBursts || 0) + 1;
+
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        this.liveBursts = Math.max(0, (this.liveBursts || 1) - 1);
+        if (fx.active) fx.destroy();
+      };
+      fx.once('animationcomplete', finish);
+      this.time.delayedCall(900, finish);
     }
   }
 
   dropGem(x, y, value, spread = 5) {
-    this.dropPickup('gem', 'gem', value, x, y, spread);
+    this.dropPickup('pick-gem', 'gem', value, x, y, spread);
   }
 
   dropCoin(x, y, spread = 8, value = 1) {
-    this.dropPickup('coin', 'coin', value, x, y, spread);
+    this.dropPickup('pick-coin', 'coin', value, x, y, spread);
   }
 
-  /// A neon medic cross: a glowing green plus that spins slowly on the floor.
+  /// A heart on the floor: the item-library heart picture, breathing as it
+  /// waits, where the code-drawn green cross used to stand.
   dropHeart() {
     const field = this.layout.field;
     const top = (this.safeTop || 0) + 50;
@@ -4981,34 +5164,25 @@ export class GameScene extends Phaser.Scene {
       Math.max(this.safeTop + 60, field.height - 70)
     );
 
-    const cross = this.add.graphics().setDepth(2);
-    cross.fillStyle(0x39ff9e, 0.16);
-    cross.fillCircle(0, 0, 13);
-    cross.fillStyle(0x39ff9e, 1);
-    cross.fillRect(-6, -2, 12, 4);
-    cross.fillRect(-2, -6, 4, 12);
-    cross.setPosition(x, y);
-    cross.setScale(0.95);
+    const heart = this.add
+      .image(x, y, 'pick-heart')
+      .setDepth(2)
+      .setScale(2.4);
+    playFx(this, x, y, 'fx-spark', 1.2);
 
-    cross.setData('kind', 'heart');
-    cross.setData('value', Math.round(this.state.maxHp * 0.12) + 6);
+    heart.setData('kind', 'heart');
+    heart.setData('value', Math.round(this.state.maxHp * 0.12) + 6);
 
     this.tweens.add({
-      targets: cross,
-      scale: 1.15,
+      targets: heart,
+      scale: 2.9,
       duration: 650,
       yoyo: true,
-      repeat: -1
-    });
-    this.tweens.add({
-      targets: cross,
-      angle: 360,
-      duration: 6000,
       repeat: -1,
-      ease: 'Linear'
+      ease: 'Sine.inOut'
     });
 
-    this.pickups.push(cross);
+    this.pickups.push(heart);
     return true;
   }
 
@@ -5025,9 +5199,9 @@ export class GameScene extends Phaser.Scene {
     pickup.setData('kind', kind);
     pickup.setData('value', value);
     // Shards are deliberately small: the field stays readable even when a big
-    // drop is flying at the player. 体型: they are trimmed with the cast, so a
-    // coin is a coin and not a plate.
-    const targetScale = kind === 'coin' ? 0.58 : 0.5;
+    // drop is flying at the player. The gem picture is 16px and the coin 7px,
+    // so each one is scaled to the same small footprint on the floor.
+    const targetScale = kind === 'coin' ? 2.1 : 0.85;
     this.tweens.add({
       targets: pickup,
       scale: targetScale,
@@ -5296,50 +5470,34 @@ export class GameScene extends Phaser.Scene {
           )
         : y;
 
-    const glow = this.add.circle(cx, cy + 8, 30, 0xffd166, 0.16).setDepth(2);
+    const chest = this.add
+      .image(cx, cy, 'pick-chest')
+      .setDepth(4)
+      .setScale(1.7);
+    playFx(this, cx, cy, 'fx-spark', 1.6);
 
-    const box = this.add.image(cx, cy, 'lootbox').setDepth(4);
-
-    const frame = this.add
-      .rectangle(cx, cy, 66, 62, 0x000000, 0)
-      .setStrokeStyle(2, 0xffd166, 0.85)
-      .setDepth(4);
-
-    // It hovers a few pixels above the floor, so it reads as a blind box rather
-    // than as scenery.
+    // It hovers a few pixels above the floor, so it reads as a prize waiting
+    // to be stepped on rather than as scenery.
     this.tweens.add({
-      targets: [box, frame],
+      targets: chest,
       y: cy - 7,
       duration: 1150,
       yoyo: true,
       repeat: -1,
       ease: 'Sine.inOut'
     });
-
-    // The frame flickers while the halo breathes: lit from inside the box.
+    // The box glows while its owner waits.
     this.tweens.add({
-      targets: frame,
-      alpha: { from: 0.35, to: 1 },
-      duration: 260,
+      targets: chest,
+      alpha: { from: 0.75, to: 1 },
+      duration: 420,
       yoyo: true,
       repeat: -1,
       ease: 'Sine.inOut'
     });
 
-    this.tweens.add({
-      targets: glow,
-      alpha: 0.4,
-      scale: 1.35,
-      duration: 780,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.inOut'
-    });
-
-    box.setData('kind', 'chest');
-    box.setData('glow', glow);
-    box.setData('frame', frame);
-    this.pickups.push(box);
+    chest.setData('kind', 'chest');
+    this.pickups.push(chest);
 
     this.chestToast('宝箱出现，踩上去开！', '#ffe38a');
     haptic('level_up');
@@ -5407,7 +5565,8 @@ export class GameScene extends Phaser.Scene {
         continue;
       }
 
-      const coins = 20 + wave * 2;
+      // 金钥匙: every chest pays half again as much.
+      const coins = Math.round((20 + wave * 2) * (this.state.chestBonus || 1));
       this.addCoins(coins);
       this.chestToast(`获得 ${coins} 金币！`, '#ffe66d');
     }
@@ -5593,7 +5752,17 @@ export class GameScene extends Phaser.Scene {
     // Turrets are wave equipment: they fold up when the wave is cleared.
     this.clearTurrets();
 
+    // 牛奶壶 heals every wave's end; 银杯 pays a purse at the same moment.
+    const waveHeal = this.state.waveHeal || 0;
+    if (waveHeal > 0) {
+      this.state.hp = Math.min(this.state.maxHp, this.state.hp + waveHeal);
+    }
     this.state.hp = Math.min(this.state.maxHp, this.state.hp + 10);
+    const waveCoins = this.state.waveCoins || 0;
+    if (waveCoins > 0) {
+      const bonus = this.addCoins(waveCoins);
+      if (bonus > 0) this.notify(`+${bonus} 金币`, this.player.x, this.player.y - 10);
+    }
     haptic('wave_clear');
     Sfx.waveClear();
 
@@ -5601,6 +5770,7 @@ export class GameScene extends Phaser.Scene {
     // income for a wave is steady no matter how many enemies showed up.
     const value =
       (this.state.coinMult || 1) *
+      (this.state.coinBonus || 1) *
       this.difficulty.coin *
       this.comboCoinBonus() *
       this.dailyCoinMult();

@@ -9,6 +9,18 @@
 import { NINJA_SHEETS, NINJA_IMAGES } from './ninja-assets.js';
 import { FX_LIBRARY } from './fx-library.js';
 import { ACTOR_LIBRARY } from './actor-library.js';
+import { ITEM_LIBRARY } from './item-library.js';
+import { ITEM_POOL } from '../game/passives.js';
+import { WEAPONS } from '../game/weapons.js';
+
+// 第三期: the code-drawn projectiles, item emoji icons and floor drops are
+// retired — every one of them now comes from item-library or fx-library.
+const RETIRED_IMAGES = [
+  'gun', 'bullet', 'pellet', 'lance', 'dart', 'slug', 'beam', 'rocket',
+  'ice', 'spike', 'disc', 'evo', 'orb', 'gem', 'coin', 'crate', 'lootbox',
+  'loot-ring', 'turret', 'bullet-cyan', 'bullet-pink', 'bullet-gold',
+  'bullet-green', 'bullet-violet', 'bullet-white'
+];
 
 const WALK_KEYS = [
   'hero', 'hero-iron', 'hero-spark', 'hero-gale', 'hero-ember',
@@ -83,8 +95,43 @@ const FX_SHEETS = {
   'fx-particle-spark': { name: 'Particle-Spark', fw: 10, frames: 7, rate: 20 },
   'fx-particle-leaf': { name: 'Particle-Leaf', fw: 12, frames: 6, rate: 16 },
   'fx-particle-fire': { name: 'Particle-Fire', fw: 8, frames: 12, rate: 18 },
-  'fx-particle-rock': { name: 'Particle-Rock', fw: 16, frames: 5, rate: 16 }
+  'fx-particle-rock': { name: 'Particle-Rock', fw: 16, frames: 5, rate: 16 },
+
+  // 投射物: the projectiles every gun and enemy shot is drawn with, taken from
+  // the Projectile sheets of fx-library instead of the old code-drawn dots.
+  'proj-shuriken': { name: 'Projectile-Shuriken', fw: 16, frames: 2, rate: 18 },
+  'proj-shuriken-magic': { name: 'Projectile-ShurikenMagic', fw: 16, frames: 2, rate: 18 },
+  'proj-bigshuriken': { name: 'Projectile-BigShuriken', fw: 23, frames: 2, rate: 14 },
+  'proj-kunai': { name: 'Projectile-Kunai', fw: 14, frames: 1, rate: 1 },
+  'proj-bigkunai': { name: 'Projectile-BigKunai', fw: 35, frames: 1, rate: 1 },
+  'proj-arrow': { name: 'Projectile-Arrow', fw: 13, frames: 1, rate: 1 },
+  'proj-energyball': { name: 'Projectile-EnergyBall', fw: 16, frames: 4, rate: 16 },
+  'proj-bigenergyball': { name: 'Projectile-BigEnergyBall', fw: 24, frames: 4, rate: 14 },
+  'proj-fireball': { name: 'Projectile-Fireball', fw: 16, frames: 4, rate: 16 },
+  'proj-icespike': { name: 'Projectile-IceSpike', fw: 18, frames: 8, rate: 20 },
+  'proj-plant': { name: 'Projectile-PlantSpike', fw: 24, frames: 4, rate: 14 },
+  'proj-canonball': { name: 'Projectile-CanonBall', fw: 16, frames: 5, rate: 14 },
+  'proj-rock': { name: 'Projectile-SpriteSheetRock', fw: 16, frames: 4, rate: 14 }
 };
+
+// 图标: every trinket, every gun and every floor drop wears the item-library
+// picture that belongs to it, loaded under the same `item-<key>` texture the
+// shop, the HUD and the character sheet already ask for.
+const ITEM_ICON_SHEETS = {};
+for (const def of ITEM_POOL) {
+  if (def.icon) ITEM_ICON_SHEETS[`item-${def.key}`] = def.icon;
+}
+for (const def of Object.values(WEAPONS)) {
+  if (def.icon) ITEM_ICON_SHEETS[`item-${def.key}`] = def.icon;
+}
+ITEM_ICON_SHEETS['pick-gem'] = 'Items-Resource-GemGreen';
+ITEM_ICON_SHEETS['pick-coin'] = 'Items-Treasure-GoldCoin';
+ITEM_ICON_SHEETS['pick-heart'] = 'Items-Potion-Heart';
+ITEM_ICON_SHEETS['pick-chest'] = 'Items-Treasure-LittleTreasureChest';
+ITEM_ICON_SHEETS['pick-key'] = 'Items-Treasure-GoldKey';
+
+const ITEM_BY_NAME = {};
+for (const entry of ITEM_LIBRARY) ITEM_BY_NAME[entry.name] = entry;
 
 // 特效上限: at most this many one-shot effects are alive at once. A hit is
 // played before a trail, and a volley past the ceiling skips its sheet — so a
@@ -111,7 +158,20 @@ export function preloadTextures(scene) {
     });
   }
   for (const [key, data] of Object.entries(NINJA_IMAGES)) {
+    // The old code-drawn icons, bullets and drops are retired: they now come
+    // from item-library (icons, drops) and fx-library (projectiles).
+    if (key.startsWith('item-')) continue;
+    if (RETIRED_IMAGES.includes(key)) continue;
     scene.load.image(key, data);
+  }
+  // 图标 and 掉落物: only the item-library pictures the game names are loaded.
+  for (const [key, name] of Object.entries(ITEM_ICON_SHEETS)) {
+    const entry = ITEM_BY_NAME[name];
+    if (!entry) {
+      console.warn(`Item icon missing: ${name}`);
+      continue;
+    }
+    scene.load.image(key, entry.data);
   }
   // 新敌人素材: only the actor sheets the roster names are handed to the loader.
   for (const [key, name] of Object.entries(ACTOR_SHEETS)) {

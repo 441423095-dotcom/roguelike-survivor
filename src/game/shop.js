@@ -35,8 +35,8 @@ function roundPrice(value) {
 // removing the other archetypes from the hat, so mixing and switching builds
 // stays possible.
 
-const BUILD_BOOST = 2.2;
-const PARTNER_BOOST = 3;
+const BUILD_BOOST = 1.8;
+const PARTNER_BOOST = 2.4;
 
 // Which piece finishes which build, both ways: owning either half helps the
 // other. 宠物项圈 -> 自爆小飞机, 狂战士之血 -> 荆棘刺甲, and so on.
@@ -64,7 +64,7 @@ export function buildProfile(owned, loadout) {
   const note = (def) => {
     if (!def) return;
 
-    if (def.build) tags[def.build] = (tags[def.build] || 0) + 1;
+    if (def.school) tags[def.school] = (tags[def.school] || 0) + 1;
 
     const partner = BUILD_PARTNERS[def.key];
     if (!partner) return;
@@ -182,9 +182,14 @@ function rollItems(
       key: def.key,
       name: def.name,
       desc: def.desc(level),
-      emoji: def.emoji,
+      icon: def.icon,
       color: def.color,
       hex: def.hex,
+      school: def.school || null,
+      // 流派羁绊: this card's own progress, so the shelf can show it.
+      bond: def.school
+        ? `${def.school}:${(profile.tags[def.school] || 0)}`
+        : null,
       active: !!def.active,
       rarity: rarity.key,
       rarityName: rarity.name,
@@ -243,9 +248,11 @@ function rollWeapon(
     rank: rarity.rank,
     name: weaponName(def, rarity.key),
     desc: def.note ? `${rarityDesc(rarity)} · ${def.note}` : rarityDesc(rarity),
-    emoji: def.emoji,
+    icon: def.icon,
     color: rarity.color,
     hex: rarity.hex,
+    school: def.school || null,
+    bond: def.school ? `${def.school}:${profile.tags[def.school] || 0}` : null,
     level,
     basePrice: weaponPrice(key, rarity, wave, level),
     price: weaponPrice(key, rarity, wave, level),

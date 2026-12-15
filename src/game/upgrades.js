@@ -218,6 +218,8 @@ export function rollCards(stacks, count, wave = 1, luck = 0) {
 
   const picked = [];
   while (picked.length < count && pool.length > 0) {
+    // 流派权重: no stat card carries a school, so the pick stays flat and no
+    // build is ever forced by the level-up screen.
     const index = Math.floor(rand() * pool.length);
     const stat = pool.splice(index, 1)[0];
     const { tier, index: tierIndex } = rollTier(wave, luck);
