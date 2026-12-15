@@ -100,6 +100,8 @@ export class GameScene extends Phaser.Scene {
 
     this.dead = [];
     this.pickups = [];
+    // 弹道: the fading afterimages every shot trails behind it, and their cap.
+    this.liveTrails = 0;
     this.cooldowns = [];
     this.pending = [];
     // Level-ups are banked while the wave runs and handed out once it is over,
@@ -1217,28 +1219,129 @@ export class GameScene extends Phaser.Scene {
       // 元素: what this gun's hits carry, decided by its style or its own def.
       bullet.setData('element', stats.element || null);
       bullet.setData('splash', stats.splash || 0);
+      // 弹道: the shot's own colour and style, so its trail and its impact
+      // read as the gun that fired it.
+      bullet.setData('color', stats.def.color);
+      bullet.setData('style', stats.def.style || 'bullet');
       bullet.setData('hits', []);
       bullet.setData('age', 0);
+      bullet.setData('trailAt', this.time.now + 40);
     }
 
     Sfx.shoot(stats.def.style, panFor(this.player.x, this.layout.width));
+    this.muzzleFlash(stats, base);
+  }
 
-    const flash = this.add
-      .circle(
-        this.player.x + Math.cos(base) * 18,
-        this.player.y + Math.sin(base) * 18,
-        8,
-        stats.def.color,
-        0.85
-      )
-      .setDepth(6);
+  /// 枪口: a short burst at the muzzle shaped by the weapon's family — a cone
+  /// of sparks for a bullet gun, a ring and a hairline for an energy gun, a puff
+  /// for a launcher, a swept arc for a blade.
+  muzzleFlash(stats, angle) {
+    const x = this.player.x + Math.cos(angle) * 18;
+    const y = this.player.y + Math.sin(angle) * 18;
+    const color = stats.def.color || 0xfff3d6;
+    const style = stats.def.style || 'bullet';
+
+    if (style === 'energy') {
+      // 能量: a hairline tracer down the barrel, a bright core and a ring.
+      const line = this.add.graphics().setDepth(6);
+      line.lineStyle(2, color, 0.7);
+      line.lineBetween(
+        x,
+        y,
+        x + Math.cos(angle) * 46,
+        y + Math.sin(angle) * 46
+      );
+      this.tweens.add({
+        targets: line,
+        alpha: 0,
+        duration: 120,
+        onComplete: () => line.destroy()
+      });
+
+      const ring = this.add.circle(x, y, 6, color, 0.18).setDepth(6);
+      ring.setStrokeStyle(2, color, 0.85);
+      this.tweens.add({
+        targets: ring,
+        scale: 2.3,
+        alpha: 0,
+        duration: 190,
+        onComplete: () => ring.destroy()
+      });
+
+      const core = this.add.circle(x, y, 4.5, 0xffffff, 0.9).setDepth(7);
+      this.tweens.add({
+        targets: core,
+        scale: 0.5,
+        alpha: 0,
+        duration: 110,
+        onComplete: () => core.destroy()
+      });
+      return;
+    }
+
+    if (style === 'explosive') {
+      // 爆炸: the barrel coughs a puff of smoke and a hot lick of flame.
+      const puff = this.add.circle(x, y, 7, 0xc7b49a, 0.5).setDepth(6);
+      this.tweens.add({
+        targets: puff,
+        x: x + Math.cos(angle) * 16,
+        y: y + Math.sin(angle) * 16,
+        scale: 2.4,
+        alpha: 0,
+        duration: 280,
+        onComplete: () => puff.destroy()
+      });
+
+      const core = this.add.circle(x, y, 6, color, 0.9).setDepth(7);
+      this.tweens.add({
+        targets: core,
+        scale: 1.9,
+        alpha: 0,
+        duration: 140,
+        onComplete: () => core.destroy()
+      });
+      return;
+    }
+
+    if (style === 'blade') {
+      // 刀光: a thin arc swept out from the hand.
+      const arc = this.add.graphics().setDepth(6);
+      arc.lineStyle(3, color, 0.8);
+      arc.beginPath();
+      arc.arc(this.player.x, this.player.y, 30, angle - 0.5, angle + 0.5, false);
+      arc.strokePath();
+      this.tweens.add({
+        targets: arc,
+        alpha: 0,
+        duration: 160,
+        onComplete: () => arc.destroy()
+      });
+      return;
+    }
+
+    // 子弹: a short flash with a cone of sparks thrown forward.
+    const flash = this.add.circle(x, y, 7, color, 0.85).setDepth(6);
     this.tweens.add({
       targets: flash,
       alpha: 0,
       scale: 1.9,
-      duration: 130,
+      duration: 120,
       onComplete: () => flash.destroy()
     });
+
+    for (let i = 0; i < 3; i++) {
+      const spread = (i - 1) * 0.26 + (Math.random() - 0.5) * 0.12;
+      const spark = this.add.circle(x, y, 2, 0xfff3d6, 0.9).setDepth(7);
+      this.tweens.add({
+        targets: spark,
+        x: x + Math.cos(angle + spread) * 24,
+        y: y + Math.sin(angle + spread) * 24,
+        alpha: 0,
+        scale: 0.4,
+        duration: 130,
+        onComplete: () => spark.destroy()
+      });
+    }
   }
 
   /// 自爆小飞机: one kamikaze drone flies at the nearest enemy and pops on it.
@@ -2018,6 +2121,13 @@ export class GameScene extends Phaser.Scene {
         bullet.rotation += delta * 0.02;
       }
 
+      // 弹道: the shot leaves a short streak behind it, so a volley reads as a
+      // stream of light rather than a line of dots.
+      if (this.time.now >= (bullet.getData('trailAt') || 0)) {
+        bullet.setData('trailAt', this.time.now + 40);
+        this.bulletTrail(bullet);
+      }
+
       // 弹射引擎: the arena's walls are mirrors rather than a bin.
       if (bounce) this.bounceBullet(bullet, field);
 
@@ -2031,6 +2141,76 @@ export class GameScene extends Phaser.Scene {
         this.kill(bullet);
       }
     }
+  }
+
+  /// 弹道: one fading afterimage behind a shot. A bullet leaves a small dot of
+  /// its own colour, an energy shot a wider glow, a rocket a puff of smoke and a
+  /// thrown blade a dim copy of itself. The count is capped so a full volley of
+  /// ten guns still costs almost nothing.
+  bulletTrail(bullet) {
+    const live = this.liveTrails || 0;
+    if (live > 90) return;
+
+    const style = bullet.getData('style') || 'bullet';
+    const color = bullet.getData('color') || 0xfff3d6;
+    const grow = bullet.scaleX || 1;
+    this.liveTrails = live + 1;
+
+    const release = (object) => {
+      this.liveTrails = Math.max(0, (this.liveTrails || 1) - 1);
+      object.destroy();
+    };
+
+    if (style === 'explosive') {
+      const puff = this.add
+        .circle(bullet.x, bullet.y, 5 * grow, 0xc7b49a, 0.42)
+        .setDepth(6);
+      this.tweens.add({
+        targets: puff,
+        scale: 2.2,
+        alpha: 0,
+        duration: 300,
+        onComplete: () => release(puff)
+      });
+      return;
+    }
+
+    if (style === 'blade') {
+      const ghost = this.add
+        .image(bullet.x, bullet.y, bullet.texture.key)
+        .setDepth(6)
+        .setRotation(bullet.rotation || 0)
+        .setScale(grow * 0.86)
+        .setAlpha(0.42)
+        .setTint(color);
+      this.tweens.add({
+        targets: ghost,
+        alpha: 0,
+        scale: grow * 0.5,
+        duration: 170,
+        onComplete: () => release(ghost)
+      });
+      return;
+    }
+
+    // 子弹 and 能量: a dot that shrinks away behind the shot; the energy one
+    // starts wider so the trail reads as a beam.
+    const dot = this.add
+      .circle(
+        bullet.x,
+        bullet.y,
+        (style === 'energy' ? 5 : 3) * grow,
+        color,
+        style === 'energy' ? 0.5 : 0.45
+      )
+      .setDepth(6);
+    this.tweens.add({
+      targets: dot,
+      scale: 0.35,
+      alpha: 0,
+      duration: style === 'energy' ? 220 : 150,
+      onComplete: () => release(dot)
+    });
   }
 
   /// Turns a bullet around at the arena edge and makes the next leg hurt more.
@@ -2541,6 +2721,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     Sfx.shoot('blade', panFor(this.player.x, this.layout.width));
+    this.muzzleFlash(stats, angle);
   }
 
   updateBoomerangs(delta) {
@@ -3260,12 +3441,41 @@ export class GameScene extends Phaser.Scene {
 
     this.damageEnemy(enemy, damage, bullet.getData('element') || null);
 
+    // 命中: every shot throws a little colour from the gun that fired it, and a
+    // critical one flashes gold with a ring of sparks, so a hit reads at a
+    // glance even in a crowded fight.
+    const shotStyle = bullet.getData('style') || 'bullet';
+    const shotColor = bullet.getData('color') || 0xfff3d6;
+    if (crit) {
+      const ring = this.add
+        .circle(enemy.x, enemy.y, 10, 0xffd166, 0.3)
+        .setDepth(8);
+      ring.setStrokeStyle(2, 0xffe27a, 0.85);
+      this.tweens.add({
+        targets: ring,
+        scale: 2.4,
+        alpha: 0,
+        duration: 230,
+        onComplete: () => ring.destroy()
+      });
+      this.spawnBurst(enemy.x, enemy.y, 0xffd166, 6);
+    } else if (shotStyle !== 'explosive') {
+      this.spawnBurst(enemy.x, enemy.y, shotColor, 3);
+    }
+
     const tex = bullet.texture && bullet.texture.key;
+    const element = bullet.getData('element') || null;
     if (tex === 'ice') playFx(this, enemy.x, enemy.y, 'fx-ice', 1.1);
     else if (tex === 'beam' || tex === 'evo') playFx(this, enemy.x, enemy.y, 'fx-thunder', 1);
     else if (tex === 'spike') playFx(this, enemy.x, enemy.y, 'fx-plant', 1);
     else if (tex === 'disc' || tex === 'dart' || tex === 'lance' || tex === 'slug') {
       playFx(this, enemy.x, enemy.y, 'fx-slash', 0.9, Math.random() * 6.28);
+    } else if (element === 'burn') {
+      playFx(this, enemy.x, enemy.y - 4, 'fx-fire', 0.9);
+    } else if (element === 'frost') {
+      playFx(this, enemy.x, enemy.y, 'fx-ice', 0.9);
+    } else if (element === 'poison') {
+      playFx(this, enemy.x, enemy.y, 'fx-plant', 0.9);
     }
 
     // A rocket bursts on impact and catches everything standing nearby.
