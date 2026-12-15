@@ -143,6 +143,8 @@ export class GameScene extends Phaser.Scene {
   init(data) {
     // 每日挑战: the day this run belongs to, or null for an ordinary run.
     this.dailyDate = data && data.daily ? data.daily : null;
+    // 初始武器: the starter picked before the run; its school pulls the shop.
+    this.starterKey = data && data.starterKey ? data.starterKey : 'blaster';
   }
 
   create() {
@@ -168,6 +170,9 @@ export class GameScene extends Phaser.Scene {
 
     const saved = loadProgress();
     this.character = getCharacter(saved.character);
+    // 初始武器: the starter's school is the one the shop shelf leans towards.
+    if (!WEAPONS[this.starterKey]) this.starterKey = 'blaster';
+    this.starterSchool = WEAPONS[this.starterKey].school || null;
 
     this.difficulty = difficultyFor(saved.difficulty);
 
@@ -264,10 +269,7 @@ export class GameScene extends Phaser.Scene {
       damage: this.character.damage * this.meta.damage,
       fireInterval: this.character.fireInterval,
       projectiles: 1,
-      weapons: [
-        { key: 'blaster', level: 1, rarity: 'common' },
-        { key: 'smg', level: 1, rarity: 'common' }
-      ],
+      weapons: [{ key: this.starterKey, level: 1, rarity: 'common' }],
       range: 300,
       bulletSpeed: 480,
       pickupRadius: 95,
@@ -420,6 +422,9 @@ export class GameScene extends Phaser.Scene {
     this.buildControls();
     this.buildTopBar();
     this.adoptHud([...this.topBarItems, this.dashGfx, this.dashRing, this.dashIcon]);
+    // 初始武器: the starter is on the weapon bar from the first frame.
+    this.drawWeaponSlots();
+    this.drawItemBar();
 
     this.startWave(1);
     this.scene.launch('Hud');
@@ -6651,7 +6656,8 @@ export class GameScene extends Phaser.Scene {
       this.items,
       this.state.weapons,
       this.state.luck || 0,
-      !this.character.noActive
+      !this.character.noActive,
+      this.starterSchool
     );
     const items = fresh.filter((item) => item.kind !== 'weapon');
     const weapons = fresh.filter((item) => item.kind === 'weapon');
@@ -7828,7 +7834,7 @@ export class GameScene extends Phaser.Scene {
     this.scene.stop('GameOver');
     this.scene.stop('Victory');
     if (this.scene.isPaused()) this.scene.resume();
-    this.scene.restart({ daily: this.dailyDate });
+    this.scene.restart({ daily: this.dailyDate, starterKey: this.starterKey });
   }
 
   goToTitle() {

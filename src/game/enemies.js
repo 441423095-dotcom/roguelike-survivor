@@ -595,12 +595,12 @@ export function isEndlessWave(wave) {
   return wave > ENDLESS_FROM;
 }
 
-/// How long a wave lasts, in seconds: one minute at the start and a little
-/// longer every wave, up to ninety seconds — the step between two bosses is
-/// where the run breathes, so every wave keeps that same 60–90s shape.
+/// How long a wave lasts, in seconds, on Brotato's clock: twenty seconds at the
+/// start and five more every wave, up to two minutes. Early waves are a quick
+/// scrap; the late ones turn into a long hold.
 export function waveDuration(wave) {
   const w = Math.max(1, wave);
-  return Math.min(90, 60 + (w - 1) * 1.6);
+  return Math.min(120, 20 + (w - 1) * 5);
 }
 
 /// The whole curve in one place, so the late run cannot drift out of control:

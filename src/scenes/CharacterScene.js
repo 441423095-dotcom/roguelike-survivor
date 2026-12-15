@@ -353,7 +353,7 @@ export class CharacterScene extends Phaser.Scene {
   startRun() {
     haptic('tick');
     // An ordinary run, never a daily one: the daily's data is cleared here.
-    this.scene.start('Game', { daily: null });
+    this.scene.start('Starter', { daily: null });
   }
 
   back() {

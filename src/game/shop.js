@@ -37,6 +37,9 @@ function roundPrice(value) {
 
 const BUILD_BOOST = 1.8;
 const PARTNER_BOOST = 2.4;
+// 初始武器流派: the shelf leans hardest towards the school the starter gun
+// belongs to; luck tilts it further, so a lucky run gathers its school faster.
+const STARTER_BOOST = 3.2;
 
 // Which piece finishes which build, both ways: owning either half helps the
 // other. 宠物项圈 -> 自爆小飞机, 狂战士之血 -> 荆棘刺甲, and so on.
@@ -56,7 +59,7 @@ const EMPTY_PROFILE = { tags: {}, partners: [] };
 /// What this run is already building, read from the items it owns and the guns
 /// it carries. Each tagged piece adds weight to its own archetype; each piece
 /// with a partner puts that partner on a short list that gets a bigger push.
-export function buildProfile(owned, loadout) {
+export function buildProfile(owned, loadout, starterSchool = null, luck = 0) {
   const stacks = owned || {};
   const tags = {};
   const partners = [];
@@ -84,7 +87,7 @@ export function buildProfile(owned, loadout) {
     note(WEAPONS[slot.key] || slot.def);
   }
 
-  return { tags, partners };
+  return { tags, partners, starter: starterSchool || null, luck: luck || 0 };
 }
 
 /// How heavily one shelf entry is weighted for this run. Untagged cards, and
@@ -93,7 +96,12 @@ function buildWeight(def, profile) {
   if (!def || !profile) return 1;
 
   let weight = 1;
-  if (def.build && profile.tags[def.build]) weight *= BUILD_BOOST;
+  if (def.school && profile.starter && def.school === profile.starter) {
+    const luck = Math.min(1.6, (profile.luck || 0) * 0.08);
+    weight *= STARTER_BOOST + luck;
+  } else if (def.school && profile.tags[def.school]) {
+    weight *= BUILD_BOOST;
+  }
   if (profile.partners.indexOf(def.key) !== -1) weight *= PARTNER_BOOST;
 
   return weight;
@@ -265,14 +273,22 @@ function rollWeapon(
 /// carried weapons, so nothing at its cap or impossible to take is offered. The
 /// trinkets come first and the weapons after them, which is the order the shop
 /// draws them in: items on the top shelf, weapons below them.
-export function rollShopItems(wave, owned, loadout, luck = 0, allowActive = true) {
+export function rollShopItems(
+  wave,
+  owned,
+  loadout,
+  luck = 0,
+  allowActive = true,
+  starterSchool = null
+) {
   const stacks = owned || {};
   const discount = shopDiscount(stacks);
   // 幸运 tilts the shelf's quality, but never far enough to unlock a tier the
   // wave has not reached yet.
   const quality = qualityForWave(wave, luck);
-  // What the player is already building: this is what tilts the shelf.
-  const profile = buildProfile(stacks, loadout);
+  // What the player is already building: this is what tilts the shelf, with the
+  // starter gun's school pulling hardest and luck pulling it further.
+  const profile = buildProfile(stacks, loadout, starterSchool, luck);
 
   const weapons = [];
   for (let i = 0; i < WEAPON_OFFERS; i++) {

@@ -288,7 +288,7 @@ export class DailyScene extends Phaser.Scene {
 
   startChallenge() {
     haptic('tick');
-    this.scene.start('Game', { daily: dayKey() });
+    this.scene.start('Starter', { daily: dayKey() });
   }
 
   /// 查看成绩: today's result on one small sheet, over the dimmed screen.

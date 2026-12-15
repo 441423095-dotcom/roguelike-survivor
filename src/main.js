@@ -5,6 +5,7 @@ import { DPR, applyCameraZoom } from './ui/view.js';
 import { BootScene } from './scenes/BootScene.js';
 import { TitleScene } from './scenes/TitleScene.js';
 import { CharacterScene } from './scenes/CharacterScene.js';
+import { StarterScene } from './scenes/StarterScene.js';
 import { DifficultyScene } from './scenes/DifficultyScene.js';
 import { DailyScene } from './scenes/DailyScene.js';
 import { AchievementScene } from './scenes/AchievementScene.js';
@@ -94,6 +95,7 @@ function startGame() {
         BootScene,
         TitleScene,
         CharacterScene,
+        StarterScene,
         DifficultyScene,
         DailyScene,
         AchievementScene,

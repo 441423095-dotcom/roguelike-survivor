@@ -420,6 +420,10 @@ export const WEAPONS = {
 
 export const WEAPON_KEYS = Object.keys(WEAPONS);
 
+// 初始武器: the six starters a run can open with — one for each school, so the
+// first pick sets the school the shelf will lean towards.
+export const STARTER_WEAPONS = ['blaster', 'rocket', 'frost', 'staff', 'venom', 'laser'];
+
 // A merged gun takes its name, icon and school from the pair that made it.
 const EVOLUTIONS = {
   'blaster+shotgun': {
