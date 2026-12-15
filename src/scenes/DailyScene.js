@@ -84,7 +84,15 @@ export class DailyScene extends Phaser.Scene {
     const ruleH = Math.max(64, Math.round(Math.min(104 * s, H * 0.15)));
     const statH = Math.max(62, Math.round(Math.min(98 * s, H * 0.14)));
     const blockH = ruleH + gap + statH;
-    const blockTop = Math.max(titleY + 50 * s, (H - blockH) / 2 - 24 * s);
+
+    // The cards sit in the middle of the room between the date and the way in,
+    // so the screen reads as one balanced column instead of a top-heavy stack.
+    const mainH = Math.round(46 * s);
+    const mainY = H - 52 * s - 54 * s;
+    const roomTop = titleY + 44 * s;
+    const roomBottom = mainY - mainH / 2 - 12 * s;
+    const blockTop =
+      roomTop + Math.max(0, (roomBottom - roomTop - blockH) / 2);
 
     this.buildRuleCard(rule, W / 2, blockTop, cardW, ruleH, s);
 

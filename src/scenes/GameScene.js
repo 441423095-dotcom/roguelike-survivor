@@ -5915,7 +5915,13 @@ export class GameScene extends Phaser.Scene {
     const width = Math.min(field.width - 48, 340 * s);
     const height = Math.round(42 * s);
     const cx = field.centerX;
-    const y = field.height * 0.17 + index * (height + 8);
+    // The banner hangs under the top bars — the clock, the boss bar and the
+    // chain line — instead of over the clock, so nothing lands on anything.
+    const y =
+      (this.safeTop || field.height * 0.2) +
+      Math.round(56 * s) +
+      height / 2 +
+      index * (height + 8);
 
     const bg = this.add.graphics().setDepth(40).setAlpha(0);
     bg.fillStyle(0x2a2413, 0.97);

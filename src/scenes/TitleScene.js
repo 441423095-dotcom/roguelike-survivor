@@ -65,56 +65,41 @@ export class TitleScene extends Phaser.Scene {
 
     this.buildBackdrop(W, H);
 
-    const titleY = H * 0.235;
-    this.buildTitle(W, H, s, titleY);
+    // Everything is stacked top to bottom in one column: the wordmark and its
+    // story, the squad, the way in, the two rows of side doors and the records.
+    // Each block is placed under the one before it, never on a fixed fraction
+    // of the panel, so a shorter screen can never drop one row onto another.
+    const titleY = H * 0.195;
+    const size = Math.round(Math.min(W * 0.125, 50 * s));
+    const storyBottom = this.buildTitle(W, H, s, titleY, size);
 
-    // The squad, standing between the story and the way in.
-    this.buildRoster(W, H, s, H * 0.472);
+    const rosterSize = Math.min(50 * s, H * 0.058);
+    const rosterTop = Math.max(storyBottom + 10 * s, H * 0.42);
+    this.buildRoster(W, H, s, rosterTop, rosterSize);
 
     const btnW = Math.min(W - 84, 272 * s);
-    const btnH = Math.round(60 * s);
-    const btnY = H * 0.6;
+    const btnH = Math.round(52 * s);
+    const ringPad = Math.round(14 * s);
+    const btnY = Math.max(
+      H * 0.575,
+      rosterTop + rosterSize * 1.15 + 6 * s + 8 * s + ringPad + btnH / 2
+    );
     this.buildStart(W, H, s, btnY, btnW, btnH);
 
-    // The neon frame around the start button needs room to breathe above the
-    // secondary row.
-    const secY = btnY + btnH / 2 + 46 * s;
+    const secH = Math.round(38 * s);
+    const secY = btnY + btnH / 2 + ringPad + 8 * s + secH / 2;
     this.buildSecondary(W, H, s, secY);
 
-    // Star dust is spent here, never inside a run, and the daily challenge
-    // sits right beside the shop it shares its row with.
-    const sideGap = Math.round(10 * s);
-    const sideW = Math.min((W - 84 - sideGap) / 2, 168 * s);
-    const sideY = secY + Math.round(48 * s);
-    const sideH = Math.round(34 * s);
+    const sideH = Math.round(32 * s);
+    const sideY = secY + secH / 2 + 8 * s + sideH / 2;
+    this.buildSide(W, H, s, sideY, sideH);
 
-    makeButton(this, {
-      x: W / 2 - sideW / 2 - sideGap / 2,
-      y: sideY,
-      width: sideW,
-      height: sideH,
-      icon: 'sparkles',
-      label: `忍具商店 · ${loadMeta().shards}`,
-      fontSize: Math.round(12 * s),
-      accent: 0xffd166,
-      depth: 3,
-      onPress: () => this.openMetaShop()
-    });
-
-    makeButton(this, {
-      x: W / 2 + sideW / 2 + sideGap / 2,
-      y: sideY,
-      width: sideW,
-      height: sideH,
-      icon: 'calendar',
-      label: '每日挑战',
-      fontSize: Math.round(12 * s),
-      accent: 0x39e6cd,
-      depth: 3,
-      onPress: () => this.openDaily()
-    });
-
-    this.buildRecords(W, H, s, H * 0.845);
+    const recordsH = Math.round(50 * s);
+    const recordsY = Math.max(
+      H * 0.83,
+      sideY + sideH / 2 + 8 * s + recordsH / 2
+    );
+    this.buildRecords(W, H, s, recordsY);
     this.buildVersion(W, H, s);
 
     sharpenText(this);
@@ -148,9 +133,7 @@ export class TitleScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------- title
 
-  buildTitle(W, H, s, titleY) {
-    const size = Math.round(Math.min(W * 0.135, 54 * s));
-
+  buildTitle(W, H, s, titleY, size) {
     const glow = this.add
       .text(W / 2, titleY, GAME_TITLE, {
         fontFamily: FONT,
@@ -201,13 +184,13 @@ export class TitleScene extends Phaser.Scene {
 
     // The story sits under the wordmark, on a soft scrim so it stays readable
     // whatever is behind it.
-    const storyTop = titleY + size * 1.02;
+    const storyTop = titleY + size * 1.06;
     const storyW = Math.min(W - 56, 330 * s);
 
     this.add
       .text(W / 2, storyTop, STORY_KICKER, {
         fontFamily: FONT,
-        fontSize: `${Math.round(12.5 * s)}px`,
+        fontSize: `${Math.round(12 * s)}px`,
         color: COLORS.accentHex,
         fontStyle: 'bold'
       })
@@ -215,40 +198,46 @@ export class TitleScene extends Phaser.Scene {
       .setDepth(2);
 
     const story = this.add
-      .text(W / 2, storyTop + 20 * s, STORY_TEXT, {
+      .text(W / 2, storyTop + 16 * s, STORY_TEXT, {
         fontFamily: FONT,
-        fontSize: `${Math.round(12.5 * s)}px`,
+        fontSize: `${Math.round(12 * s)}px`,
         color: '#dcc9a0',
         align: 'center',
         wordWrap: { width: storyW, useAdvancedWrap: true },
-        lineSpacing: Math.round(5 * s)
+        lineSpacing: Math.round(4 * s)
       })
       .setOrigin(0.5, 0)
       .setDepth(2);
 
+    const scrimPad = Math.round(14 * s);
     this.add
       .rectangle(
         W / 2,
         story.y + story.height / 2,
         storyW + 34 * s,
-        story.height + 44 * s,
+        story.height + scrimPad * 2,
         0x1d130b,
         0.42
       )
       .setDepth(1);
+
+    // Where the story ends, so the column below can start under it.
+    return story.y + story.height + scrimPad;
   }
 
   // ------------------------------------------------------------------ roster
 
   /// A few of the game's own heroes on a neon baseline, each holding a gun: the
-  /// title screen shows what a run actually looks like.
-  buildRoster(W, H, s, cy) {
+  /// title screen shows what a run actually looks like. `top` is the top of the
+  /// row and `size` the width of one hero, so the column above and below can
+  /// measure the row exactly.
+  buildRoster(W, H, s, top, size) {
     const squad = CHARACTERS.slice(0, 4);
-    const size = Math.min(66 * s, H * 0.072);
     const gap = Math.min((W - 72) / squad.length, size * 1.45);
     const span = gap * (squad.length - 1);
     const startX = W / 2 - span / 2;
     const edge = size * 0.62;
+    const cy = top + size / 2 + 6 * s;
 
     const base = this.add.graphics().setDepth(0);
     base.lineStyle(2, 0xc8402a, 0.22);
@@ -378,7 +367,7 @@ export class TitleScene extends Phaser.Scene {
   buildSecondary(W, H, s, y) {
     const gap = 12 * s;
     const width = Math.min((W - 60 - gap) / 2, 152 * s);
-    const height = Math.round(42 * s);
+    const height = Math.round(38 * s);
 
     makeButton(this, {
       x: W / 2 - width / 2 - gap / 2,
@@ -404,6 +393,39 @@ export class TitleScene extends Phaser.Scene {
       accent: 0xffd166,
       depth: 3,
       onPress: () => this.openCompendium()
+    });
+  }
+
+  /// Star dust is spent here, never inside a run, and the daily challenge
+  /// sits beside the shop it shares its row with.
+  buildSide(W, H, s, y, height) {
+    const gap = Math.round(10 * s);
+    const width = Math.min((W - 84 - gap) / 2, 168 * s);
+
+    makeButton(this, {
+      x: W / 2 - width / 2 - gap / 2,
+      y,
+      width,
+      height,
+      icon: 'sparkles',
+      label: `忍具商店 · ${loadMeta().shards}`,
+      fontSize: Math.round(12 * s),
+      accent: 0xffd166,
+      depth: 3,
+      onPress: () => this.openMetaShop()
+    });
+
+    makeButton(this, {
+      x: W / 2 + width / 2 + gap / 2,
+      y,
+      width,
+      height,
+      icon: 'calendar',
+      label: '每日挑战',
+      fontSize: Math.round(12 * s),
+      accent: 0x39e6cd,
+      depth: 3,
+      onPress: () => this.openDaily()
     });
   }
 

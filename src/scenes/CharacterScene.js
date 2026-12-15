@@ -66,48 +66,53 @@ export class CharacterScene extends Phaser.Scene {
 
     this.add.rectangle(W / 2, H / 2, W, H, 0x1d130b, 0.9).setDepth(1);
 
-    const titleY = Math.max(40 * s, H * 0.07);
+    const titleY = Math.max(30 * s, H * 0.055);
 
     this.add
       .text(W / 2, titleY, '选择角色', {
         fontFamily: FONT,
-        fontSize: `${Math.round(23 * s)}px`,
+        fontSize: `${Math.round(21 * s)}px`,
         color: COLORS.ink,
         fontStyle: 'bold'
       })
       .setOrigin(0.5)
       .setDepth(2);
 
-    this.add
-      .text(W / 2, titleY + 24 * s, '五位角色，五套专属技能，选好再出发', {
+    // The line under the title belongs to the selected character: its own
+    // sentence lives up here, so every card keeps three short lines and all
+    // five of them fit on the panel without touching.
+    this.subtitle = this.add
+      .text(W / 2, titleY + 20 * s, '', {
         fontFamily: FONT,
-        fontSize: `${Math.round(11.5 * s)}px`,
-        color: COLORS.dim
+        fontSize: `${Math.round(11 * s)}px`,
+        color: COLORS.dim,
+        align: 'center'
       })
-      .setOrigin(0.5)
+      .setOrigin(0.5, 0)
       .setDepth(2);
 
     makeButton(this, {
       x: 34 * s + 12,
       y: titleY,
-      width: Math.round(46 * s),
-      height: Math.round(36 * s),
+      width: Math.round(44 * s),
+      height: Math.round(34 * s),
       icon: 'chevron-left',
       accent: 0xc8402a,
       depth: 2,
       onPress: () => this.back()
     });
 
-    const gap = Math.round(8 * s);
-    const top = titleY + 46 * s;
-    const bottom = H - 92 * s;
+    const btnH = Math.round(44 * s);
+    const btnY = H - 44 * s;
+    const gap = Math.round(6 * s);
+    const top = titleY + 42 * s;
+    // The cards stop above the 出发 button with a little air to spare.
+    const bottom = btnY - btnH / 2 - 10 * s;
     const count = CHARACTERS.length;
-    const avail = Math.max(200, bottom - top);
-    // Tall enough for four lines: name, numbers, the highlighted skill, a note.
-    const cardH = Math.max(
-      92,
-      Math.min(122 * s, (avail - gap * (count - 1)) / count)
-    );
+    const avail = Math.max(160, bottom - top);
+    // The height is shared out evenly between the five cards, so the last one
+    // can never slide under the button.
+    const cardH = Math.max(64, (avail - gap * (count - 1)) / count);
     const groupH = cardH * count + gap * (count - 1);
     const startY = top + Math.max(0, (avail - groupH) / 2);
     const cardW = Math.min(W - 32, 430 * s);
@@ -117,19 +122,28 @@ export class CharacterScene extends Phaser.Scene {
       this.buildCard(character, W / 2, cy, cardW, cardH, s);
     });
 
+    this.paintSubtitle();
+
     makeButton(this, {
       x: W / 2,
-      y: H - 54 * s,
+      y: btnY,
       width: Math.min(W - 60, 240 * s),
-      height: Math.round(48 * s),
+      height: btnH,
       icon: 'play',
       label: '出发',
-      fontSize: Math.round(17 * s),
+      fontSize: Math.round(16 * s),
       depth: 3,
       onPress: () => this.startRun()
     });
 
     sharpenText(this);
+  }
+
+  /// The selected character's own sentence, under the title.
+  paintSubtitle() {
+    if (!this.subtitle) return;
+    const selected = getCharacter(this.progress.character);
+    this.subtitle.setText(selected.desc || '');
   }
 
   buildCard(character, cx, cy, w, h, s) {
@@ -161,10 +175,16 @@ export class CharacterScene extends Phaser.Scene {
     const textW = Math.max(80, cx + w / 2 - 40 * s - textX);
     const top = cy - h / 2;
 
+    // Three lines per card: the name, the numbers, the exclusive skill. The
+    // rows sit at fixed offsets from the top of the card instead of fractions
+    // of its height, so the skill can wrap to two lines without landing on
+    // anything below it.
+    const nameY = top + 16 * s;
+
     const name = this.add
-      .text(textX, top + Math.max(16 * s, h * 0.16), character.name, {
+      .text(textX, nameY, character.name, {
         fontFamily: FONT,
-        fontSize: `${Math.round(16 * s)}px`,
+        fontSize: `${Math.round(15 * s)}px`,
         color: COLORS.ink,
         fontStyle: 'bold'
       })
@@ -172,7 +192,7 @@ export class CharacterScene extends Phaser.Scene {
       .setDepth(3);
 
     const tagline = this.add
-      .text(name.x + name.width + 8 * s, name.y, character.tagline, {
+      .text(name.x + name.width + 8 * s, nameY, character.tagline, {
         fontFamily: FONT,
         fontSize: `${Math.round(10.5 * s)}px`,
         color: hexOf(character.color),
@@ -181,19 +201,33 @@ export class CharacterScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(3);
 
+    // A locked card says how it is earned on the name's own row, just before
+    // the lock, so the card keeps the same three lines as an unlocked one.
+    const unlock =
+      character.unlock && !this.characterUnlocked(character)
+        ? this.add
+            .text(cx + w / 2 - 36 * s, nameY, character.unlock.text, {
+              fontFamily: FONT,
+              fontSize: `${Math.round(10 * s)}px`,
+              color: COLORS.goldHex,
+              fontStyle: 'bold'
+            })
+            .setOrigin(1, 0.5)
+            .setDepth(3)
+        : null;
+
     const stats = this.add
-      .text(textX, top + h * 0.4, this.statLine(character), {
+      .text(textX, top + 32 * s, this.statLine(character), {
         fontFamily: FONT,
-        fontSize: `${Math.round(10.5 * s)}px`,
-        color: COLORS.dim,
-        wordWrap: { width: textW }
+        fontSize: `${Math.round(10 * s)}px`,
+        color: COLORS.dim
       })
       .setOrigin(0, 0.5)
       .setDepth(3);
 
     // The exclusive skill, the reason to pick this character: a cyan tag with
-    // the name and rule in gold underneath it.
-    const skillY = top + h * 0.54;
+    // the name and rule in gold beside it, two lines at most.
+    const skillY = top + 43 * s;
     const skillLabel = this.add
       .text(textX, skillY, '专属', {
         fontFamily: FONT,
@@ -207,11 +241,11 @@ export class CharacterScene extends Phaser.Scene {
     const skillText = this.add
       .text(
         textX + skillLabel.width + 6 * s,
-        skillY - 1 * s,
+        skillY,
         `${character.skill.name}：${character.skill.text}`,
         {
           fontFamily: FONT,
-          fontSize: `${Math.round(10.5 * s)}px`,
+          fontSize: `${Math.round(10 * s)}px`,
           color: '#ffe27a',
           fontStyle: 'bold',
           wordWrap: { width: textW - skillLabel.width - 6 * s },
@@ -222,21 +256,6 @@ export class CharacterScene extends Phaser.Scene {
       .setDepth(3);
     if (typeof skillText.setMaxLines === 'function') skillText.setMaxLines(2);
 
-    const note = this.add
-      .text(
-        textX,
-        top + h * 0.86,
-        character.unlock ? character.unlock.text : character.desc,
-        {
-          fontFamily: FONT,
-          fontSize: `${Math.round(10.5 * s)}px`,
-          color: COLORS.goldHex,
-          wordWrap: { width: textW }
-        }
-      )
-      .setOrigin(0, 0.5)
-      .setDepth(3);
-
     const lockIcon = this.add
       .image(cx + w / 2 - 20 * s, cy, 'icon-lock')
       .setDisplaySize(16 * s, 16 * s)
@@ -244,9 +263,9 @@ export class CharacterScene extends Phaser.Scene {
       .setDepth(3);
 
     const chosen = this.add
-      .text(cx + w / 2 - 14 * s, top + Math.max(16 * s, h * 0.16), '已选', {
+      .text(cx + w / 2 - 14 * s, nameY, '已选', {
         fontFamily: FONT,
-        fontSize: `${Math.round(12 * s)}px`,
+        fontSize: `${Math.round(11 * s)}px`,
         color: COLORS.accentHex,
         fontStyle: 'bold'
       })
@@ -286,7 +305,7 @@ export class CharacterScene extends Phaser.Scene {
       stats.setColor(unlocked ? COLORS.dim : '#8a7a5c');
       skillLabel.setColor(unlocked ? COLORS.accentHex : '#4f6a70');
       skillText.setColor(unlocked ? '#ffe27a' : '#8a7a44');
-      note.setColor(unlocked ? COLORS.dim : COLORS.goldHex);
+      if (unlock) unlock.setVisible(!unlocked);
       lockIcon.setVisible(!unlocked);
       chosen.setVisible(selected);
     };
@@ -323,6 +342,7 @@ export class CharacterScene extends Phaser.Scene {
     this.progress = selectCharacter(key);
     haptic('tick');
     for (const ref of this.refs) ref.paint();
+    this.paintSubtitle();
   }
 
   startRun() {
