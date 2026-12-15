@@ -10,6 +10,7 @@
 // stored twice.
 
 import { rarityBonus } from './rarities.js';
+import { elementFor } from './elements.js';
 
 export const WEAPON_SLOTS = 5;
 
@@ -172,7 +173,8 @@ export const WEAPONS = {
     texture: 'spike',
     color: 0x7fe36b,
     style: 'bullet',
-    note: '双发 5 伤害毒针，附带减速',
+    element: 'poison',
+    note: '双发 5 伤害毒针，附带减速，每根针都叠一层中毒',
     interval: 420,
     damage: 5,
     speed: 520,
@@ -282,7 +284,8 @@ export const WEAPONS = {
     color: 0x9be564,
     style: 'bullet',
     behaviour: 'puddle',
-    note: '脚边留一大滩毒液，踩上去每次掉 7 点血',
+    element: 'poison',
+    note: '脚边留一大滩毒液，踩上去每次掉 7 点血，并叠一层中毒',
     interval: 2200,
     damage: 7,
     speed: 0,
@@ -495,6 +498,9 @@ export function weaponStats(slot, state) {
     pierce: (def.pierce || 0) + (level >= 3 ? 1 : 0) + rarity.pierce,
     slow: def.slow || 0,
     splash: (def.splash || 0) + (state.splashBonus || 0) + rarity.splash,
+    // 元素: whatever this gun's shots carry. Explosive guns light fires, energy
+    // guns freeze, and a few weapons (毒针枪, 毒液蘑菇) poison instead.
+    element: elementFor(def, state),
     behaviour: def.behaviour || 'gun'
   };
 }

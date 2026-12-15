@@ -385,6 +385,34 @@ export const Sfx = {
     });
   },
 
+  /// 蒸汽爆发: fire landing on ice. A hiss of scalded air over a soft low bloom,
+  /// with a little air escaping at the front.
+  steam(pan = 0) {
+    if (!A.ctx || clock() - (A.steamAt || 0) < 0.08) return;
+    A.steamAt = clock();
+
+    noise({
+      dur: 0.34,
+      vol: 0.085,
+      filter: 2600,
+      slide: 700,
+      type: 'bandpass',
+      pan
+    });
+    noise({ dur: 0.2, vol: 0.038, filter: 900, slide: 300, pan, at: 0.04 });
+    tone({ freq: 320, to: 140, type: 'sine', dur: 0.26, vol: 0.05, pan });
+  },
+
+  /// The third frost layer pinning an enemy: a short crystal tick, quiet enough
+  /// to be heard under a wall of gunfire.
+  freeze(pan = 0) {
+    if (!A.ctx || clock() - (A.freezeAt || 0) < 0.12) return;
+    A.freezeAt = clock();
+
+    tone({ freq: 2200, to: 1180, type: 'sine', dur: 0.13, vol: 0.028, pan });
+    noise({ dur: 0.1, vol: 0.022, filter: 5200, type: 'highpass', pan });
+  },
+
   heal() {
     tone({ freq: 660, type: 'sine', dur: 0.18, vol: 0.07 });
     tone({ freq: 990, type: 'sine', dur: 0.22, vol: 0.05, at: 0.12 });

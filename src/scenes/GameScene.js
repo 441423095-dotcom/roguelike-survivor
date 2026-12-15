@@ -22,6 +22,7 @@ import {
   shopDiscount
 } from '../game/passives.js';
 import { Sfx, setMusicTrack, duckMusic, panFor } from '../game/audio.js';
+import { ELEMENTS, summonElement } from '../game/elements.js';
 import { xpForLevel, coinBudgetForWave } from '../game/loot.js';
 import { rarityColor, rarityFor } from '../game/rarities.js';
 import { nextRarity, mergeCost, rollChestRarity, weaponLevel, weaponName } from '../game/rarities.js';
@@ -187,6 +188,9 @@ export class GameScene extends Phaser.Scene {
       weaponSynergy: 0,
       splashBonus: 0,
       slowBonus: 0,
+      // 元素改写: items that repaint a whole weapon style with another element,
+      // keyed by style ('bullet', 'energy', 'explosive', 'blade').
+      elementOverride: {},
       chainKill: 0,
       runTime: 0
     };
@@ -1200,6 +1204,8 @@ export class GameScene extends Phaser.Scene {
       bullet.setData('damage', stats.damage * (this.tempo || 1));
       bullet.setData('pierce', (stats.pierce || 0) + this.state.pierceBonus);
       bullet.setData('slow', stats.slow || 0);
+      // 元素: what this gun's hits carry, decided by its style or its own def.
+      bullet.setData('element', stats.element || null);
       bullet.setData('splash', stats.splash || 0);
       bullet.setData('hits', []);
       bullet.setData('age', 0);
@@ -1284,7 +1290,7 @@ export class GameScene extends Phaser.Scene {
     for (const enemy of this.enemies.getChildren()) {
       if (!enemy.active) continue;
       if (Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y) > radius) continue;
-      this.damageEnemy(enemy, stats.damage);
+      this.damageEnemy(enemy, stats.damage, summonElement('plane'));
     }
 
     Sfx.mine(panFor(x, this.layout.width));
@@ -1305,6 +1311,11 @@ export class GameScene extends Phaser.Scene {
         enemy.clearTint();
       }
 
+      // 元素状态: burns bite, layers fall off, and the glyphs over its head
+      // follow along. A tick can be the hit that kills, so re-check afterwards.
+      this.updateElementState(enemy);
+      if (!enemy.active) continue;
+
       // A pan hit or a cactus throw lets the enemy fly for a moment before its
       // own chase resumes.
       const knockUntil = enemy.getData('knockUntil') || 0;
@@ -1319,8 +1330,21 @@ export class GameScene extends Phaser.Scene {
 
       const angle = Math.atan2(py - enemy.y, px - enemy.x);
       const dist = Math.hypot(px - enemy.x, py - enemy.y);
+
+      // 冻结: three frost marks in a row pin the enemy where it stands.
+      if ((enemy.getData('frozenUntil') || 0) > this.time.now) {
+        enemy.body.velocity.set(0, 0);
+        const frozenAura = enemy.getData('aura');
+        if (frozenAura) frozenAura.setPosition(enemy.x, enemy.y);
+        continue;
+      }
+
       const slowed = (enemy.getData('slowUntil') || 0) > this.time.now;
-      const speed = (enemy.getData('speed') || 60) * (slowed ? 0.6 : 1);
+      let speed = (enemy.getData('speed') || 60) * (slowed ? 0.6 : 1);
+      // 冰冻: chilled enemies walk at 40% of their pace.
+      if ((enemy.getData('frostUntil') || 0) > this.time.now) {
+        speed *= ELEMENTS.frost.slow;
+      }
 
       // Enemies standing on top of the player turn see-through, so she is never
       // lost in the crowd.
@@ -1480,7 +1504,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     const angle = Math.atan2(this.player.y - boss.y, this.player.x - boss.x);
-    const speed = boss.getData('speed') || 52;
+    const speed = (boss.getData('speed') || 52) * this.chillFactor(boss);
     boss.body.velocity.set(Math.cos(angle) * speed, Math.sin(angle) * speed);
 
     const timer = (boss.getData('actionTimer') || 0) - delta;
@@ -1550,7 +1574,7 @@ export class GameScene extends Phaser.Scene {
   /// ring — so the only way through is to keep circling it.
   updateBarrageBoss(boss, delta) {
     const angle = Math.atan2(this.player.y - boss.y, this.player.x - boss.x);
-    const speed = boss.getData('speed') || 44;
+    const speed = (boss.getData('speed') || 44) * this.chillFactor(boss);
     boss.body.velocity.set(Math.cos(angle) * speed, Math.sin(angle) * speed);
 
     const timer = (boss.getData('actionTimer') || 0) - delta;
@@ -1757,7 +1781,7 @@ export class GameScene extends Phaser.Scene {
   updateSummonerBoss(boss, delta) {
     const now = this.time.now;
     const angle = Math.atan2(this.player.y - boss.y, this.player.x - boss.x);
-    const speed = boss.getData('speed') || 48;
+    const speed = (boss.getData('speed') || 48) * this.chillFactor(boss);
     boss.body.velocity.set(Math.cos(angle) * speed, Math.sin(angle) * speed);
 
     if (now >= (boss.getData('summonAt') || 0)) {
@@ -2179,7 +2203,7 @@ export class GameScene extends Phaser.Scene {
             ) {
               continue;
             }
-            this.damageEnemy(enemy, hole.damage);
+            this.damageEnemy(enemy, hole.damage, summonElement('blackhole'));
           }
 
           this.tweens.add({
@@ -2253,7 +2277,7 @@ export class GameScene extends Phaser.Scene {
       );
       if (Math.abs(Phaser.Math.Angle.Wrap(angle - base)) > 1.3) continue;
 
-      this.damageEnemy(enemy, stats.damage);
+      this.damageEnemy(enemy, stats.damage, stats.element || null);
       enemy.setData('knockUntil', this.time.now + 420);
       enemy.setData('knockX', Math.cos(angle));
       enemy.setData('knockY', Math.sin(angle));
@@ -2303,7 +2327,7 @@ export class GameScene extends Phaser.Scene {
       });
 
       this.spawnBurst(enemy.x, enemy.y, 0xffee88, 3);
-      this.damageEnemy(enemy, stats.damage);
+      this.damageEnemy(enemy, stats.damage, stats.element || null);
     }
 
     if (count > 0) Sfx.zap();
@@ -2319,6 +2343,8 @@ export class GameScene extends Phaser.Scene {
     this.poisonPools.push({
       sprite: pool,
       damage: stats.damage,
+      // 毒液蘑菇: the pool is poison itself, so standing in it stacks the element.
+      element: stats.element || 'poison',
       until: this.time.now + 6000,
       tickAt: 0
     });
@@ -2368,7 +2394,7 @@ export class GameScene extends Phaser.Scene {
         }
 
         enemy.setData('slowUntil', now + 1200);
-        this.damageEnemy(enemy, pool.damage);
+        this.damageEnemy(enemy, pool.damage, pool.element || null);
       }
     }
   }
@@ -2391,6 +2417,7 @@ export class GameScene extends Phaser.Scene {
     this.cactuses.push({
       sprite,
       damage: stats.damage,
+      element: stats.element || null,
       tickAt: 0,
       until: this.time.now + 12000
     });
@@ -2445,7 +2472,7 @@ export class GameScene extends Phaser.Scene {
         enemy.setData('knockUntil', now + 200);
         enemy.setData('knockX', Math.cos(angle));
         enemy.setData('knockY', Math.sin(angle));
-        this.damageEnemy(enemy, cactus.damage);
+        this.damageEnemy(enemy, cactus.damage, cactus.element || null);
       }
     }
   }
@@ -2474,6 +2501,7 @@ export class GameScene extends Phaser.Scene {
       outLimit: Math.min(stats.range, 240),
       phase: 'out',
       damage: stats.damage,
+      element: stats.element || null,
       reach: 26 * grow,
       hit: new Set()
     });
@@ -2531,7 +2559,7 @@ export class GameScene extends Phaser.Scene {
         }
 
         b.hit.add(enemy);
-        this.damageEnemy(enemy, b.damage);
+        this.damageEnemy(enemy, b.damage, b.element || null);
       }
     }
   }
@@ -2661,6 +2689,7 @@ export class GameScene extends Phaser.Scene {
     bullet.setData('damage', this.state.damage * 0.5 * stacks);
     bullet.setData('pierce', 0);
     bullet.setData('slow', 0);
+    bullet.setData('element', summonElement('turret'));
     bullet.setData('splash', 0);
     bullet.setData('hits', []);
     bullet.setData('age', 0);
@@ -2774,7 +2803,7 @@ export class GameScene extends Phaser.Scene {
         ease: 'Quad.out',
         onComplete: () => {
           if (target.active && this.running) {
-            this.damageEnemy(target, this.state.damage * 0.9);
+            this.damageEnemy(target, this.state.damage * 0.9, summonElement('pet'));
             this.spawnBurst(tx, ty, 0xffd166, 4);
           }
 
@@ -2817,7 +2846,7 @@ export class GameScene extends Phaser.Scene {
       if (Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y) > 22) continue;
 
       orb.readyAt = this.time.now + 260 * (this.state.minionRate || 1);
-      this.damageEnemy(enemy, this.state.damage * 0.5);
+      this.damageEnemy(enemy, this.state.damage * 0.5, summonElement('orb'));
       this.spawnBurst(x, y, 0x8fd8ff, 3);
       break;
     }
@@ -2851,7 +2880,7 @@ export class GameScene extends Phaser.Scene {
       onComplete: () => beam.destroy()
     });
 
-    this.damageEnemy(target, this.state.damage * 0.45);
+    this.damageEnemy(target, this.state.damage * 0.45, summonElement('drone'));
     Sfx.hit(panFor(target.x, this.layout.width));
   }
 
@@ -2916,7 +2945,7 @@ export class GameScene extends Phaser.Scene {
     for (const enemy of this.enemies.getChildren()) {
       if (!enemy.active) continue;
       if (Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y) > radius) continue;
-      this.damageEnemy(enemy, damage);
+      this.damageEnemy(enemy, damage, summonElement('flamer'));
     }
 
     Sfx.flame();
@@ -3025,7 +3054,7 @@ export class GameScene extends Phaser.Scene {
       if (Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y) > radius) continue;
 
       enemy.setData('slowUntil', this.time.now + 3000);
-      this.damageEnemy(enemy, damage);
+      this.damageEnemy(enemy, damage, summonElement('emp'));
     }
 
     Sfx.zap();
@@ -3090,7 +3119,7 @@ export class GameScene extends Phaser.Scene {
       if (dist > radius) continue;
 
       enemy.setData('slowUntil', this.time.now + 1400);
-      this.damageEnemy(enemy, damage);
+      this.damageEnemy(enemy, damage, summonElement('frog'));
     }
 
     haptic('fart');
@@ -3193,7 +3222,7 @@ export class GameScene extends Phaser.Scene {
       enemy.setData('slowUntil', this.time.now + 1200);
     }
 
-    this.damageEnemy(enemy, damage);
+    this.damageEnemy(enemy, damage, bullet.getData('element') || null);
 
     // A rocket bursts on impact and catches everything standing nearby.
     const splash = bullet.getData('splash') || 0;
@@ -3203,7 +3232,9 @@ export class GameScene extends Phaser.Scene {
       for (const other of this.enemies.getChildren()) {
         if (other === enemy || !other.active) continue;
         const d = Phaser.Math.Distance.Between(enemy.x, enemy.y, other.x, other.y);
-        if (d <= splash) this.damageEnemy(other, damage * 0.6);
+        if (d <= splash) {
+          this.damageEnemy(other, damage * 0.6, bullet.getData('element') || null);
+        }
       }
       Sfx.mine(panFor(enemy.x, this.layout.width));
     } else {
@@ -3238,7 +3269,233 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  damageEnemy(enemy, amount) {
+  // -------------------------------------------------------------- elements
+
+  /// One hit laying its element on an enemy. Burn smoulders on a clock, frost
+  /// piles up until the third layer pins its target, poison stacks up and makes
+  /// everything that follows hurt more.
+  applyElement(enemy, key, amount) {
+    if (!key || !enemy || !enemy.active) return;
+
+    const now = this.time.now;
+
+    if (key === 'burn') {
+      const def = ELEMENTS.burn;
+      enemy.setData(
+        'burnUntil',
+        Math.max(enemy.getData('burnUntil') || 0, now + def.duration)
+      );
+      enemy.setData(
+        'burnTick',
+        Math.max(1, amount * def.tickShare)
+      );
+      if (!enemy.getData('burnTickAt')) {
+        enemy.setData('burnTickAt', now + def.tickEvery);
+      }
+    } else if (key === 'frost') {
+      const def = ELEMENTS.frost;
+      const stacks = (enemy.getData('frostStacks') || 0) + 1;
+      enemy.setData('frostUntil', now + def.duration);
+
+      // 首领 never gets pinned: it is too big to hold still, but it still walks
+      // chilled like everything else.
+      const pinned =
+        enemy.getData('behaviour') !== 'boss' && stacks >= def.stacksToFreeze;
+      if (pinned) {
+        enemy.setData('frostStacks', 0);
+        enemy.setData('frozenUntil', now + def.freezeFor);
+        this.spawnBurst(enemy.x, enemy.y, def.color, 5);
+        Sfx.freeze(panFor(enemy.x, this.layout.width));
+      } else if (stacks >= def.stacksToFreeze) {
+        // A boss keeps landing layers without ever being held: the counter
+        // restarts so the next hit can pin it the moment it is small enough.
+        enemy.setData('frostStacks', 0);
+      } else {
+        enemy.setData('frostStacks', stacks);
+      }
+    } else if (key === 'poison') {
+      const def = ELEMENTS.poison;
+      enemy.setData(
+        'poisonStacks',
+        Math.min(def.maxStacks, (enemy.getData('poisonStacks') || 0) + 1)
+      );
+      enemy.setData('poisonUntil', now + def.duration);
+    } else {
+      return;
+    }
+
+    this.refreshStatusIcons(enemy);
+  }
+
+  /// 冰冻 slows a boss too, though it is never pinned outright.
+  chillFactor(enemy) {
+    return (enemy.getData('frostUntil') || 0) > this.time.now
+      ? ELEMENTS.frost.slow
+      : 1;
+  }
+
+  /// Runs once per enemy per frame: burn bites on its own clock, expiring layers
+  /// drop off, and the glyphs over its head are kept in step.
+  updateElementState(enemy) {
+    const now = this.time.now;
+
+    const burnUntil = enemy.getData('burnUntil') || 0;
+    if (burnUntil > 0) {
+      if (now >= burnUntil) {
+        enemy.setData('burnUntil', 0);
+        enemy.setData('burnTickAt', 0);
+      } else if (now >= (enemy.getData('burnTickAt') || 0)) {
+        enemy.setData(
+          'burnTickAt',
+          now + ELEMENTS.burn.tickEvery
+        );
+
+        // Fire on ice flashes to steam: one burst, then the ice is spent.
+        const chilled =
+          (enemy.getData('frostUntil') || 0) > now ||
+          (enemy.getData('frozenUntil') || 0) > now;
+        if (chilled && now >= (enemy.getData('steamAt') || 0)) {
+          enemy.setData('steamAt', now + 1400);
+          this.steamBurst(enemy, enemy.getData('burnTick') || 1);
+          if (!enemy.active) return;
+        }
+
+        this.damageEnemy(enemy, enemy.getData('burnTick') || 1);
+        if (!enemy.active) return;
+      }
+    }
+
+    if ((enemy.getData('frostUntil') || 0) > 0 && now >= enemy.getData('frostUntil')) {
+      enemy.setData('frostUntil', 0);
+      enemy.setData('frostStacks', 0);
+      enemy.setData('frozenUntil', 0);
+    }
+    if ((enemy.getData('frozenUntil') || 0) > 0 && now >= enemy.getData('frozenUntil')) {
+      enemy.setData('frozenUntil', 0);
+    }
+
+    if ((enemy.getData('poisonUntil') || 0) > 0 && now >= enemy.getData('poisonUntil')) {
+      enemy.setData('poisonUntil', 0);
+      enemy.setData('poisonStacks', 0);
+    }
+
+    this.refreshStatusIcons(enemy);
+  }
+
+  /// 蒸汽爆发: fire meeting ice, once, in a small ring around the target.
+  steamBurst(enemy, burnTick) {
+    const x = enemy.x;
+    const y = enemy.y;
+    const radius = 62;
+    const damage = Math.max(3, burnTick * 1.8);
+
+    enemy.setData('frostUntil', 0);
+    enemy.setData('frozenUntil', 0);
+    enemy.setData('frostStacks', 0);
+
+    const puff = this.add.circle(x, y, radius * 0.45, 0xdfefff, 0.34).setDepth(6);
+    puff.setStrokeStyle(2, 0xffffff, 0.5);
+    this.tweens.add({
+      targets: puff,
+      scale: 1.7,
+      alpha: 0,
+      duration: 320,
+      onComplete: () => puff.destroy()
+    });
+
+    this.spawnBurst(x, y, 0xdfefff, 6);
+
+    for (const other of this.enemies.getChildren()) {
+      if (!other.active) continue;
+      if (Phaser.Math.Distance.Between(x, y, other.x, other.y) > radius) continue;
+      this.damageEnemy(other, damage);
+    }
+
+    Sfx.steam(panFor(x, this.layout.width));
+  }
+
+  /// The element glyphs over an enemy's head: a flame, a snowflake and a drop,
+  /// one small picture each. The set is only rebuilt when it actually changes —
+  /// a crowd of seventy would otherwise churn through this every frame.
+  refreshStatusIcons(enemy) {
+    const now = this.time.now;
+    const live = [];
+
+    if ((enemy.getData('burnUntil') || 0) > now) live.push('burn');
+    if (
+      (enemy.getData('frostUntil') || 0) > now ||
+      (enemy.getData('frozenUntil') || 0) > now
+    ) {
+      live.push('frost');
+    }
+    if ((enemy.getData('poisonUntil') || 0) > now) live.push('poison');
+
+    const signature = live.join(',');
+    let icons = enemy.getData('statusIcons');
+
+    if (!icons || enemy.getData('statusSignature') !== signature) {
+      if (!icons) {
+        icons = {};
+        enemy.setData('statusIcons', icons);
+      }
+
+      // Drop whatever is no longer there.
+      for (const key of Object.keys(icons)) {
+        if (live.indexOf(key) === -1) {
+          if (icons[key] && icons[key].active) icons[key].destroy();
+          delete icons[key];
+        }
+      }
+
+      for (const key of live) {
+        if (icons[key] && icons[key].active) continue;
+        icons[key] = this.add
+          .image(enemy.x, enemy.y, `icon-${ELEMENTS[key].icon}`)
+          .setDepth(5)
+          .setScale(0.16)
+          .setTint(ELEMENTS[key].color);
+      }
+
+      enemy.setData('statusSignature', signature);
+    }
+
+    if (live.length === 0) return;
+
+    const top = enemy.y - enemy.displayHeight * 0.5 - 11;
+    for (let i = 0; i < live.length; i++) {
+      const icon = icons[live[i]];
+      if (icon && icon.active) {
+        icon.setPosition(enemy.x + (i - (live.length - 1) / 2) * 13, top);
+      }
+    }
+  }
+
+  /// Fire leaves something behind: a few embers where the corpse fell, so the
+  /// ground remembers what was burning.
+  burnMark(x, y) {
+    for (let i = 0; i < 3; i++) {
+      const ember = this.add
+        .circle(
+          x + Phaser.Math.Between(-8, 8),
+          y + Phaser.Math.Between(-6, 6),
+          2 + Math.random() * 2,
+          0xff9a3f,
+          0.85
+        )
+        .setDepth(2);
+
+      this.tweens.add({
+        targets: ember,
+        y: ember.y - 10 - Math.random() * 8,
+        alpha: 0,
+        scale: 0.4,
+        duration: 620 + Math.random() * 260,
+        onComplete: () => ember.destroy()
+      });
+    }
+  }
+
+  damageEnemy(enemy, amount, element = null) {
     const s = this.state;
 
     if (s.lifesteal > 0) {
@@ -3249,15 +3506,28 @@ export class GameScene extends Phaser.Scene {
     }
 
     // 冷冻剂 pays off against anything already crawling: the frost gun, the
-    // toxin darts, the EMP and the frog's gas all set this up.
-    const slowed = (enemy.getData('slowUntil') || 0) > this.time.now;
+    // toxin darts, the EMP and the frog's gas all set this up, and 冰冻 counts
+    // as a slow too.
+    const slowed =
+      (enemy.getData('slowUntil') || 0) > this.time.now ||
+      (enemy.getData('frostUntil') || 0) > this.time.now ||
+      (enemy.getData('frozenUntil') || 0) > this.time.now;
 
     // 狂战士之血: the lower the health, the harder everything hits.
     const rage =
       s.berserk && s.maxHp > 0
         ? 1 + 0.15 * Math.min(9, Math.floor((1 - s.hp / s.maxHp) * 10))
         : 1;
-    const dealt = (slowed ? amount * (1 + (s.slowBonus || 0)) : amount) * rage;
+
+    // 中毒: every layer makes everything that lands on this one hurt a little
+    // more, whatever the source.
+    const venom =
+      (enemy.getData('poisonUntil') || 0) > this.time.now
+        ? 1 + ELEMENTS.poison.ampPerStack * (enemy.getData('poisonStacks') || 0)
+        : 1;
+
+    const dealt =
+      (slowed ? amount * (1 + (s.slowBonus || 0)) : amount) * rage * venom;
 
     const hp = (enemy.getData('hp') || 1) - dealt;
     if (hp <= 0) {
@@ -3265,6 +3535,11 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     enemy.setData('hp', hp);
+
+    // Whatever element the hit carried stays on the body, once the damage is in
+    // — so a poison layer boosts what comes after it, never its own hit.
+    if (element) this.applyElement(enemy, element, dealt);
+
     enemy.setTint(0xffffff);
 
     if (enemy.getData('aura')) {
@@ -3379,11 +3654,28 @@ export class GameScene extends Phaser.Scene {
     // player every later frame throws and the whole game locks up.
     if (object === this.player) return;
 
+    // 燃烧 leaves embers where the corpse fell, so the ground remembers it.
+    if (
+      object.getData &&
+      (object.getData('burnUntil') || 0) > this.time.now
+    ) {
+      this.burnMark(object.x, object.y);
+    }
+
     // The elite's ground glow is a separate object and has to go with it.
     const aura = object.getData ? object.getData('aura') : null;
     if (aura) {
       this.tweens.killTweensOf(aura);
       aura.destroy();
+    }
+
+    // So do the element glyphs over its head.
+    const icons = object.getData ? object.getData('statusIcons') : null;
+    if (icons) {
+      for (const key of Object.keys(icons)) {
+        if (icons[key] && icons[key].active) icons[key].destroy();
+      }
+      object.setData('statusIcons', null);
     }
 
     object.setActive(false);
@@ -5323,6 +5615,7 @@ export class GameScene extends Phaser.Scene {
     s.slowOnHit = 0;
     s.outRegen = 0;
     s.styleBonus = { bullet: 1, energy: 1, explosive: 1, blade: 1 };
+    s.elementOverride = {};
     s.weaponSynergy = 0;
     s.splashBonus = 0;
     s.slowBonus = 0;

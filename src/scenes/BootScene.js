@@ -43,7 +43,9 @@ export class BootScene extends Phaser.Scene {
       'coins',
       'infinity',
       'book-open',
-      'flame'
+      'flame',
+      'snowflake',
+      'droplet'
     ]);
 
     this.scene.start('Title');

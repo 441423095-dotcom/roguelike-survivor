@@ -13,6 +13,7 @@ import { SHOP_REFRESH_COST } from '../game/shop.js';
 import { WEAPONS, WEAPON_SLOTS, weaponDef, weaponStats } from '../game/weapons.js';
 import { nextRarity, rarityFor, weaponName } from '../game/rarities.js';
 import { ITEM_BY_KEY } from '../game/passives.js';
+import { ELEMENTS } from '../game/elements.js';
 import { openStatsPanel } from '../ui/statsPanel.js';
 import { applyCameraZoom, viewSize } from '../ui/view.js';
 
@@ -1242,6 +1243,9 @@ export class ShopScene extends Phaser.Scene {
         parts.push(`间隔 ${(stats.interval / 1000).toFixed(2)} 秒`);
         parts.push(`射程 ${Math.round(stats.range)}`);
         if (stats.pierce) parts.push(`穿透 ${stats.pierce}`);
+        // 元素: the mark a gun's hits leave, so the choice can be made on it.
+        const element = ELEMENTS[stats.element];
+        if (element) parts.push(`${element.name}`);
       }
     }
     if (def.note) parts.push(def.note);

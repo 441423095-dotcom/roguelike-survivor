@@ -113,9 +113,11 @@ export const PASSIVE_POOL = [
     hex: '#9ce6ff',
     max: 1,
     basePrice: 22,
-    desc: () => '子弹命中让敌人减速 40%，持续 1.5 秒',
+    desc: () => '子弹类武器改打冰弹：命中减速 40%，并附加冰冻',
     apply(state) {
       state.slowOnHit = 0.6;
+      // 元素改写: any bullet gun starts freezing what it hits.
+      state.elementOverride.bullet = 'frost';
     }
   },
   {
@@ -320,9 +322,11 @@ export const PASSIVE_POOL = [
     hex: '#d7e3ea',
     max: 2,
     basePrice: 30,
-    desc: () => '近战类武器（平底锅、飞刀、回旋镖）伤害 +35%',
+    desc: () => '近战类武器伤害 +35%，且刀口烧红：命中附加燃烧',
     apply(state) {
       state.styleBonus.blade = (state.styleBonus.blade || 1) * 1.35;
+      // 元素改写: a blade off the whetstone is still glowing.
+      state.elementOverride.blade = 'burn';
     }
   },
   {
