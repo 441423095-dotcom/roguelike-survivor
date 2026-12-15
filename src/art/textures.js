@@ -13,19 +13,14 @@ import { ITEM_LIBRARY } from './item-library.js';
 import { UI_LIBRARY } from './ui-library.js';
 import { ITEM_POOL } from '../game/passives.js';
 import { WEAPONS } from '../game/weapons.js';
-import { TILESET_KEYS } from '../game/village.js';
-
-// 地图素材: the five ui-library tilesets the village map is painted from.
-const TILESET_IMAGE_KEYS = {
-  'ts-floor': 'floor',
-  'ts-house': 'house',
-  'ts-nature': 'nature',
-  'ts-water': 'water',
-  'ts-field': 'field'
-};
+import { WORLD_SPRITES } from '../game/village.js';
 
 const UI_BY_NAME = {};
 for (const entry of UI_LIBRARY) UI_BY_NAME[entry.name] = entry;
+const FX_BY_NAME = {};
+for (const entry of FX_LIBRARY) FX_BY_NAME[entry.name] = entry;
+const ITEM_BY_NAME_PROP = {};
+for (const entry of ITEM_LIBRARY) ITEM_BY_NAME_PROP[entry.name] = entry;
 
 // 第三期: the code-drawn projectiles, item emoji icons and floor drops are
 // retired — every one of them now comes from item-library or fx-library.
@@ -178,14 +173,22 @@ export function preloadTextures(scene) {
     if (RETIRED_IMAGES.includes(key)) continue;
     scene.load.image(key, data);
   }
-  // 地图: the tileset pictures the village map is painted from.
-  for (const [key, which] of Object.entries(TILESET_IMAGE_KEYS)) {
-    const entry = UI_BY_NAME[TILESET_KEYS[which]];
+  // 地图: whole pictures from the art libraries (never tileset slices).
+  for (const [key, def] of Object.entries(WORLD_SPRITES)) {
+    const table = def.lib === 'ui' ? UI_BY_NAME : def.lib === 'fx' ? FX_BY_NAME : ITEM_BY_NAME_PROP;
+    const entry = table[def.name];
     if (!entry) {
-      console.warn(`Tileset missing: ${TILESET_KEYS[which]}`);
+      console.warn(`World sprite missing: ${def.name}`);
       continue;
     }
-    scene.load.image(key, entry.data);
+    if (def.fw) {
+      scene.load.spritesheet(key, entry.data, {
+        frameWidth: def.fw,
+        frameHeight: def.fh
+      });
+    } else {
+      scene.load.image(key, entry.data);
+    }
   }
   // 图标 and 掉落物: only the item-library pictures the game names are loaded.
   for (const [key, name] of Object.entries(ITEM_ICON_SHEETS)) {

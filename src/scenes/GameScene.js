@@ -68,7 +68,7 @@ import {
   ENDLESS_FROM
 } from '../game/enemies.js';
 import { schoolTiers } from '../game/schools.js';
-import { worldSize, pickTiles, buildVillage, paintVillage } from '../game/village.js';
+import { worldSize, buildVillage, paintVillage } from '../game/village.js';
 import { haptic } from '../haptics.js';
 import { playWalk, playFx } from '../art/textures.js';
 import { DPR, applyCameraZoom, viewSize } from '../ui/view.js';
@@ -384,17 +384,28 @@ export class GameScene extends Phaser.Scene {
 
     this.cameras.main.setBackgroundColor(0x6b4f30);
 
-    // HUD layers that live in GameScene stick to the camera while it follows
-    // the hero across the village.
-    this.slotGfx = this.add.graphics().setDepth(21).setScrollFactor(0);
-    this.itemGfx = this.add.graphics().setDepth(21).setScrollFactor(0);
-    this.mergeGfx = this.add.graphics().setDepth(21).setScrollFactor(0);
+    // 屏幕固定: every HUD piece lives in one container that is moved to the
+    // camera's top-left each frame. Its children keep plain scrollFactor 1 and
+    // CSS coordinates, so camera zoom (the device pixel ratio) never drags them
+    // off to the corner or scales them up.
+    this.hudLayer = this.add.container(0, 0).setDepth(25);
+    this.hudObjects = [];
+    this.slotGfx = this.add.graphics().setDepth(21);
+    this.itemGfx = this.add.graphics().setDepth(21);
+    this.mergeGfx = this.add.graphics().setDepth(21);
     this.slotIcons = [];
     this.itemIcons = [];
     this.slotPositions = [];
     this.itemPositions = {};
-    this.arrowGfx = this.add.graphics().setDepth(24).setScrollFactor(0);
-    this.minimapGfx = this.add.graphics().setDepth(25).setScrollFactor(0);
+    this.arrowGfx = this.add.graphics().setDepth(24);
+    this.minimapGfx = this.add.graphics().setDepth(25);
+    this.adoptHud([
+      this.slotGfx,
+      this.itemGfx,
+      this.mergeGfx,
+      this.arrowGfx,
+      this.minimapGfx
+    ]);
 
     this.buildWorld();
     this.buildPlayer();
@@ -403,6 +414,7 @@ export class GameScene extends Phaser.Scene {
     this.buildGroups();
     this.buildControls();
     this.buildTopBar();
+    this.adoptHud([...this.topBarItems, this.dashGfx, this.dashRing, this.dashIcon]);
 
     this.startWave(1);
     this.scene.launch('Hud');
@@ -460,38 +472,69 @@ export class GameScene extends Phaser.Scene {
     this.border = new Proxy({}, { get: () => () => {} });
   }
 
-  /// 预渲染: paints the village once into a canvas texture and lays it as one
-  /// image under the fight, so the map costs nothing per frame.
+  /// Moves a HUD object into the camera-following container, keeping its own
+  /// screen coordinates. Called for every HUD piece as it is created.
+  adoptHud(list) {
+    if (!this.hudLayer) return;
+    for (const obj of list) {
+      if (!obj) continue;
+      if (obj.setScrollFactor) obj.setScrollFactor(1);
+      if (obj.parentContainer !== this.hudLayer) this.hudLayer.add(obj);
+      if (this.hudObjects.indexOf(obj) === -1) this.hudObjects.push(obj);
+    }
+  }
+
+  /// 预渲染: the ground is painted once into a canvas texture (one quiet
+  /// earth-green with faint speckle) and laid as one image; the props are whole
+  /// pictures placed on top — nothing is redrawn per frame.
   rebuildMap() {
     const W = this.world;
     if (this.mapImage) {
       this.mapImage.destroy();
       this.mapImage = null;
     }
-    if (this.textures.exists('arena-map')) this.textures.remove('arena-map');
+    if (this.props) {
+      for (const prop of this.props) {
+        if (prop && prop.active) prop.destroy();
+      }
+    }
+    this.props = [];
+    if (this.textures.exists('arena-ground')) this.textures.remove('arena-ground');
 
-    const get = (key) => {
-      if (!this.textures.exists(key)) return null;
-      return this.textures.get(key).getSourceImage();
-    };
-    const tiles = pickTiles({
-      floor: get('ts-floor'),
-      house: get('ts-house'),
-      nature: get('ts-nature'),
-      water: get('ts-water'),
-      field: get('ts-field')
-    });
     this.village = buildVillage(W.width, W.height, this.worldSeed);
 
     const canvas = document.createElement('canvas');
     canvas.width = W.width;
     canvas.height = W.height;
-    paintVillage(canvas, this.village, tiles);
-    this.textures.addCanvas('arena-map', canvas);
+    paintVillage(canvas, this.village);
+    this.textures.addCanvas('arena-ground', canvas);
     this.mapImage = this.add
-      .image(0, 0, 'arena-map')
+      .image(0, 0, 'arena-ground')
       .setOrigin(0, 0)
       .setDepth(-20);
+
+    // 道具: whole pictures, each set down as it is, with a soft shadow.
+    for (const item of this.village.props) {
+      const texture = this.textures.exists(item.key) ? item.key : null;
+      if (!texture) continue;
+      const shadow = this.add
+        .ellipse(item.x, item.y + 8, 48 * item.scale * 0.55, 16 * item.scale * 0.55, 0x000000, 0.22)
+        .setDepth(1);
+      const sprite = this.add
+        .image(item.x, item.y, texture)
+        .setDepth(3)
+        .setScale(item.scale);
+      if (item.dir < 0 && texture === 'map-house') sprite.setFlipX(true);
+      this.tweens.add({
+        targets: sprite,
+        y: item.y - 3,
+        duration: 1800 + Math.random() * 700,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.inOut'
+      });
+      this.props.push(sprite, shadow);
+    }
   }
 
   /// 镜头: the camera follows the hero across the whole village and never shows
@@ -794,9 +837,9 @@ export class GameScene extends Phaser.Scene {
       .setDepth(20)
       .setTint(0xf5dfae);
 
-    this.dashGfx.setScrollFactor(0);
-    this.dashRing.setScrollFactor(0);
-    this.dashIcon.setScrollFactor(0);
+    this.dashGfx.setScrollFactor(1);
+    this.dashRing.setScrollFactor(1);
+    this.dashIcon.setScrollFactor(1);
     this.buttonPressed = false;
     this.buttonPointer = null;
 
@@ -1164,7 +1207,7 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(-5);
     this.topBarItems.push(this.timerBack, this.timerFill);
-    for (const item of this.topBarItems) item.setScrollFactor(0);
+    for (const item of this.topBarItems) item.setScrollFactor(1);
 
     sharpenText(this);
   }
@@ -1302,6 +1345,12 @@ export class GameScene extends Phaser.Scene {
     this.updateTopBar();
     this.drawDropArrows();
     this.drawMinimap();
+    // The HUD container is carried to the camera's top-left corner after every
+    // piece has been drawn in its own screen coordinates.
+    {
+      const hv = this.viewRect();
+      this.hudLayer.setPosition(hv.x, hv.y);
+    }
     this.updateAura();
 
     this.shadow.setPosition(this.player.x, this.player.y + 11);
@@ -5752,8 +5801,8 @@ export class GameScene extends Phaser.Scene {
         }
       })
       .setOrigin(0.5)
-      .setDepth(30)
-      .setScrollFactor(0);
+      .setDepth(30);
+    this.adoptHud([label]);
 
     this.tweens.add({
       targets: label,
@@ -5808,6 +5857,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.cheatItems = skip.items.concat(kill.items);
+    this.adoptHud(this.cheatItems);
     for (const item of this.cheatItems) item.setAlpha(0.55);
   }
 
@@ -6002,6 +6052,7 @@ export class GameScene extends Phaser.Scene {
       depth: 20,
       onPress: () => this.finishChestPhase()
     });
+    this.adoptHud(this.chestButton.items);
   }
 
   finishChestPhase() {
@@ -6832,7 +6883,9 @@ export class GameScene extends Phaser.Scene {
       g.lineStyle(2, ringColor, 0.85);
       g.strokeCircle(cx, cy, r);
 
-      this.slotIcons.push(addItemIcon(this, cx, cy, slot.key, r * 1.45, 21).setScrollFactor(0));
+      const chipIcon = addItemIcon(this, cx, cy, slot.key, r * 1.45, 21);
+      this.adoptHud([chipIcon]);
+      this.slotIcons.push(chipIcon);
 
       if (mergeable.has(index)) {
         this.slotIcons.push(
@@ -6857,6 +6910,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     // The item column hangs underneath, so it moves with the panel.
+    this.adoptHud(this.slotIcons);
     this.drawItemBar();
   }
 
@@ -6909,7 +6963,9 @@ export class GameScene extends Phaser.Scene {
       g.lineStyle(2, def.color, def.active ? 0.9 : 0.6);
       g.strokeCircle(cx, cy, r);
 
-      this.itemIcons.push(addItemIcon(this, cx, cy, def.key, r * 1.45, 21).setScrollFactor(0));
+      const trinketIcon = addItemIcon(this, cx, cy, def.key, r * 1.45, 21);
+      this.adoptHud([trinketIcon]);
+      this.itemIcons.push(trinketIcon);
 
       const pips = Math.min(stacks, 4);
       for (let p = 0; p < pips; p++) {
@@ -7534,6 +7590,7 @@ export class GameScene extends Phaser.Scene {
       .setAlpha(0);
     label.setResolution(TEXT_RESOLUTION);
     label.y = y - 16;
+    this.adoptHud([bg, label]);
 
     this.tweens.add({
       targets: [bg, label],
@@ -7842,6 +7899,7 @@ export class GameScene extends Phaser.Scene {
       .setDepth(30)
       .setAlpha(0);
 
+    this.adoptHud([text, sub]);
     this.tweens.add({ targets: [text, sub], alpha: 1, duration: 260 });
     this.time.delayedCall(1500, () => {
       this.tweens.add({
