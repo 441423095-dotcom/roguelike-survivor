@@ -59,7 +59,7 @@ export class HudScene extends Phaser.Scene {
 
     // The health strip, wave label and clock are drawn by the game scene itself
     // (below its sprites). Only the controls and the boss bar live up here.
-    const pauseR = Math.max(13, Math.round(17 * L.uiScale));
+    const pauseR = Math.max(11, Math.round(14 * L.uiScale));
     const pauseX = 10 + (L.width - 20) - pauseR - 10;
     const pauseY = top + stripH / 2;
 
@@ -83,7 +83,7 @@ export class HudScene extends Phaser.Scene {
     );
     const bossBarH = Math.max(10, Math.round(12 * L.uiScale));
     const bossBarX = (L.width - bossBarW) / 2;
-    const bossBarY = hud.timerY + hud.timerH + 14;
+    const bossBarY = hud.timerY + hud.timerH + 6;
 
     this.bossLabel = this.add
       .text(bossBarX - 8 * L.uiScale, bossBarY, '首领', {
@@ -123,7 +123,7 @@ export class HudScene extends Phaser.Scene {
     const hud = hudGeometry(L);
     const bossBarH = Math.max(10, Math.round(12 * s));
     const y =
-      hud.timerY + hud.timerH + 14 + bossBarH + Math.round(22 * s);
+      hud.timerY + hud.timerH + 6 + bossBarH + Math.round(12 * s);
 
     this.comboY = y;
     this.comboW = Math.min(L.width - 120 * s, Math.round(210 * s));

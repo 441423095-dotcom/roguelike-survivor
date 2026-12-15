@@ -909,7 +909,8 @@ export class GameScene extends Phaser.Scene {
     const stripH = hud.stripH;
 
     // Leave room on the right for the pause button, which stays in the HUD.
-    const pauseR = Math.max(13, Math.round(17 * s));
+    // The button is trimmed with the strip so the bar keeps its width.
+    const pauseR = Math.max(11, Math.round(14 * s));
     const pauseX = 10 + (L.width - 20) - pauseR - 10;
     const waveRight = pauseX - pauseR - 14;
 
@@ -1016,9 +1017,9 @@ export class GameScene extends Phaser.Scene {
     this.topBarItems.push(this.timerGfx);
 
     this.timerText = this.add
-      .text(L.width / 2, timerY + timerH * 0.45, '20s', {
+      .text(L.width / 2, timerY + timerH * 0.34, '20s', {
         fontFamily: FONT,
-        fontSize: `${Math.round(18 * s)}px`,
+        fontSize: `${Math.round(15 * s)}px`,
         color: '#ffffff',
         fontStyle: 'bold'
       })
@@ -1030,11 +1031,11 @@ export class GameScene extends Phaser.Scene {
     const timerBarH = Math.max(3, Math.round(3 * s));
 
     this.timerBack = this.add
-      .rectangle(timerX + 10, timerY + timerH - 7, timerBarW, timerBarH, 0x1d2a3a)
+      .rectangle(timerX + 10, timerY + timerH - 4, timerBarW, timerBarH, 0x1d2a3a)
       .setOrigin(0, 0.5)
       .setDepth(-5);
     this.timerFill = this.add
-      .rectangle(timerX + 10, timerY + timerH - 7, timerBarW, timerBarH, 0xc8402a)
+      .rectangle(timerX + 10, timerY + timerH - 4, timerBarW, timerBarH, 0xc8402a)
       .setOrigin(0, 0.5)
       .setDepth(-5);
     this.topBarItems.push(this.timerBack, this.timerFill);

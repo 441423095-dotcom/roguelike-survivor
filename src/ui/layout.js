@@ -24,9 +24,9 @@ export function computeLayout(width, height) {
     height,
     uiScale,
     pad,
-    // Leave real room at the top for the phone's notch / status area, so the
-    // HUD strip is never partly hidden underneath it.
-    topInset: Math.max(44, Math.round(height * 0.062)),
+    // A thin margin only: the canvas already sits below the browser's own bars,
+    // so the old notch-sized gap only pushed the HUD down and shrank the arena.
+    topInset: Math.max(6, Math.round(height * 0.012)),
     fieldHeight: height,
     field: new Phaser.Geom.Rectangle(0, 0, width, height),
     // Only the ring drawn under a moving thumb uses this.
@@ -46,14 +46,17 @@ export function computeLayout(width, height) {
 /// Where the top HUD sits and, more importantly, the y below which the fight
 /// may happen. Everything is derived from one place so the strip, the clock and
 /// the movement floor can never disagree.
+///
+/// The strip, the clock under it and their gaps are kept tight so the HUD takes
+/// as little of the panel as it can and the arena gets the rest.
 export function hudGeometry(L) {
   const stripTop = L.topInset;
-  const stripH = Math.round(52 * L.uiScale);
+  const stripH = Math.round(40 * L.uiScale);
   const stripBottom = stripTop + stripH;
 
-  const timerH = Math.round(30 * L.uiScale);
-  const timerY = stripBottom + 5;
-  const safeTop = timerY + timerH + 6;
+  const timerH = Math.round(24 * L.uiScale);
+  const timerY = stripBottom + 4;
+  const safeTop = timerY + timerH + 4;
 
   return {
     stripTop,
