@@ -6,8 +6,13 @@
 export function computeLayout(width, height) {
   // Text has to read comfortably on a phone, so the whole UI is built a little
   // larger than the raw panel ratio and the floor is raised to keep small
-  // screens legible.
-  const uiScale = Phaser.Math.Clamp((Math.min(width, height) / 420) * 1.1, 0.9, 1.6);
+  // screens legible. The height sets a ceiling of its own: on a wide, short
+  // panel (an unfolded foldable, a tablet on its side) a scale driven by the
+  // width alone made every row taller than the room there was, so the rows are
+  // measured against the height as well.
+  const byWidth = (Math.min(width, height) / 420) * 1.1;
+  const byHeight = (height / 760) * 1.1;
+  const uiScale = Phaser.Math.Clamp(Math.min(byWidth, byHeight), 0.72, 1.6);
   const pad = Math.round(18 + 4 * Phaser.Math.Clamp(width / 420, 0.8, 1.4));
 
   const dashRadius = Phaser.Math.Clamp(height * 0.088, 34, 58);

@@ -111,8 +111,13 @@ export class CharacterScene extends Phaser.Scene {
     const count = CHARACTERS.length;
     const avail = Math.max(160, bottom - top);
     // The height is shared out evenly between the five cards, so the last one
-    // can never slide under the button.
-    const cardH = Math.max(64, (avail - gap * (count - 1)) / count);
+    // can never slide under the button. On a tall panel the cards stop at the
+    // height their three lines actually need, and the group is centred in the
+    // room that is left instead of leaving a hole at the bottom of each card.
+    const cardH = Math.max(
+      64,
+      Math.min(84 * s, (avail - gap * (count - 1)) / count)
+    );
     const groupH = cardH * count + gap * (count - 1);
     const startY = top + Math.max(0, (avail - groupH) / 2);
     const cardW = Math.min(W - 32, 430 * s);
