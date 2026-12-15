@@ -4,7 +4,9 @@
 // kept sparse and around the edges so the middle of the village stays an open
 // fighting ground.
 
-export const WORLD_SCREENS = 3;
+// 场地大小: one and a half screens each way — half the last map's width and
+// height — so the village is a tight scrap rather than a long trek.
+export const WORLD_SCREENS = 1.5;
 
 export function worldSize(viewW, viewH) {
   return {
@@ -78,7 +80,7 @@ export function buildVillage(width, height, seed = 20261215) {
   // 点缀: a few whole plants, bushes and rocks along the edges and corners —
   // every one is a picture you can name, and each one is a small blocker.
   let placed = 0;
-  for (let i = 0; i < 60 && placed < 9; i++) {
+  for (let i = 0; i < 60 && placed < 7; i++) {
     const edge = Math.floor(rnd() * 4);
     const t = 0.08 + rnd() * 0.84;
     const inset = 74;

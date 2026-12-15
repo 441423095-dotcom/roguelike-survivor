@@ -386,16 +386,15 @@ export class GameScene extends Phaser.Scene {
 
     this.cameras.main.setBackgroundColor(0x6b4f30);
 
-    // 屏幕固定: scrollFactor 0 pins the whole layer to the screen. With a
-    // camera zoom (the device pixel ratio) Phaser still shifts scroll-free
-    // objects by half the view times (DPR-1), so the layer is set at that
-    // constant offset and its children keep plain CSS coordinates.
+    // 屏幕固定: scrollFactor 0 pins every HUD piece to the screen. With a camera
+    // zoom (the device pixel ratio) Phaser renders and hit-tests scroll-free
+    // objects shifted by half the view times (DPR-1), so each piece is set at
+    // that constant offset on top of its plain CSS coordinates.
     const hudPadX = (view.width * (DPR - 1)) / 2;
     const hudPadY = (view.height * (DPR - 1)) / 2;
-    this.hudLayer = this.add
-      .container(hudPadX, hudPadY)
-      .setDepth(25)
-      .setScrollFactor(0);
+    this.hudPadX = hudPadX;
+    this.hudPadY = hudPadY;
+    this.hudLayer = null;
     this.hudObjects = [];
     this.slotGfx = this.add.graphics().setDepth(21);
     this.itemGfx = this.add.graphics().setDepth(21);
@@ -482,14 +481,21 @@ export class GameScene extends Phaser.Scene {
     this.border = new Proxy({}, { get: () => () => {} });
   }
 
-  /// Moves a HUD object into the camera-following container, keeping its own
-  /// screen coordinates. Called for every HUD piece as it is created.
+  /// Pins a HUD object to the screen with scrollFactor 0 and moves it onto the
+  /// zoom offset, keeping its own CSS coordinates. Called for every HUD piece as
+  /// it is created; it is pinned only once.
   adoptHud(list) {
-    if (!this.hudLayer) return;
+    const padX = this.hudPadX || 0;
+    const padY = this.hudPadY || 0;
     for (const obj of list) {
       if (!obj) continue;
-      if (obj.setScrollFactor) obj.setScrollFactor(1);
-      if (obj.parentContainer !== this.hudLayer) this.hudLayer.add(obj);
+      if (obj.getData && obj.getData('hudPinned')) continue;
+      if (obj.setScrollFactor) obj.setScrollFactor(0);
+      if (obj.setData) obj.setData('hudPinned', 1);
+      if (obj.setData) obj.setData('hudBaseX', obj.x);
+      if (obj.setData) obj.setData('hudBaseY', obj.y);
+      obj.x = (obj.x || 0) + padX;
+      obj.y = (obj.y || 0) + padY;
       if (this.hudObjects.indexOf(obj) === -1) this.hudObjects.push(obj);
     }
   }
@@ -923,7 +929,10 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    this.dashIcon.setPosition(button.x, button.y);
+    this.dashIcon.setPosition(
+      button.x + (this.hudPadX || 0),
+      button.y + (this.hudPadY || 0)
+    );
     this.dashIcon.setDisplaySize(r * 1.05, r * 1.05);
     this.dashIcon.setAlpha(alpha * (ratio > 0 ? 0.45 : 1));
   }
@@ -1264,7 +1273,12 @@ export class GameScene extends Phaser.Scene {
       // Keep the coin hugging the left of the number, whatever its width.
       if (this.coinIcon) {
         const half = this.coinIcon.displayWidth / 2;
-        this.coinIcon.x = this.coinRight - this.coinText.width - this.coinGap - half;
+        this.coinIcon.x =
+          this.coinRight +
+          (this.hudPadX || 0) -
+          this.coinText.width -
+          this.coinGap -
+          half;
       }
     }
     this.waveText.setText(
@@ -7875,7 +7889,22 @@ export class GameScene extends Phaser.Scene {
 
     const padX = (view.width * (DPR - 1)) / 2;
     const padY = (view.height * (DPR - 1)) / 2;
-    if (this.hudLayer) this.hudLayer.setPosition(padX, padY);
+    this.hudPadX = padX;
+    this.hudPadY = padY;
+    // The pinned layers stay direct children, so only their offset moves; the
+    // rest of the HUD is rebuilt below with the new layout.
+    for (const gfx of [
+      this.slotGfx,
+      this.itemGfx,
+      this.mergeGfx,
+      this.arrowGfx,
+      this.minimapGfx,
+      this.dashGfx,
+      this.dashRing
+    ]) {
+      if (!gfx) continue;
+      gfx.setPosition(padX, padY);
+    }
 
     this.player.x = Phaser.Math.Clamp(this.player.x, 18, field.width - 18);
     this.player.y = Phaser.Math.Clamp(this.player.y, 18, field.height - 18);
