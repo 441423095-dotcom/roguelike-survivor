@@ -1,10 +1,11 @@
-// The screen you pass on the way into a run: every character, its starting
-// numbers, and what is still locked (and how to unlock it). The pick is saved
-// immediately, so it is still selected the next time the game opens.
+// The screen you pass on the way into a run: every character on a cream card
+// with a big portrait from the hero kit, its numbers in dark brown ink, and
+// what is still locked (and how to unlock it). The pick is saved immediately,
+// so it is still selected the next time the game opens.
 
 import { computeLayout } from '../ui/layout.js';
-import { COLORS, FONT } from '../ui/style.js';
-import { makeButton } from '../ui/widgets.js';
+import { FONT } from '../ui/style.js';
+import { makeButton, vermilionButton } from '../ui/widgets.js';
 import { sharpenText } from '../ui/text.js';
 import { applyCameraZoom, viewSize } from '../ui/view.js';
 import { haptic } from '../haptics.js';
@@ -13,12 +14,19 @@ import { loadProgress, isUnlocked, selectCharacter } from '../game/progress.js';
 import { metaCharacterUnlocked } from '../game/meta.js';
 import { startMusic } from '../game/audio.js';
 
-/// A numeric colour as a CSS string, for text.
-function hexOf(color) {
-  return `#${color.toString(16).padStart(6, '0')}`;
-}
+// 奶油纸卡: drawn after the shop cards — cream paper, a thin dark wood
+// frame; the chosen card wears a vermilion frame and an 「已选」 chip.
+const PAPER = 0xf8dbae;
+const PAPER_LOCK = 0xcfb996;
+const PAPER_CHOSEN = 0xffeecb;
+const FRAME = 0x2f1c12;
+const CHOSEN = 0xd03616;
+const INK = '#2f1c12';
+const SUB_INK = '#6d3b21';
+const SKILL_LABEL = '#8a4a10';
+const TAG_INK = '#ffe9c4';
 
-/// A near-black version of a colour, for the portrait tile behind a sprite.
+/// A near-black version of a colour, for a chip that carries light text.
 function shade(color, factor) {
   const r = Math.round(((color >> 16) & 0xff) * factor);
   const g = Math.round(((color >> 8) & 0xff) * factor);
@@ -64,7 +72,7 @@ export class CharacterScene extends Phaser.Scene {
     const L = computeLayout(W, H);
     const s = L.uiScale;
 
-    this.add.rectangle(W / 2, H / 2, W, H, 0x1d130b, 0.9).setDepth(1);
+    this.buildBackdrop(W, H);
 
     const titleY = Math.max(30 * s, H * 0.055);
 
@@ -72,8 +80,10 @@ export class CharacterScene extends Phaser.Scene {
       .text(W / 2, titleY, '选择角色', {
         fontFamily: FONT,
         fontSize: `${Math.round(21 * s)}px`,
-        color: COLORS.ink,
-        fontStyle: 'bold'
+        color: '#fff3da',
+        fontStyle: 'bold',
+        stroke: '#2a1408',
+        strokeThickness: Math.max(2, Math.round(21 * s * 0.12))
       })
       .setOrigin(0.5)
       .setDepth(2);
@@ -85,11 +95,12 @@ export class CharacterScene extends Phaser.Scene {
       .text(W / 2, titleY + 20 * s, '', {
         fontFamily: FONT,
         fontSize: `${Math.round(11 * s)}px`,
-        color: COLORS.dim,
+        color: '#e8dcc0',
         align: 'center'
       })
       .setOrigin(0.5, 0)
-      .setDepth(2);
+      .setDepth(2)
+      .setStroke('#221208', Math.max(1.5, Math.round(11 * s * 0.18)));
 
     makeButton(this, {
       x: 34 * s + 12,
@@ -102,7 +113,7 @@ export class CharacterScene extends Phaser.Scene {
       onPress: () => this.back()
     });
 
-    const btnH = Math.round(44 * s);
+    const btnH = Math.round(46 * s);
     const btnY = H - 44 * s;
     const gap = Math.round(6 * s);
     const top = titleY + 42 * s;
@@ -129,7 +140,7 @@ export class CharacterScene extends Phaser.Scene {
 
     this.paintSubtitle();
 
-    makeButton(this, {
+    vermilionButton(this, {
       x: W / 2,
       y: btnY,
       width: Math.min(W - 60, 240 * s),
@@ -138,10 +149,23 @@ export class CharacterScene extends Phaser.Scene {
       label: '出发',
       fontSize: Math.round(16 * s),
       depth: 3,
+      primary: true,
       onPress: () => this.startRun()
     });
 
     sharpenText(this);
+  }
+
+  /// The kit's room picture, cover-fit, under a dusk veil — never a plain
+  /// black backdrop.
+  buildBackdrop(W, H) {
+    if (this.textures.exists('select-bg')) {
+      const bg = this.add.image(W / 2, H / 2, 'select-bg').setDepth(0);
+      bg.setScale(Math.max(W / bg.width, H / bg.height));
+    } else {
+      this.add.rectangle(W / 2, H / 2, W, H, 0x241708, 1).setDepth(0);
+    }
+    this.add.rectangle(W / 2, H / 2, W, H, 0x140c06, 0.5).setDepth(1);
   }
 
   /// The selected character's own sentence, under the title.
@@ -154,30 +178,29 @@ export class CharacterScene extends Phaser.Scene {
   buildCard(character, cx, cy, w, h, s) {
     const g = this.add.graphics().setDepth(2);
 
-    // The portrait sits on a tile in the character's own colour, with a small
-    // faction badge on it, so the five cards are told apart at a glance.
-    const tileSize = Math.min(h - 14 * s, 60 * s);
-    const tileX = cx - w / 2 + 10 * s;
-    const tileY = cy - tileSize / 2;
+    // 大立绘: the hero kit's whole portrait, as tall as the card on the left
+    // — never the game's small pixel sprite in a square tile.
+    const pKey = `hero-portrait-${character.key}`;
+    const hasPortrait = this.textures.exists(pKey);
+    const portraitH = h - 10 * s;
+    const portraitW = hasPortrait
+      ? Math.min(portraitH * 0.62, w * 0.24)
+      : Math.min(h - 14 * s, 60 * s);
+    const portraitX = cx - w / 2 + 9 * s + portraitW / 2;
 
-    const portrait = this.add
-      .image(tileX + tileSize / 2, cy, character.texture)
-      .setDisplaySize(tileSize - 10 * s, tileSize - 10 * s)
-      .setDepth(3);
+    const portrait = hasPortrait
+      ? this.add
+          .image(portraitX, cy, pKey)
+          .setDisplaySize(portraitW, portraitH)
+          .setDepth(3)
+      : this.add
+          .image(portraitX, cy, character.texture)
+          .setDisplaySize(portraitW * 0.9, portraitW * 0.9)
+          .setDepth(3);
 
-    const badge = this.add
-      .image(
-        tileX + tileSize - 3 * s,
-        tileY + tileSize - 3 * s,
-        `icon-${character.icon}`
-      )
-      .setDisplaySize(14 * s, 14 * s)
-      .setTint(character.color)
-      .setDepth(4);
-
-    const textX = tileX + tileSize + 12 * s;
-    // Leave the right edge free for the lock icon and the "已选" tag.
-    const textW = Math.max(80, cx + w / 2 - 40 * s - textX);
+    const textX = cx - w / 2 + 9 * s + portraitW + 10 * s;
+    // Leave the right edge free for the lock icon and the "已选" chip.
+    const textW = Math.max(80, cx + w / 2 - 44 * s - textX);
     const top = cy - h / 2;
 
     // Three lines per card: the name, the numbers, the exclusive skill. The
@@ -190,21 +213,25 @@ export class CharacterScene extends Phaser.Scene {
       .text(textX, nameY, character.name, {
         fontFamily: FONT,
         fontSize: `${Math.round(15 * s)}px`,
-        color: COLORS.ink,
+        color: INK,
         fontStyle: 'bold'
       })
       .setOrigin(0, 0.5)
       .setDepth(3);
 
+    // 职业标签: the class on a small chip in the character's own colour,
+    // right of the name.
     const tagline = this.add
-      .text(name.x + name.width + 8 * s, nameY, character.tagline, {
+      .text(name.x + name.width + 12 * s, nameY, character.tagline, {
         fontFamily: FONT,
-        fontSize: `${Math.round(10.5 * s)}px`,
-        color: hexOf(character.color),
+        fontSize: `${Math.round(9.5 * s)}px`,
+        color: TAG_INK,
         fontStyle: 'bold'
       })
       .setOrigin(0, 0.5)
-      .setDepth(3);
+      .setDepth(5);
+    const tagW = tagline.width + 9 * s;
+    const tagH = Math.max(13, 14.5 * s);
 
     // A locked card says how it is earned on the name's own row, just before
     // the lock, so the card keeps the same three lines as an unlocked one.
@@ -214,7 +241,7 @@ export class CharacterScene extends Phaser.Scene {
             .text(cx + w / 2 - 36 * s, nameY, character.unlock.text, {
               fontFamily: FONT,
               fontSize: `${Math.round(10 * s)}px`,
-              color: COLORS.goldHex,
+              color: '#8a4a10',
               fontStyle: 'bold'
             })
             .setOrigin(1, 0.5)
@@ -225,19 +252,19 @@ export class CharacterScene extends Phaser.Scene {
       .text(textX, top + 32 * s, this.statLine(character), {
         fontFamily: FONT,
         fontSize: `${Math.round(10 * s)}px`,
-        color: COLORS.dim
+        color: SUB_INK
       })
       .setOrigin(0, 0.5)
       .setDepth(3);
 
-    // The exclusive skill, the reason to pick this character: a cyan tag with
-    // the name and rule in gold beside it, two lines at most.
+    // The exclusive skill, the reason to pick this character: a dark label
+    // and its rule beside it, two lines at most.
     const skillY = top + 43 * s;
     const skillLabel = this.add
       .text(textX, skillY, '专属', {
         fontFamily: FONT,
         fontSize: `${Math.round(10 * s)}px`,
-        color: COLORS.accentHex,
+        color: SKILL_LABEL,
         fontStyle: 'bold'
       })
       .setOrigin(0, 0)
@@ -251,7 +278,7 @@ export class CharacterScene extends Phaser.Scene {
         {
           fontFamily: FONT,
           fontSize: `${Math.round(10 * s)}px`,
-          color: '#ffe27a',
+          color: SUB_INK,
           fontStyle: 'bold',
           wordWrap: { width: textW - skillLabel.width - 6 * s },
           lineSpacing: Math.round(1 * s)
@@ -264,18 +291,22 @@ export class CharacterScene extends Phaser.Scene {
     const lockIcon = this.add
       .image(cx + w / 2 - 20 * s, cy, 'icon-lock')
       .setDisplaySize(16 * s, 16 * s)
-      .setTint(0xcbb489)
+      .setTint(0x8a6a44)
       .setDepth(3);
 
+    // 已选: a vermilion chip at the card's right end.
     const chosen = this.add
-      .text(cx + w / 2 - 14 * s, nameY, '已选', {
+      .text(0, nameY, '已选', {
         fontFamily: FONT,
-        fontSize: `${Math.round(11 * s)}px`,
-        color: COLORS.accentHex,
+        fontSize: `${Math.round(10.5 * s)}px`,
+        color: TAG_INK,
         fontStyle: 'bold'
       })
       .setOrigin(1, 0.5)
-      .setDepth(3);
+      .setDepth(5);
+
+    const chipG = this.add.graphics().setDepth(4);
+    const chosenG = this.add.graphics().setDepth(4);
 
     const paint = () => {
       const unlocked = this.characterUnlocked(character);
@@ -283,33 +314,47 @@ export class CharacterScene extends Phaser.Scene {
         this.progress.character === character.key && unlocked;
 
       g.clear();
-      g.fillStyle(selected ? 0x14303a : unlocked ? 0x382716 : 0x0a0e14, 0.97);
-      g.fillRoundedRect(cx - w / 2, cy - h / 2, w, h, 14);
-      g.lineStyle(
-        2,
-        selected ? COLORS.accent : unlocked ? 0xc8402a : 0x2a3440,
-        selected ? 1 : unlocked ? 0.35 : 0.5
-      );
-      g.strokeRoundedRect(cx - w / 2, cy - h / 2, w, h, 14);
+      // 纸面与木框: cream paper, a thin dark wood frame; the chosen card
+      // wears a vermilion frame instead.
+      g.fillStyle(unlocked ? (selected ? PAPER_CHOSEN : PAPER) : PAPER_LOCK, 0.98);
+      g.fillRoundedRect(cx - w / 2, top, w, h, 12);
+      g.fillStyle(0xfff0d0, 0.5);
+      g.fillRoundedRect(cx - w / 2 + 3, top + 2, w - 6, Math.max(2, h * 0.14), 10);
+      g.lineStyle(selected ? 2.6 : 2, selected ? CHOSEN : FRAME, 1);
+      g.strokeRoundedRect(cx - w / 2 + 1, top + 1, w - 2, h - 2, 12);
 
-      // The portrait tile, tinted by the character itself.
-      g.fillStyle(shade(character.color, selected ? 0.34 : unlocked ? 0.22 : 0.1), 1);
-      g.fillRoundedRect(tileX, tileY, tileSize, tileSize, 10 * s);
-      g.lineStyle(
-        1.5,
-        character.color,
-        selected ? 0.95 : unlocked ? 0.45 : 0.16
+      // The class chip behind its text, dimmed on a locked card.
+      chipG.clear();
+      chipG.setVisible(unlocked);
+      chipG.fillStyle(shade(character.color, unlocked ? 0.62 : 0.45), 0.96);
+      chipG.fillRoundedRect(
+        tagline.x - 4.5 * s,
+        nameY - tagH / 2,
+        tagW,
+        tagH,
+        tagH / 2
       );
-      g.strokeRoundedRect(tileX, tileY, tileSize, tileSize, 10 * s);
 
-      portrait.setTint(unlocked ? 0xffffff : 0x4a4a4a);
-      portrait.setAlpha(unlocked ? 1 : 0.6);
-      badge.setAlpha(unlocked ? 1 : 0.35);
-      name.setColor(unlocked ? COLORS.ink : COLORS.dim);
-      tagline.setColor(unlocked ? hexOf(character.color) : '#8a7a5c');
-      stats.setColor(unlocked ? COLORS.dim : '#8a7a5c');
-      skillLabel.setColor(unlocked ? COLORS.accentHex : '#4f6a70');
-      skillText.setColor(unlocked ? '#ffe27a' : '#8a7a44');
+      // The 已选 chip, only on the chosen card.
+      chosen.setX(cx + w / 2 - 12 * s);
+      chosenG.clear();
+      chosenG.setVisible(selected);
+      chosenG.fillStyle(CHOSEN, 0.98);
+      chosenG.fillRoundedRect(
+        chosen.x - chosen.width - 5 * s,
+        nameY - 9.5 * s,
+        chosen.width + 10 * s,
+        19 * s,
+        9.5 * s
+      );
+
+      portrait.setTint(unlocked ? 0xffffff : 0x6f6f6f);
+      portrait.setAlpha(unlocked ? 1 : 0.55);
+      name.setColor(unlocked ? INK : '#6d5a44');
+      tagline.setVisible(unlocked);
+      stats.setColor(unlocked ? SUB_INK : '#8a7a5c');
+      skillLabel.setColor(unlocked ? SKILL_LABEL : '#9a8a6a');
+      skillText.setColor(unlocked ? SUB_INK : '#8a7a5c');
       if (unlock) unlock.setVisible(!unlocked);
       lockIcon.setVisible(!unlocked);
       chosen.setVisible(selected);

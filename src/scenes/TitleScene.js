@@ -1,24 +1,29 @@
-// The start screen: the game's name over the arena artwork, one glowing way into
-// the fight, and the side doors into the meta screens. The backdrop picture is
-// optional — without it the screen falls back to the procedural grid and stars.
+// The start screen, drawn after home-mockup.jpg: the game's name on a wooden
+// plaque, the five heroes as one whole picture from the kit, one vermilion way
+// into the fight and four cream side doors. The kit's background picture fills
+// the screen; without it the screen falls back to a dark wood wash.
 
 import { computeLayout } from '../ui/layout.js';
 import { COLORS, FONT } from '../ui/style.js';
-import { makeButton } from '../ui/widgets.js';
+import { makeButton, vermilionButton, paperButton } from '../ui/widgets.js';
 import { haptic } from '../haptics.js';
 import { loadProgress, formatDuration, clearProgress } from '../game/progress.js';
 import { loadMeta } from '../game/meta.js';
 import { initAudio, startMusic } from '../game/audio.js';
-import { CHARACTERS } from '../game/characters.js';
 import { sharpenText } from '../ui/text.js';
 import { applyCameraZoom, viewSize } from '../ui/view.js';
 
 const GAME_TITLE = '忍者村保卫战';
-const STORY_KICKER = '妖怪夜袭';
-const STORY_TEXT =
-  '月黑风高，妖怪大军包围了忍者村。没有救援，没有退路。' +
-  '拿起手里剑和稀奇古怪的道具，守住村子，杀出一条血路。';
 const VERSION_LABEL = '忍者村保卫战 · 素材试看版';
+
+// 木牌: the plaque behind the title, drawn in code after the shop cards' wood.
+const PLAQUE_WOOD = 0x5a3a1e;
+const PLAQUE_WOOD_LIT = 0x7a5326;
+const WOOD_EDGE = 0x2f1c12;
+
+// 战绩条: dark and half see-through over the room picture.
+const RECORDS_FILL = 0x140b05;
+const RECORDS_EDGE = 0x2f1c12;
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
@@ -26,8 +31,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   preload() {
-    // No backdrop picture: the old one carried a generator watermark and did
-    // not match the game. The grid, stars and nebula below are the backdrop.
+    // The backdrop, the heroes row and every icon load once in BootScene.
   }
 
   create() {
@@ -65,39 +69,38 @@ export class TitleScene extends Phaser.Scene {
 
     this.buildBackdrop(W, H);
 
-    // Everything is stacked top to bottom in one column: the wordmark and its
-    // story, the squad, the way in, the two rows of side doors and the records.
+    // Everything is stacked top to bottom in one column: the plaque, the
+    // heroes row, the way in, the two rows of side doors and the records.
     // Each block is placed under the one before it, never on a fixed fraction
     // of the panel, so a shorter screen can never drop one row onto another.
-    const titleY = H * 0.195;
-    const size = Math.round(Math.min(W * 0.125, 50 * s));
-    const storyBottom = this.buildTitle(W, H, s, titleY, size);
+    const titleY = Math.max(38 * s, H * 0.1);
+    const size = Math.round(Math.min(W * 0.115, 44 * s));
+    const plaqueBottom = this.buildTitle(W, H, s, titleY, size);
 
-    const rosterSize = Math.min(50 * s, H * 0.058);
-    const rosterTop = Math.max(storyBottom + 10 * s, H * 0.42);
-    this.buildRoster(W, H, s, rosterTop, rosterSize);
+    // 人物排: the five heroes as one whole picture, its height capped so a
+    // short panel keeps room for the buttons below.
+    const rosterW = Math.min(W - 36 * s, 460 * s);
+    const rosterH = Math.min(rosterW / 2.97, H * 0.24, 130 * s);
+    const rosterTop = plaqueBottom + 10 * s;
+    this.buildRoster(W, H, s, rosterTop, rosterW, rosterH);
 
-    const btnW = Math.min(W - 84, 272 * s);
-    const btnH = Math.round(52 * s);
-    const ringPad = Math.round(14 * s);
-    const btnY = Math.max(
-      H * 0.575,
-      rosterTop + rosterSize * 1.15 + 6 * s + 8 * s + ringPad + btnH / 2
-    );
+    const btnW = Math.min(W - 72, 280 * s);
+    const btnH = Math.round(54 * s);
+    const btnY = rosterTop + rosterH + 14 * s + btnH / 2;
     this.buildStart(W, H, s, btnY, btnW, btnH);
 
-    const secH = Math.round(38 * s);
-    const secY = btnY + btnH / 2 + ringPad + 8 * s + secH / 2;
-    this.buildSecondary(W, H, s, secY);
+    const secH = Math.round(44 * s);
+    const gap = 12 * s;
+    const secY = btnY + btnH / 2 + 10 * s + secH / 2;
+    this.buildSecondary(W, H, s, secY, secH, gap);
 
-    const sideH = Math.round(32 * s);
-    const sideY = secY + secH / 2 + 8 * s + sideH / 2;
-    this.buildSide(W, H, s, sideY, sideH);
+    const sideY = secY + secH / 2 + 10 * s + secH / 2;
+    this.buildSide(W, H, s, sideY, secH, gap);
 
     const recordsH = Math.round(50 * s);
     const recordsY = Math.max(
-      H * 0.83,
-      sideY + sideH / 2 + 8 * s + recordsH / 2
+      H * 0.84,
+      sideY + secH / 2 + 12 * s + recordsH / 2
     );
     this.buildRecords(W, H, s, recordsY);
     this.buildVersion(W, H, s);
@@ -107,250 +110,88 @@ export class TitleScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- backdrop
 
-  /// The arena artwork, when it is there, fills the screen behind everything:
-  /// cover-fit, with a dark veil over it and the procedural grid, stars and
-  /// watermark kept at a whisper so the picture stays the backdrop.
+  /// The kit's room picture fills the screen behind everything, cover-fit,
+  /// under a dusk veil so the plaque and the cream cards stay readable.
   buildBackdrop(W, H) {
-    this.add
-      .tileSprite(0, 0, W, H, 'floor')
-      .setOrigin(0, 0)
-      .setDepth(-40);
-    // A dusk veil keeps the wordmark and story readable over the grass.
-    this.add.rectangle(W / 2, H / 2, W, H, 0x101f0c, 0.45).setDepth(-39);
-    const treeKeys = ['decor-tree', 'decor-pine', 'decor-tree2'];
-    for (let i = 0; i < 8; i++) {
-      const x = (i / 7) * W;
-      this.add
-        .image(x, H * 0.06 + (i % 2) * 18, treeKeys[i % 3])
-        .setDepth(-38)
-        .setAlpha(0.9);
-      this.add
-        .image(x + 24, H * 0.96 - (i % 2) * 18, treeKeys[(i + 1) % 3])
-        .setDepth(-38)
-        .setAlpha(0.9);
+    if (this.textures.exists('home-bg')) {
+      const bg = this.add.image(W / 2, H / 2, 'home-bg').setDepth(-40);
+      bg.setScale(Math.max(W / bg.width, H / bg.height));
+    } else {
+      this.add.rectangle(W / 2, H / 2, W, H, 0x241708, 1).setDepth(-40);
     }
+    this.add.rectangle(W / 2, H / 2, W, H, 0x140c06, 0.38).setDepth(-39);
   }
 
   // ------------------------------------------------------------------- title
 
+  /// 木牌: the game's name on a hanging wooden plaque — two planks, a dark
+  /// carved edge and four corner nails. Returns the plaque's bottom so the
+  /// column below can start under it.
   buildTitle(W, H, s, titleY, size) {
-    const glow = this.add
-      .text(W / 2, titleY, GAME_TITLE, {
-        fontFamily: FONT,
-        fontSize: `${size}px`,
-        color: '#e8b34b',
-        fontStyle: 'bold'
-      })
-      .setOrigin(0.5)
-      .setAlpha(0.34)
-      .setDepth(1);
-    glow.setShadow(0, 0, '#c8402a', 22, true, true);
-
-    this.tweens.add({
-      targets: glow,
-      alpha: 0.16,
-      duration: 2600,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.inOut'
-    });
-
     const title = this.add
       .text(W / 2, titleY, GAME_TITLE, {
         fontFamily: FONT,
         fontSize: `${size}px`,
-        color: '#fff6e0',
+        color: '#fff3da',
         fontStyle: 'bold',
-        stroke: '#08222a',
-        strokeThickness: Math.max(4, Math.round(size * 0.08))
+        stroke: '#2a1408',
+        strokeThickness: Math.max(3, Math.round(size * 0.12))
       })
       .setOrigin(0.5)
-      .setDepth(2);
-    title.setShadow(0, Math.round(size * 0.16), '#01040a', 14, false, true);
+      .setDepth(4);
+    title.setShadow(0, 2, '#140b05', 3, false, true);
 
-    // A hairline under the wordmark, like a title plate.
-    const lineW = Math.min(W * 0.52, 200 * s);
-    const lineY = titleY + size * 0.72;
-    const line = this.add.graphics().setDepth(2);
-    line.lineStyle(2, 0xc8402a, 0.45);
-    line.lineBetween(W / 2 - lineW / 2, lineY, W / 2 + lineW / 2, lineY);
-    line.lineStyle(1, 0xc8402a, 0.18);
-    line.lineBetween(
-      W / 2 - lineW * 0.3,
-      lineY + 5 * s,
-      W / 2 + lineW * 0.3,
-      lineY + 5 * s
-    );
+    const plaqueW = title.width + 52 * s;
+    const plaqueH = size * 1.62;
+    const left = W / 2 - plaqueW / 2;
+    const right = W / 2 + plaqueW / 2;
+    const top = titleY - plaqueH / 2;
 
-    // The story sits under the wordmark, on a soft scrim so it stays readable
-    // whatever is behind it.
-    const storyTop = titleY + size * 1.06;
-    const storyW = Math.min(W - 56, 330 * s);
+    const g = this.add.graphics().setDepth(2);
+    // Drop shadow, then the two planks and the carved edge.
+    g.fillStyle(0x140b05, 0.42);
+    g.fillRoundedRect(left + 2, top + 5, plaqueW, plaqueH, 10);
+    g.fillStyle(PLAQUE_WOOD, 1);
+    g.fillRoundedRect(left, top, plaqueW, plaqueH, 10);
+    g.fillStyle(PLAQUE_WOOD_LIT, 0.55);
+    g.fillRoundedRect(left + 3, top + 3, plaqueW - 6, plaqueH * 0.2, 8);
+    g.lineStyle(1, 0x000000, 0.25);
+    g.lineBetween(W / 2, top + 4, W / 2, top + plaqueH - 4);
+    g.lineBetween(left + 6, top + plaqueH * 0.62, right - 6, top + plaqueH * 0.62);
+    g.lineStyle(3, WOOD_EDGE, 1);
+    g.strokeRoundedRect(left + 1.5, top + 1.5, plaqueW - 3, plaqueH - 3, 10);
+    // Four corner nails.
+    g.fillStyle(0xd8b98a, 0.9);
+    const nail = 2.2 * s;
+    for (const [nx, ny] of [
+      [left + 8 * s, top + 8 * s],
+      [right - 8 * s, top + 8 * s],
+      [left + 8 * s, top + plaqueH - 8 * s],
+      [right - 8 * s, top + plaqueH - 8 * s]
+    ]) {
+      g.fillCircle(nx, ny, nail);
+    }
 
-    this.add
-      .text(W / 2, storyTop, STORY_KICKER, {
-        fontFamily: FONT,
-        fontSize: `${Math.round(12 * s)}px`,
-        color: COLORS.accentHex,
-        fontStyle: 'bold'
-      })
-      .setOrigin(0.5)
-      .setDepth(2);
-
-    const story = this.add
-      .text(W / 2, storyTop + 16 * s, STORY_TEXT, {
-        fontFamily: FONT,
-        fontSize: `${Math.round(12 * s)}px`,
-        color: '#dcc9a0',
-        align: 'center',
-        wordWrap: { width: storyW, useAdvancedWrap: true },
-        lineSpacing: Math.round(4 * s)
-      })
-      .setOrigin(0.5, 0)
-      .setDepth(2);
-
-    const scrimPad = Math.round(14 * s);
-    this.add
-      .rectangle(
-        W / 2,
-        story.y + story.height / 2,
-        storyW + 34 * s,
-        story.height + scrimPad * 2,
-        0x1d130b,
-        0.42
-      )
-      .setDepth(1);
-
-    // Where the story ends, so the column below can start under it.
-    return story.y + story.height + scrimPad;
+    return top + plaqueH;
   }
 
   // ------------------------------------------------------------------ roster
 
-  /// A few of the game's own heroes on a neon baseline, each holding a gun: the
-  /// title screen shows what a run actually looks like. `top` is the top of the
-  /// row and `size` the width of one hero, so the column above and below can
-  /// measure the row exactly.
-  buildRoster(W, H, s, top, size) {
-    const squad = CHARACTERS.slice(0, 4);
-    const gap = Math.min((W - 72) / squad.length, size * 1.45);
-    const span = gap * (squad.length - 1);
-    const startX = W / 2 - span / 2;
-    const edge = size * 0.62;
-    const cy = top + size / 2 + 6 * s;
-
-    const base = this.add.graphics().setDepth(0);
-    base.lineStyle(2, 0xc8402a, 0.22);
-    base.lineBetween(
-      startX - edge,
-      cy + size * 0.55,
-      startX + span + edge,
-      cy + size * 0.55
-    );
-    base.lineStyle(1, 0xe8b34b, 0.1);
-    base.lineBetween(
-      startX - edge,
-      cy + size * 0.62,
-      startX + span + edge,
-      cy + size * 0.62
-    );
-
-    squad.forEach((character, i) => {
-      const x = startX + gap * i;
-      const y = cy + (i % 2 === 0 ? -2 : 2) * s;
-
-      this.add
-        .ellipse(
-          x,
-          cy + size * 0.52,
-          size * 0.95,
-          size * 0.3,
-          character.color,
-          0.14
-        )
-        .setDepth(0);
-
-      const unit = this.add.container(x, y).setDepth(1);
-
-      const hero = this.add
-        .image(0, 0, character.texture)
-        .setDisplaySize(size, size);
-      const gun = this.add
-        .image(size * 0.44, size * 0.12, 'gun')
-        .setDisplaySize(size * 0.36, size * 0.36);
-
-      unit.add([hero, gun]);
-
-      this.tweens.add({
-        targets: unit,
-        y: y - 3 * s,
-        duration: 1500 + i * 170,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.inOut'
-      });
-    });
+  /// 人物排: the five heroes as one whole transparent picture from the kit,
+  /// under the plaque — never the game's own pixel sprites.
+  buildRoster(W, H, s, top, w, h) {
+    if (!this.textures.exists('home-heroes')) return;
+    this.add
+      .image(W / 2, top + h / 2, 'home-heroes')
+      .setDisplaySize(w, h)
+      .setDepth(1);
   }
 
   // ----------------------------------------------------------------- buttons
 
+  /// 开始游戏: one vermilion key, the shop's primary style.
   buildStart(W, H, s, btnY, btnW, btnH) {
-    // The square neon halo from the arena artwork, kept quiet on purpose: a
-    // chamfered tube with a whisper of glow, breathing rather than blazing.
-    const ring = this.add.graphics().setDepth(1);
-
-    const left = W / 2 - btnW / 2 - 26 * s;
-    const right = W / 2 + btnW / 2 + 26 * s;
-    const top = btnY - btnH / 2 - 18 * s;
-    const bottom = btnY + btnH / 2 + 18 * s;
-    const cut = Math.min(28 * s, (bottom - top) * 0.42);
-
-    const path = () => {
-      ring.beginPath();
-      ring.moveTo(left + cut, top);
-      ring.lineTo(right - cut, top);
-      ring.lineTo(right, top + cut);
-      ring.lineTo(right, bottom - cut);
-      ring.lineTo(right - cut, bottom);
-      ring.lineTo(left + cut, bottom);
-      ring.lineTo(left, bottom - cut);
-      ring.lineTo(left, top + cut);
-      ring.closePath();
-    };
-
-    path();
-    ring.fillStyle(0x071018, 0.2);
-    ring.fillPath();
-
-    // Three passes: a wide haze, a dim mid glow, then the thin tube itself.
-    path();
-    ring.lineStyle(16 * s, 0xc8402a, 0.04);
-    ring.strokePath();
-
-    path();
-    ring.lineStyle(5 * s, 0xc8402a, 0.11);
-    ring.strokePath();
-
-    path();
-    ring.lineStyle(1.6 * s, 0xe8b34b, 0.4);
-    ring.strokePath();
-
-    // Two short bright ticks on the chamfers, so the frame has an edge without
-    // turning into a light box.
-    ring.lineStyle(2 * s, 0xf2c14e, 0.42);
-    ring.lineBetween(left + cut, top, right - cut, top);
-    ring.lineBetween(left, bottom - cut, left, top + cut);
-
-    this.tweens.add({
-      targets: ring,
-      alpha: { from: 0.6, to: 1 },
-      duration: 2400,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.inOut'
-    });
-
-    makeButton(this, {
+    vermilionButton(this, {
       x: W / 2,
       y: btnY,
       width: btnW,
@@ -358,39 +199,35 @@ export class TitleScene extends Phaser.Scene {
       icon: 'play',
       label: '开始游戏',
       fontSize: Math.round(19 * s),
-      accent: 0xc8402a,
       depth: 3,
+      primary: true,
       onPress: () => this.startRun()
     });
   }
 
-  buildSecondary(W, H, s, y) {
-    const gap = 12 * s;
-    const width = Math.min((W - 60 - gap) / 2, 152 * s);
-    const height = Math.round(38 * s);
+  buildSecondary(W, H, s, y, height, gap) {
+    const width = Math.min((W - 60 - gap) / 2, 168 * s);
 
-    makeButton(this, {
+    paperButton(this, {
       x: W / 2 - width / 2 - gap / 2,
       y,
       width,
       height,
       icon: 'book-open',
       label: '玩法说明',
-      fontSize: Math.round(12 * s),
-      accent: 0x8fd8ff,
+      fontSize: Math.round(12.5 * s),
       depth: 3,
       onPress: () => this.openHowTo()
     });
 
-    makeButton(this, {
+    paperButton(this, {
       x: W / 2 + width / 2 + gap / 2,
       y,
       width,
       height,
       icon: 'medal',
       label: '图鉴 / 成就',
-      fontSize: Math.round(12 * s),
-      accent: 0xffd166,
+      fontSize: Math.round(12.5 * s),
       depth: 3,
       onPress: () => this.openCompendium()
     });
@@ -398,32 +235,29 @@ export class TitleScene extends Phaser.Scene {
 
   /// Star dust is spent here, never inside a run, and the daily challenge
   /// sits beside the shop it shares its row with.
-  buildSide(W, H, s, y, height) {
-    const gap = Math.round(10 * s);
-    const width = Math.min((W - 84 - gap) / 2, 168 * s);
+  buildSide(W, H, s, y, height, gap) {
+    const width = Math.min((W - 60 - gap) / 2, 168 * s);
 
-    makeButton(this, {
+    paperButton(this, {
       x: W / 2 - width / 2 - gap / 2,
       y,
       width,
       height,
       icon: 'sparkles',
       label: `忍具商店 · ${loadMeta().shards}`,
-      fontSize: Math.round(12 * s),
-      accent: 0xffd166,
+      fontSize: Math.round(12.5 * s),
       depth: 3,
       onPress: () => this.openMetaShop()
     });
 
-    makeButton(this, {
+    paperButton(this, {
       x: W / 2 + width / 2 + gap / 2,
       y,
       width,
       height,
       icon: 'calendar',
       label: '每日挑战',
-      fontSize: Math.round(12 * s),
-      accent: 0x39e6cd,
+      fontSize: Math.round(12.5 * s),
       depth: 3,
       onPress: () => this.openDaily()
     });
@@ -452,7 +286,7 @@ export class TitleScene extends Phaser.Scene {
     const panel = this.add.graphics().setDepth(11);
     panel.fillStyle(0x2a1d12, 0.99);
     panel.fillRoundedRect(left, top, panelW, panelH, 16);
-    panel.lineStyle(2, 0xc8402a, 0.45);
+    panel.lineStyle(2, 0x2f1c12, 0.9);
     panel.strokeRoundedRect(left, top, panelW, panelH, 16);
 
     // Taps on the sheet itself do nothing; only its edge closes it, so the
@@ -540,8 +374,8 @@ export class TitleScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- records
 
-  /// The archive strip above the footer, plus the (deliberately tucked away)
-  /// way to wipe it.
+  /// The archive strip above the footer, dark and half see-through over the
+  /// room picture, plus the (deliberately tucked away) way to wipe it.
   buildRecords(W, H, s, y) {
     const progress = loadProgress();
     const panelW = Math.min(W - 44, 340 * s);
@@ -550,9 +384,9 @@ export class TitleScene extends Phaser.Scene {
     const panelY = y - panelH / 2;
 
     const g = this.add.graphics().setDepth(2);
-    g.fillStyle(0x2a1d12, 0.7);
+    g.fillStyle(RECORDS_FILL, 0.62);
     g.fillRoundedRect(panelX, panelY, panelW, panelH, 12);
-    g.lineStyle(1, 0xc8402a, 0.22);
+    g.lineStyle(1, RECORDS_EDGE, 0.6);
     g.strokeRoundedRect(panelX, panelY, panelW, panelH, 12);
 
     const entries = [
@@ -603,7 +437,7 @@ export class TitleScene extends Phaser.Scene {
       .text(14 * s, H - 12 * s, VERSION_LABEL, {
         fontFamily: FONT,
         fontSize: `${Math.round(10 * s)}px`,
-        color: '#5f7d89'
+        color: '#c9b18a'
       })
       .setOrigin(0, 1)
       .setDepth(3);

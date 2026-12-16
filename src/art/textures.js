@@ -12,6 +12,9 @@ import { ACTOR_LIBRARY } from './actor-library.js';
 import { ITEM_LIBRARY } from './item-library.js';
 import { UI_LIBRARY } from './ui-library.js';
 import { SHOP_KIT } from './shop-kit.js';
+import { SHOP_KIT2 } from './shop-kit2.js';
+import { HOME_KIT } from './home-kit.js';
+import { HERO_KIT } from './hero-kit.js';
 import { ITEM_POOL } from '../game/passives.js';
 import { WEAPONS } from '../game/weapons.js';
 import { WORLD_SPRITES } from '../game/village.js';
@@ -143,12 +146,24 @@ ITEM_ICON_SHEETS['pick-key'] = 'Items-Treasure-GoldKey';
 // 水果: a breakable's healing drop — the whole orange picture.
 ITEM_ICON_SHEETS['pick-fruit'] = 'Items-Food-SeedLarge';
 
-// 商店整图: the shop page's own pieces from shop-kit.js — the full-screen shop
-// room picture behind everything and the shopkeeper cat beside the title.
-const KIT_IMAGES = {
-  'shop-bg': 'shop-bg.jpg',
-  'shop-cat': 'shop-cat.png'
-};
+// 整图配件: the shop, home and character-select art from the ui kits — the
+// full-screen room pictures, the two shopkeeper cats, the title's heroes row
+// and the five big hero portraits. The mockup reference pictures are never
+// loaded; they are only there to be looked at.
+const KIT_IMAGES = [
+  ['shop-bg', SHOP_KIT, 'shop-bg.jpg'],
+  ['shop-cat', SHOP_KIT, 'shop-cat.png'],
+  ['shop-bg2', SHOP_KIT2, 'shop-bg2.jpg'],
+  ['shop-cat2', SHOP_KIT2, 'shop-cat2.png'],
+  ['home-bg', HOME_KIT, 'home-bg.jpg'],
+  ['home-heroes', HOME_KIT, 'home-heroes.png'],
+  ['select-bg', HERO_KIT, 'select-bg.jpg'],
+  ['hero-portrait-spud', HERO_KIT, 'hero-qingye.png'],
+  ['hero-portrait-iron', HERO_KIT, 'hero-tiewushi.png'],
+  ['hero-portrait-spark', HERO_KIT, 'hero-yingren.png'],
+  ['hero-portrait-gale', HERO_KIT, 'hero-jifeng.png'],
+  ['hero-portrait-ember', HERO_KIT, 'hero-baoyan.png']
+];
 
 // 货架与地图道具: whole library pictures, never a sliced tileset — the scroll
 // card's wood frame, the wooden rollers, plus the grass, bush, clay pot and
@@ -257,11 +272,11 @@ export function preloadTextures(scene) {
     }
     scene.load.image(key, entry.data);
   }
-  // 商店整图: the shop background and the shopkeeper cat from shop-kit.js.
-  for (const [key, name] of Object.entries(KIT_IMAGES)) {
-    const entry = SHOP_KIT[name];
+  // 整图配件: the shop, home and character-select pictures from the kits.
+  for (const [key, kit, name] of KIT_IMAGES) {
+    const entry = kit[name];
     if (!entry) {
-      console.warn(`Shop kit picture missing: ${name}`);
+      console.warn(`Kit picture missing: ${name}`);
       continue;
     }
     scene.load.image(key, entry.data);

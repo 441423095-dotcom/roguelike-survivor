@@ -175,10 +175,12 @@ export class ShopScene extends Phaser.Scene {
 
     // 店内: the whole shop-room picture hangs from the top and fills the
     // width, so the lanterns at the top of the picture are never cropped —
-    // the panel only ever cuts into the wooden floor below.
+    // the panel only ever cuts into the wooden floor below. Kit v2's room
+    // already carries the bigger lanterns, so it is preferred when loaded.
     this.add.rectangle(W / 2, H / 2, W, H, 0x121414, 1).setDepth(-21);
-    if (this.textures.exists('shop-bg')) {
-      const bg = this.add.image(W / 2, 0, 'shop-bg').setOrigin(0.5, 0).setDepth(-20);
+    const bgKey = this.textures.exists('shop-bg2') ? 'shop-bg2' : 'shop-bg';
+    if (this.textures.exists(bgKey)) {
+      const bg = this.add.image(W / 2, 0, bgKey).setOrigin(0.5, 0).setDepth(-20);
       bg.setScale(W / bg.width);
     } else {
       this.add.rectangle(W / 2, H / 2, W, H, 0x121414, 1).setDepth(-20);
@@ -210,14 +212,19 @@ export class ShopScene extends Phaser.Scene {
       .setStroke('#2a1408', Math.max(2, Math.round(titleSize * 0.16)))
       .setShadow(0, 2, '#140b05', 3, false, true);
 
-    const hasCat = this.textures.exists('shop-cat');
-    const catW = hasCat ? Math.round(catH * (230 / 245)) : 0;
+    const catKey = this.textures.exists('shop-cat2') ? 'shop-cat2' : 'shop-cat';
+    const hasCat = this.textures.exists(catKey);
+    const catSrc = hasCat ? this.textures.get(catKey).getSourceImage() : null;
+    const catW =
+      hasCat && catSrc && catSrc.width
+        ? Math.round((catH * catSrc.width) / catSrc.height)
+        : 0;
     const catGap = catW > 0 ? Math.max(3, Math.round(6 * s)) : 0;
     const pairW = catW + catGap + titleText.width;
     const pairLeft = W / 2 - pairW / 2;
     if (hasCat) {
       this.add
-        .image(pairLeft + catW / 2, titleY, 'shop-cat')
+        .image(pairLeft + catW / 2, titleY, catKey)
         .setDisplaySize(catW, catH)
         .setDepth(3);
     }

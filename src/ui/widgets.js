@@ -105,6 +105,250 @@ export function makeButton(scene, opts) {
   return { items, zone, paint: setPressed };
 }
 
+// 朱红大按钮: drawn in code after shop-button.png — a vermilion key with a
+// lit top band, a darker seam, a wooden base under a primary key and bold
+// cream text. Shared by the title, the character select and the shop.
+const BUTTON_FILL = 0xd03616;
+const BUTTON_TOP = 0xef4e22;
+const BUTTON_SHADE = 0x7a1a0b;
+const BUTTON_EDGE = 0x3a120c;
+const BUTTON_BASE = 0x5a2e16;
+const BUTTON_INK = '#ffe9c4';
+
+export function vermilionButton(scene, opt) {
+  const {
+    x,
+    y,
+    width,
+    height,
+    icon = null,
+    label = '',
+    fontSize = 17,
+    depth = 10,
+    primary = true,
+    onPress
+  } = opt;
+
+  const radius = Math.min(11, Math.round(height * 0.3));
+  const left = x - width / 2;
+  const top = y - height / 2;
+  const lift = primary ? Math.max(2, Math.round(height * 0.14)) : 1;
+  const items = [];
+
+  const g = scene.add.graphics().setDepth(depth);
+  items.push(g);
+
+  const paint = (pressed) => {
+    g.clear();
+    // Drop shadow, then the wooden base under a primary key.
+    g.fillStyle(0x0d0604, 0.45);
+    g.fillRoundedRect(left + 1, top + lift + 2, width, height, radius);
+    if (primary) {
+      g.fillStyle(BUTTON_BASE, 0.98);
+      g.fillRoundedRect(left + 2, top + lift, width - 4, height - 2, radius);
+    }
+    // Body, pressed a shade darker.
+    const bodyTop = top + (pressed ? 1 : 0);
+    g.fillStyle(pressed ? 0xb02a10 : primary ? BUTTON_FILL : 0x7a2c18, 1);
+    g.fillRoundedRect(
+      left + 1,
+      bodyTop + 1,
+      width - 2,
+      height - lift - 2,
+      radius
+    );
+    // Lit top band and the dark seam across the lower third.
+    g.fillStyle(
+      pressed ? 0xc8401c : primary ? BUTTON_TOP : 0x98442c,
+      primary ? 0.95 : 0.75
+    );
+    g.fillRoundedRect(
+      left + 4,
+      bodyTop + Math.max(2, height * 0.09),
+      width - 8,
+      Math.max(2, height * 0.2),
+      Math.min(radius, 6)
+    );
+    g.fillStyle(BUTTON_SHADE, primary ? 0.72 : 0.55);
+    g.fillRoundedRect(
+      left + 3,
+      bodyTop + height * 0.68,
+      width - 6,
+      Math.max(2, height * 0.2),
+      Math.min(radius, 6)
+    );
+    // Carved outline.
+    g.lineStyle(Math.max(1.5, height * 0.055), BUTTON_EDGE, 0.95);
+    g.strokeRoundedRect(
+      left + 1,
+      bodyTop + 1,
+      width - 2,
+      height - lift - 2,
+      radius
+    );
+  };
+  paint(false);
+
+  const iconSize = Math.round(Math.min(height * 0.46, 26));
+  const centerY = y - (primary ? lift * 0.4 : 0);
+
+  let image = null;
+  if (icon) {
+    image = scene.add
+      .image(x, centerY, `icon-${icon}`)
+      .setDisplaySize(iconSize, iconSize)
+      .setTint(primary ? 0xffe9c4 : 0xffd6b0)
+      .setDepth(depth + 1);
+    items.push(image);
+  }
+
+  let text = null;
+  if (label) {
+    text = scene.add
+      .text(x, centerY, label, {
+        fontFamily: FONT,
+        fontSize: `${fontSize}px`,
+        color: BUTTON_INK,
+        fontStyle: 'bold'
+      })
+      .setOrigin(0.5, 0.5)
+      .setDepth(depth + 1)
+      .setStroke('#4a1108', Math.max(1, Math.round(fontSize * 0.14)));
+    items.push(text);
+  }
+
+  // Center the icon and the label as one pair, and step the label down if
+  // it would still run over the button's own edge.
+  const gap = Math.max(3, Math.round(fontSize * 0.35));
+  if (image && text) {
+    const room = width - 8 - iconSize - gap;
+    if (text.width > room) {
+      text.setFontSize(Math.max(8, Math.round(fontSize * (room / text.width))));
+    }
+    const total = iconSize + gap + text.width;
+    const startX = x - total / 2;
+    image.setX(startX + iconSize / 2);
+    text.setX(startX + iconSize + gap);
+    text.setOrigin(0, 0.5);
+  } else if (image) {
+    image.setX(x);
+  } else if (text) {
+    const room = width - 8;
+    if (text.width > room) {
+      text.setFontSize(Math.max(8, Math.round(fontSize * (room / text.width))));
+    }
+  }
+
+  const zone = scene.add
+    .zone(x, y, width, height)
+    .setDepth(depth)
+    .setInteractive();
+  zone.on('pointerdown', () => {
+    paint(true);
+    if (image) image.setAlpha(0.92);
+    if (onPress) onPress();
+  });
+  zone.on('pointerup', () => {
+    paint(false);
+    if (image) image.setAlpha(1);
+  });
+  zone.on('pointerout', () => {
+    paint(false);
+    if (image) image.setAlpha(1);
+  });
+  items.push(zone);
+
+  return { items, zone, paint };
+}
+
+// 奶油纸面按钮: the shop-card look as a key — cream paper, a thin dark wood
+// frame, a lit band along the top and dark brown ink. The title's side doors
+// wear this instead of the old neon outlines.
+export function paperButton(scene, opt) {
+  const {
+    x,
+    y,
+    width,
+    height,
+    icon = null,
+    label = '',
+    fontSize = 13,
+    depth = 10,
+    onPress
+  } = opt;
+
+  const radius = Math.min(9, Math.round(height * 0.28));
+  const left = x - width / 2;
+  const top = y - height / 2;
+  const items = [];
+
+  const g = scene.add.graphics().setDepth(depth);
+  items.push(g);
+
+  const paint = (pressed) => {
+    g.clear();
+    g.fillStyle(0x140b05, 0.4);
+    g.fillRoundedRect(left + 1, top + 2, width, height, radius);
+    g.fillStyle(pressed ? 0xecc791 : 0xf8dbae, 0.98);
+    g.fillRoundedRect(left, top, width, height, radius);
+    g.fillStyle(0xfff0d0, 0.55);
+    g.fillRoundedRect(
+      left + 3,
+      top + 2,
+      width - 6,
+      Math.max(2, height * 0.18),
+      Math.min(radius, 6)
+    );
+    g.lineStyle(2, 0x2f1c12, 0.95);
+    g.strokeRoundedRect(left + 1, top + 1, width - 2, height - 2, radius);
+  };
+  paint(false);
+
+  const iconSize = Math.min(height * 0.46, 24);
+  let image = null;
+  if (icon) {
+    image = scene.add
+      .image(label ? left + height * 0.52 : x, y, `icon-${icon}`)
+      .setDisplaySize(iconSize, iconSize)
+      .setTint(0x8a4a10)
+      .setDepth(depth + 1);
+    items.push(image);
+  }
+
+  let text = null;
+  if (label) {
+    text = scene.add
+      .text(icon ? left + height * 0.95 : x, y, label, {
+        fontFamily: FONT,
+        fontSize: `${fontSize}px`,
+        color: '#3a2114',
+        fontStyle: 'bold'
+      })
+      .setOrigin(icon ? 0 : 0.5, 0.5)
+      .setDepth(depth + 1);
+    text.setShadow(0, 1, '#d8b98a', 1, false, true);
+    items.push(text);
+  }
+
+  const zone = scene.add
+    .zone(x, y, width, height)
+    .setDepth(depth)
+    .setInteractive();
+  const setPressed = (pressed) => {
+    paint(pressed);
+    if (image) image.setAlpha(pressed ? 1 : 0.9);
+  };
+  zone.on('pointerdown', () => {
+    setPressed(true);
+    if (onPress) onPress();
+  });
+  zone.on('pointerup', () => setPressed(false));
+  zone.on('pointerout', () => setPressed(false));
+  items.push(zone);
+
+  return { items, zone, paint: setPressed };
+}
+
 /// Pack sprite icon for a weapon/passive key, sized to fit a square box.
 export function addItemIcon(scene, x, y, key, size, depth = 3) {
   const tex = `item-${key}`;
