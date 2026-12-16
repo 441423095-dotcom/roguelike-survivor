@@ -34,10 +34,11 @@ export const BREAKABLE_TYPES = {
   tub: { key: 'prop-tub', scale: 1.6, radius: 11 }
 };
 
-// 数量克制: a restrained dozen per wave — grass, bush, pot and tub — so the
-// field never turns into a hedge maze and the fighting stays readable.
+// 数量克制: a restrained set per wave — grass, bush, pot and tub — so the
+// field never turns into a hedge maze and the fighting stays readable. The
+// grass tufts are halved to two, so a wave's ground stays clean.
 const BREAKABLE_KINDS = [
-  'grass', 'grass', 'grass', 'grass',
+  'grass', 'grass',
   'bush', 'bush', 'bush', 'bush',
   'pot', 'pot', 'tub', 'tub'
 ];

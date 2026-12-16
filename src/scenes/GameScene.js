@@ -19,7 +19,10 @@ import {
   frogInterval,
   teapotInterval,
   refreshDiscount,
-  shopDiscount
+  shopDiscount,
+  grassRegrowChance,
+  grassRegrowDelay,
+  fruitDropChance
 } from '../game/passives.js';
 import { Sfx, setMusicTrack, duckMusic, panFor } from '../game/audio.js';
 import {
@@ -333,6 +336,9 @@ export class GameScene extends Phaser.Scene {
       enemySlow: 1,
       coinBonus: 1,
       poisonBonus: 1,
+      // 园艺手册: copies owned; raises the grass regrow rate and the share of
+      // breakables that drop a healing fruit.
+      gardenManual: 0,
       runTime: 0
     };
     // The starting stats before any card or item touches them. Selling an item
@@ -694,13 +700,56 @@ export class GameScene extends Phaser.Scene {
     // 金币: one coin, sometimes a second beside it.
     this.dropCoin(x, y, 6, 1);
     if (Math.random() < 0.35) this.dropCoin(x, y, 9, 1);
-    // 水果: often a healing fruit.
-    if (Math.random() < 0.5) this.dropFruit(x, y);
+
+    const manual = this.state.gardenManual || 0;
+    // 水果: often a healing fruit; 园艺手册 lifts the odds.
+    if (Math.random() < fruitDropChance(manual)) this.dropFruit(x, y);
     // 小宝箱: a small chance at a little chest of its own.
     if (Math.random() < 0.08) this.dropSmallChest(x, y);
 
+    // 草丛刷新: a broken grass tuft grows back where it stood after a few
+    // seconds, more often and sooner with each 园艺手册 — but never past the
+    // two tufts a wave keeps on the map, so it stays clean.
+    const wave = this.state.wave;
+    if (type === 'grass' && Math.random() < grassRegrowChance(manual)) {
+      this.time.delayedCall(grassRegrowDelay(manual), () => {
+        if (!this.running || !this.state || this.state.wave !== wave) return;
+        if (this.grassCount() >= 2) return;
+        this.regrowGrass(x, y);
+      });
+    }
+
     if (this.breakables) this.breakables.remove(prop, true, true);
     else if (prop.destroy) prop.destroy();
+  }
+
+  /// How many grass tufts stand on the map right now.
+  grassCount() {
+    if (!this.breakables) return 0;
+    let count = 0;
+    for (const prop of this.breakables.getChildren()) {
+      if (prop && prop.active && prop.getData('btype') === 'grass') count += 1;
+    }
+    return count;
+  }
+
+  /// 草丛长回: a fresh grass tuft, its shadow and its hit box, at the spot
+  /// the old one was cut down.
+  regrowGrass(x, y) {
+    if (!this.breakables || !this.textures.exists('prop-grass')) return;
+    if (this.isBlocked(x, y, 8)) return;
+
+    const prop = this.breakables.create(x, y, 'prop-grass');
+    prop.setDepth(3);
+    prop.setScale(1.5);
+    prop.refreshBody();
+    prop.setData('btype', 'grass');
+    const shadow = this.add
+      .ellipse(x, y + 4.4, 19, 6.8, 0x000000, 0.24)
+      .setDepth(1);
+    prop.setData('shadow', shadow);
+    this.breakableShadows.push(shadow);
+    playFx(this, x, y, 'fx-particle-leaf', 1.1);
   }
 
   /// 水果: the item-library orange on the floor, healing when picked up.
@@ -5617,11 +5666,11 @@ export class GameScene extends Phaser.Scene {
     pickup.setData('kind', kind);
     pickup.setData('value', value);
     // Shards are deliberately small: the field stays readable even when a big
-    // drop is flying at the player. The gem picture is 16px and the coin 7px,
-    // so each one is scaled to the same small footprint on the floor; a fruit
-    // is a little larger so a heal is easy to spot among the shards.
+    // drop is flying at the player. The gem picture is 16px and the coin pile
+    // 24px, so each one is scaled down to the same small footprint on the
+    // floor; a fruit is a little larger so a heal is easy to spot among them.
     const targetScale =
-      kind === 'coin' ? 2.1 : kind === 'fruit' ? 1.4 : 0.85;
+      kind === 'coin' ? 0.62 : kind === 'fruit' ? 1.4 : 0.85;
     this.tweens.add({
       targets: pickup,
       scale: targetScale,
@@ -6583,12 +6632,17 @@ export class GameScene extends Phaser.Scene {
     // own scale is the resting size, which is how a recalled boss stays visibly
     // smaller than the real thing. 体型: everything is drawn at the shared cast
     // scale, bosses included, so the hero no longer dwarfs the horde.
+    // 史莱姆: the axolotl sheet is drawn wide and flat, so the slime kinds
+    // stand a little taller (stretch) to sit plump instead of squashed.
     const restScale = (def.scale || 1) * ART_SCALE;
-    enemy.setScale(0.2 * restScale);
+    const stretch = def.stretch || 1;
+    const restScaleY = restScale * stretch;
+    enemy.setScale(0.2 * restScale, 0.2 * restScaleY);
     enemy.setAlpha(0.4);
     this.tweens.add({
       targets: enemy,
-      scale: restScale,
+      scaleX: restScale,
+      scaleY: restScaleY,
       alpha: 1,
       duration: 220,
       ease: 'Back.out'
@@ -7535,6 +7589,7 @@ export class GameScene extends Phaser.Scene {
     s.berserk = 0;
     s.thorncoat = 0;
     s.greedyBonus = 0;
+    s.gardenManual = 0;
 
     for (const card of this.cardHistory) {
       const def = UPGRADE_BY_KEY[card.key];

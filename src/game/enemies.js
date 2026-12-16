@@ -301,6 +301,9 @@ export const ENEMY_TYPES = {
     radius: 5,
     scale: 2.1,
     shadow: 0.8,
+    // 史莱姆: the axolotl sheet is flat and wide, so it is drawn a third
+    // taller to sit plump rather than squashed.
+    stretch: 1.35,
     xp: 2,
     gems: 1,
     coins: 1,
@@ -388,6 +391,8 @@ export const BOSS_TYPES = [
     radius: 7,
     scale: 4.6,
     shadow: 2.1,
+    // 史莱姆: the same third taller, so the boss sits plump, not squashed.
+    stretch: 1.35,
     xp: 8,
     gems: 8,
     coins: 14,

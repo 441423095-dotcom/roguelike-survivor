@@ -11,6 +11,7 @@ import { FX_LIBRARY } from './fx-library.js';
 import { ACTOR_LIBRARY } from './actor-library.js';
 import { ITEM_LIBRARY } from './item-library.js';
 import { UI_LIBRARY } from './ui-library.js';
+import { SHOP_KIT } from './shop-kit.js';
 import { ITEM_POOL } from '../game/passives.js';
 import { WEAPONS } from '../game/weapons.js';
 import { WORLD_SPRITES } from '../game/village.js';
@@ -134,30 +135,31 @@ for (const def of Object.values(WEAPONS)) {
   if (def.icon) ITEM_ICON_SHEETS[`item-${def.key}`] = def.icon;
 }
 ITEM_ICON_SHEETS['pick-gem'] = 'Items-Resource-GemGreen';
-ITEM_ICON_SHEETS['pick-coin'] = 'Items-Treasure-GoldCoin';
+// 金币: the whole pile of coins, never the flat orange square (GoldCoin).
+ITEM_ICON_SHEETS['pick-coin'] = 'Items-Treasure-Money';
 ITEM_ICON_SHEETS['pick-heart'] = 'Items-Potion-Heart';
 ITEM_ICON_SHEETS['pick-chest'] = 'Items-Treasure-LittleTreasureChest';
 ITEM_ICON_SHEETS['pick-key'] = 'Items-Treasure-GoldKey';
 // 水果: a breakable's healing drop — the whole orange picture.
 ITEM_ICON_SHEETS['pick-fruit'] = 'Items-Food-SeedLarge';
 
-// 商店与可破坏物: whole library pictures, never a sliced tileset — the wooden
-// shop wall, cubby and plank, the card's wood frame, the hanging gourd and the
-// shopkeeper, plus the grass, bush, clay pot and wooden tub that break on the
-// village map.
+// 商店整图: the shop page's own pieces from shop-kit.js — the full-screen shop
+// room picture behind everything and the shopkeeper cat beside the title.
+const KIT_IMAGES = {
+  'shop-bg': 'shop-bg.jpg',
+  'shop-cat': 'shop-cat.png'
+};
+
+// 货架与地图道具: whole library pictures, never a sliced tileset — the scroll
+// card's wood frame, the wooden rollers, plus the grass, bush, clay pot and
+// wooden tub that break on the village map.
 const SHOP_IMAGES = {
-  'shop-wall': ['ui', 'Ui-Theme-Wip-ThemeWood3-nine_path_panel'],
-  'shop-cubby': ['ui', 'Ui-Theme-Wip-ThemeWood2-nine_path_panel'],
   'shop-wood': ['ui', 'Ui-Theme-Theme Wood-button_normal'],
   'shop-frame': ['ui', 'Ui-Receptacle-Receptacle Rectangle-BackgroundWood'],
-  'shop-gourd': ['item', 'Items-Object-Gourd'],
   'prop-grass': ['item', 'Items-Resource-Grass'],
   'prop-bush': ['item', 'Items-Resource-Bush'],
   'prop-pot': ['item', 'Items-Object-Pot'],
   'prop-tub': ['item', 'Items-Object-CrateEmpty']
-};
-const SHOP_SHEETS = {
-  'shop-keeper': ['Actor-Character-Villager6-SpriteSheet', 16, 28]
 };
 
 const ITEM_BY_NAME = {};
@@ -255,16 +257,14 @@ export function preloadTextures(scene) {
     }
     scene.load.image(key, entry.data);
   }
-  for (const [key, def] of Object.entries(SHOP_SHEETS)) {
-    const entry = ACTOR_BY_NAME[def[0]];
+  // 商店整图: the shop background and the shopkeeper cat from shop-kit.js.
+  for (const [key, name] of Object.entries(KIT_IMAGES)) {
+    const entry = SHOP_KIT[name];
     if (!entry) {
-      console.warn(`Shop sheet missing: ${def[0]}`);
+      console.warn(`Shop kit picture missing: ${name}`);
       continue;
     }
-    scene.load.spritesheet(key, entry.data, {
-      frameWidth: def[1],
-      frameHeight: def[2]
-    });
+    scene.load.image(key, entry.data);
   }
 }
 
@@ -318,11 +318,8 @@ export function buildTextures(scene) {
     g.generateTexture('shadow', 48, 20);
     g.destroy();
   }
-  // 卡框与货架: one whole frame picture baked into the wide shapes the shop
-  // cards, the scroll cards and the shelf cubbies are drawn with.
-  bakeFrame(scene, 'shop-frame', 'bench-card', 320, 140, 16, 16, 14, 12, 8, 8, 8, 6);
+  // 卷轴卡框: the whole frame picture baked into the wide scroll card.
   bakeFrame(scene, 'shop-frame', 'bench-scroll', 360, 132, 16, 16, 14, 12, 8, 8, 8, 6);
-  bakeFrame(scene, 'shop-cubby', 'bench-shelf', 160, 120, 8, 8, 8, 8, 4, 4, 4, 4);
 }
 
 /// 九宫格: bakes the frame picture `srcKey` into `dstKey` at w×h. Its four

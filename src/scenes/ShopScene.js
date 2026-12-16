@@ -1,14 +1,16 @@
-// The between-wave shop: a shelf of odd passive trinkets, plus a paid refresh.
-// It sits over the frozen run and lets the player buy as much as their purse
-// allows — or walk away with the coins. Plain stat cards live in the level-up
-// picks, never here.
+// 忍具铺: the between-wave shop, redrawn after the shop kit. The shop-room
+// picture fills the screen, a cat shopkeeper sits beside the title, cards are
+// cream paper with a thin dark wood frame, and every key is a vermilion one.
+// A short tap on a card buys it at once; a long press — or the small "?" in the
+// card's top-right corner — opens the detail sheet with the whole effect, the
+// school's bond progress, the price and the buy key. A tap outside puts it away.
 
 import { computeLayout } from '../ui/layout.js';
 import { COLORS, FONT } from '../ui/style.js';
-import { makeButton, addItemIcon } from '../ui/widgets.js';
+import { addItemIcon } from '../ui/widgets.js';
 import { sharpenText } from '../ui/text.js';
 import { haptic } from '../haptics.js';
-import { SCHOOL_BY_KEY } from '../game/schools.js';
+import { SCHOOL_BY_KEY, schoolCounts } from '../game/schools.js';
 import { Sfx } from '../game/audio.js';
 import { SHOP_REFRESH_COST } from '../game/shop.js';
 import { WEAPONS, WEAPON_SLOTS, weaponDef, weaponStats } from '../game/weapons.js';
@@ -17,7 +19,31 @@ import { ITEM_BY_KEY } from '../game/passives.js';
 import { ELEMENTS } from '../game/elements.js';
 import { openStatsPanel } from '../ui/statsPanel.js';
 import { applyCameraZoom, viewSize } from '../ui/view.js';
-import { addCardFrame, addSchoolChip } from '../ui/cardFrame.js';
+
+// 配色: sampled from the shop kit's card and button pictures — cream paper,
+// thin dark wood frame, dark slate icon tile, vermilion key.
+const PAPER = 0xf8dbae;
+const PAPER_SOLD = 0xdcc49a;
+const FRAME = 0x2f1c12;
+const FRAME_LOCKED = 0xc5912a;
+const ICON_BOX = 0x30241f;
+const ICON_EDGE = 0x5d3521;
+const INK = '#3a2114';
+const SUB_INK = '#6d3b21';
+const PRICE_INK = '#8a4a10';
+const PRICE_LOW_INK = '#b0281a';
+const TAG_INK = '#ffe9c4';
+const TAG_NONE = 0x8a6a44;
+
+const BUTTON_FILL = 0xd03616;
+const BUTTON_TOP = 0xef4e22;
+const BUTTON_SHADE = 0x7a1a0b;
+const BUTTON_EDGE = 0x3a120c;
+const BUTTON_BASE = 0x5a2e16;
+const BUTTON_INK = '#ffe9c4';
+
+// 长按: how long a finger rests on a card before its detail sheet opens.
+const LONG_PRESS = 440;
 
 // 店主的话: what the shopkeeper says when something is bought or sold.
 const KEEPER_BUY = [
@@ -84,7 +110,7 @@ export class ShopScene extends Phaser.Scene {
     return run && run.state ? Math.floor(run.state.coins) : 0;
   }
 
-  /// The purse reads "34/50" once 生锈的硬币 has locked it, so the cap is never a
+  /// The purse reads "34/50" once 招财钱袋 has locked it, so the cap is never a
   /// surprise.
   purse() {
     const run = this.run();
@@ -93,7 +119,7 @@ export class ShopScene extends Phaser.Scene {
     return Number.isFinite(cap) ? `${coins}/${cap}` : String(coins);
   }
 
-  /// A note in the header while 打折券 is working, so a cheaper shelf is
+  /// A note in the header while 商人令牌 is working, so a cheaper shelf is
   /// explained rather than looking like a bug.
   discountNote() {
     const run = this.run();
@@ -102,15 +128,15 @@ export class ShopScene extends Phaser.Scene {
   }
 
   /// What the next re-roll costs right now: it climbs with every refresh in
-  /// this visit and 会员卡 takes its slice off.
+  /// this visit and 贵宾符 takes its slice off.
   refreshCost() {
     const run = this.run();
     if (run && run.refreshCost) return run.refreshCost();
     return SHOP_REFRESH_COST;
   }
 
-  /// How many of this item the run already owns, read live so the card's tag
-  /// updates the moment a copy is bought.
+  /// How many of this item the run already owns, read live so the card's price
+  /// and the detail sheet never go stale.
   owned(key) {
     const run = this.run();
     return run && run.items ? run.items[key] || 0 : 0;
@@ -126,12 +152,19 @@ export class ShopScene extends Phaser.Scene {
   }
 
   /// 商店尺度: the shop's own unit. It follows the panel's UI scale but never
-  /// outgrows what the height can seat, so a wide, short panel (an unfolded
-  /// foldable, a tablet lying down) gets the same full cards as a phone instead
-  /// of eight thin strips with their text cut off.
+  /// outgrows what the height can seat, so a wide, short panel gets the same
+  /// full cards as a phone instead of eight thin strips with cut-off text.
   shopScale(W, H) {
     return Math.min(computeLayout(W, H).uiScale, H / 860);
   }
+
+  /// 弹窗尺度: sheets and keys over the frozen shop use the panel's own UI
+  /// scale, so they stay readable on a short panel as well.
+  overlayScale(W, H) {
+    return computeLayout(W, H).uiScale;
+  }
+
+  // ------------------------------------------------------------------ build
 
   build() {
     const W = viewSize(this).width;
@@ -139,68 +172,85 @@ export class ShopScene extends Phaser.Scene {
     const s = this.shopScale(W, H);
     const items = this.stock();
 
-    // 内容区: the shelf stops widening once a tablet has room for the two
-    // columns, and the column stays centred, so nothing stretches out to the
-    // corners of a wide screen.
+    // 店内: the whole shop-room picture fills the screen. No tiled wall.
+    if (this.textures.exists('shop-bg')) {
+      const bg = this.add.image(W / 2, H / 2, 'shop-bg').setDepth(-20);
+      bg.setScale(Math.max(W / bg.width, H / bg.height));
+    } else {
+      this.add.rectangle(W / 2, H / 2, W, H, 0x121414, 1).setDepth(-20);
+    }
+
+    // 内容区: one centred column, never stretched out to a wide screen's
+    // corners.
     const contentW = Math.min(W - 24 * s, 560);
     const contentX = (W - contentW) / 2;
 
-    // 店内: the shop is a timber room — back wall, wooden beam and hanging
-    // gourds, the shopkeeper and the wooden counter — every piece a whole
-    // library picture.
-    const bandH = Math.round(44 * s);
-    this.paintShopRoom(W, H, contentX, contentW, bandH, s);
+    const topPad = Math.max(8 * s, H * 0.016);
+    const headH = Math.max(22, Math.round(30 * s));
+    const titleSize = Math.max(15, Math.round(22 * s));
+    const catH = Math.max(24, Math.round(46 * s));
+    const rowH = Math.max(headH, catH, titleSize + 4);
+    const titleY = topPad + rowH / 2;
 
-    const topPad = bandH + Math.max(8 * s, H * 0.018);
-    const titleSize = Math.round(21 * s);
-    const titleY = topPad + titleSize * 0.62;
-
-    this.add
-      .text(W / 2, titleY, '忍具铺', {
+    // 标题与店长: the title with the shopkeeper cat beside it, the pair
+    // centred on the panel.
+    const titleText = this.add
+      .text(0, titleY, '忍具铺', {
         fontFamily: FONT,
         fontSize: `${titleSize}px`,
-        color: COLORS.ink,
+        color: '#fff3da',
         fontStyle: 'bold'
       })
-      .setOrigin(0.5)
-      .setDepth(2)
+      .setOrigin(0, 0.5)
+      .setDepth(3)
+      .setStroke('#2a1408', Math.max(2, Math.round(titleSize * 0.16)))
       .setShadow(0, 2, '#140b05', 3, false, true);
 
-    // 顶栏: the two buttons share the title's own height and line up with the
-    // edges of the content column, never with the far corners of the panel.
-    const headH = Math.round(30 * s);
-    const headW = Math.min(contentW * 0.32, 112 * s);
+    const hasCat = this.textures.exists('shop-cat');
+    const catW = hasCat ? Math.round(catH * (230 / 245)) : 0;
+    const catGap = catW > 0 ? Math.max(3, Math.round(6 * s)) : 0;
+    const pairW = catW + catGap + titleText.width;
+    const pairLeft = W / 2 - pairW / 2;
+    if (hasCat) {
+      this.add
+        .image(pairLeft + catW / 2, titleY, 'shop-cat')
+        .setDisplaySize(catW, catH)
+        .setDepth(3);
+    }
+    titleText.setX(pairLeft + catW + catGap);
+    this.keeperPos = { left: pairLeft + catW * 0.2, right: pairLeft + pairW, y: titleY };
 
-    makeButton(this, {
+    // 顶栏: two vermilion keys for the character sheet and a refresh.
+    const headW = Math.min(contentW * 0.3, 108 * s);
+    this.vermilionButton({
       x: contentX + headW / 2,
       y: titleY,
       width: headW,
       height: headH,
       icon: 'gauge',
       label: '角色属性',
-      fontSize: Math.round(12 * s),
-      accent: 0xe8b34b,
-      depth: 3,
+      fontSize: Math.max(9, Math.round(12 * s)),
+      depth: 10,
+      primary: false,
       onPress: () => this.openStats()
     });
-
-    makeButton(this, {
+    this.vermilionButton({
       x: contentX + contentW - headW / 2,
       y: titleY,
       width: headW,
       height: headH,
       icon: 'rotate-ccw',
       label: `刷新 ${this.refreshCost()}`,
-      fontSize: Math.round(12 * s),
-      accent: 0xe8b34b,
-      depth: 3,
+      fontSize: Math.max(9, Math.round(12 * s)),
+      depth: 10,
+      primary: false,
       onPress: () => this.refreshItems()
     });
 
-    const subSize = Math.round(12 * s);
-    const subY = titleY + headH / 2 + 6 * s + subSize * 0.55;
-
-    this.add
+    // 副标题: the wave and shelf note, cream on the room with a dark edge.
+    const subSize = Math.max(10, Math.round(12 * s));
+    const subY = topPad + rowH + Math.max(4, Math.round(6 * s)) + subSize * 0.55;
+    const subText = this.add
       .text(
         W / 2,
         subY,
@@ -208,30 +258,38 @@ export class ShopScene extends Phaser.Scene {
         {
           fontFamily: FONT,
           fontSize: `${subSize}px`,
-          color: COLORS.dim
+          color: '#f2e2c4',
+          fontStyle: 'bold'
         }
       )
       .setOrigin(0.5)
-      .setDepth(2)
+      .setDepth(3)
+      .setStroke('#221208', Math.max(1.5, Math.round(subSize * 0.2)))
       .setShadow(0, 1, '#140b05', 2, false, true);
+    if (subText.width > contentW - 6) {
+      subText.setFontSize(
+        Math.max(8, Math.round(subSize * ((contentW - 6) / subText.width)))
+      );
+    }
 
-    // 金币栏: one small line — a coin and the number — instead of a heavy
-    // capsule, so the header stays light and the cards keep the room.
-    const purseSize = Math.round(17 * s);
-    const purseIcon = Math.round(16 * s);
-    const purseY = subY + subSize * 0.6 + 9 * s;
+    // 金币: a coin pile and the purse, centred under the note.
+    const purseSize = Math.max(13, Math.round(18 * s));
+    const purseIcon = Math.max(13, Math.round(18 * s));
+    const purseY =
+      subY + subSize * 0.58 + Math.max(4, Math.round(8 * s)) + purseSize * 0.5;
 
     this.coinText = this.add
       .text(0, purseY, this.purse(), {
         fontFamily: FONT,
         fontSize: `${purseSize}px`,
-        color: COLORS.goldHex,
+        color: '#ffe08a',
         fontStyle: 'bold'
       })
       .setOrigin(0, 0.5)
-      .setDepth(3);
+      .setDepth(3)
+      .setStroke('#2a1408', Math.max(1.5, Math.round(purseSize * 0.16)));
 
-    const purseGap = Math.round(6 * s);
+    const purseGap = Math.max(3, Math.round(5 * s));
     const purseW = purseIcon + purseGap + this.coinText.width;
     const purseLeft = W / 2 - purseW / 2;
 
@@ -241,14 +299,13 @@ export class ShopScene extends Phaser.Scene {
       .setDepth(3);
     this.coinText.setX(purseLeft + purseIcon + purseGap);
 
-    let headerBottom = purseY + purseSize * 0.6 + 6 * s;
+    let headerBottom = purseY + purseSize * 0.5 + Math.max(4, Math.round(6 * s));
 
-    // A mergeable pair gets its own strip above the cards.
+    // A mergeable pair gets its own paper strip above the cards.
     const pairs = this.mergePairs();
-    const bannerH = pairs.length > 0 ? Math.round(34 * s) : 0;
-
+    const bannerH = Math.max(26, Math.round(38 * s));
     if (pairs.length > 0) {
-      const bannerY = headerBottom + bannerH / 2 + 4 * s;
+      const bannerY = headerBottom + bannerH / 2 + Math.max(3, Math.round(5 * s));
       this.buildMergeBanner(
         pairs[0],
         W / 2,
@@ -260,24 +317,25 @@ export class ShopScene extends Phaser.Scene {
       headerBottom = bannerY + bannerH / 2;
     }
 
-    // 底部: the hint, the continue button and the owned strip are measured
-    // from the bottom up first, so the shelf above them can never slide under
-    // them however short the panel is.
-    const hintSize = Math.round(11 * s);
-    const hintY = H - 8 * s - hintSize * 0.5;
+    // 底部: the hint, the continue key and the owned strip are measured from
+    // the bottom up, so the cards above them can never slide under them.
+    const hintSize = Math.max(9, Math.round(11 * s));
+    const hintY = H - Math.max(4, Math.round(8 * s)) - hintSize * 0.5;
 
     const contW = Math.min(contentW, 250 * s);
-    const contH = Math.round(40 * s);
-    const contY = hintY - hintSize * 0.5 - 8 * s - contH / 2;
+    const contH = Math.max(26, Math.round(40 * s));
+    const contY =
+      hintY - hintSize * 0.5 - Math.max(4, Math.round(8 * s)) - contH / 2;
 
     const replacing = !!this.replaceItem;
     const barH = Math.round((replacing ? 92 : 48) * s);
-    const barTop = contY - contH / 2 - 8 * s - barH;
+    const barTop =
+      contY - contH / 2 - Math.max(4, Math.round(8 * s)) - barH;
 
-    const areaTop = headerBottom + 8 * s;
-    const areaBottom = barTop - 8 * s;
+    const areaTop = headerBottom + Math.max(4, Math.round(8 * s));
+    const areaBottom = barTop - Math.max(4, Math.round(8 * s));
 
-    // Trinkets on the top shelf, weapons under them, both in a two-column grid.
+    // Trinkets on the top shelf, weapons under them, in a two-column grid.
     const entries = items.map((item, index) => ({ item, index }));
     const trinkets = entries.filter((entry) => entry.item.kind !== 'weapon');
     const guns = entries.filter((entry) => entry.item.kind === 'weapon');
@@ -291,11 +349,11 @@ export class ShopScene extends Phaser.Scene {
     }
 
     const cardW = contentW;
-    const colGap = Math.round(12 * s);
+    const colGap = Math.round(14 * s);
     const cellW = (cardW - colGap) / 2;
-    const labelH = Math.round(15 * s);
-    const rowGap = Math.round(8 * s);
-    const shelfGap = Math.round(10 * s);
+    const labelH = Math.round(18 * s);
+    const rowGap = Math.round(12 * s);
+    const shelfGap = Math.round(14 * s);
 
     const rowsFor = (count) => Math.ceil(count / 2);
     const totalRows = shelves.reduce(
@@ -308,12 +366,11 @@ export class ShopScene extends Phaser.Scene {
       shelfGap * Math.max(0, shelves.length - 1);
     const avail = Math.max(0, areaBottom - areaTop);
 
-    // 卡高: the floor is what a card needs for its icon, its name, two lines
-    // of desc and its price. The header, the purse and the buttons already
-    // gave their room up, so that floor is met on every panel; the ceiling
-    // stops the cards from growing past what the shelf can breathe around.
-    const minCell = Math.ceil(90 * s);
-    const maxCell = Math.round(104 * s);
+    // 卡高: a card only carries the icon, the name, the school tag, the price
+    // and one brief line — so the floor is lower than the old full-text card,
+    // and the wider gaps let the grid breathe on the room picture.
+    const minCell = Math.ceil(78 * s);
+    const maxCell = Math.round(108 * s);
     const rawH = (avail - labelTotal - gapTotal) / Math.max(1, totalRows);
     const cellH = Math.max(minCell, Math.min(maxCell, Math.round(rawH)));
 
@@ -323,51 +380,17 @@ export class ShopScene extends Phaser.Scene {
     shelves.forEach((shelf) => {
       const rows = rowsFor(shelf.cards.length);
       const warm = shelf.label.startsWith('道具');
-      const shelfRowsH = rows * cellH + (rows - 1) * rowGap;
-
-      // 货架: a dark cubby behind the whole shelf and a wooden board under
-      // every row, so the cards sit on wood instead of floating on the wall.
-      if (this.textures.exists('bench-shelf')) {
-        this.add
-          .image(
-            W / 2,
-            y + labelH + shelfRowsH / 2 + Math.max(1, Math.round(2 * s)),
-            'bench-shelf'
-          )
-          .setDisplaySize(cardW + 12 * s, shelfRowsH + Math.max(8, Math.round(12 * s)))
-          .setDepth(0);
-      }
-      for (let r = 0; r < rows; r++) {
-        const boardY =
-          y + labelH + r * (cellH + rowGap) + cellH + Math.max(2, Math.round(3 * s));
-        if (this.textures.exists('shop-wood')) {
-          this.add
-            .image(W / 2, boardY, 'shop-wood')
-            .setDisplaySize(cardW + 4 * s, Math.max(5, Math.round(8 * s)))
-            .setTint(0x8a5a38)
-            .setDepth(1);
-        }
-        this.add
-          .rectangle(
-            W / 2,
-            boardY + Math.max(2, Math.round(3 * s)),
-            cardW,
-            Math.max(2, Math.round(3 * s)),
-            0x3a2414,
-            0.7
-          )
-          .setDepth(1);
-      }
 
       this.add
         .text(W / 2 - cardW / 2 + 4 * s, y + labelH / 2, shelf.label, {
           fontFamily: FONT,
-          fontSize: `${Math.round(11 * s)}px`,
-          color: warm ? '#f0b06a' : '#8fc8ff',
+          fontSize: `${Math.max(10, Math.round(12 * s))}px`,
+          color: warm ? '#ffd9a0' : '#bfe2ff',
           fontStyle: 'bold'
         })
         .setOrigin(0, 0.5)
-        .setDepth(2)
+        .setDepth(3)
+        .setStroke('#1f120a', Math.max(2, Math.round(3 * s)))
         .setShadow(0, 1, '#140b05', 2, false, true);
       y += labelH;
 
@@ -382,21 +405,19 @@ export class ShopScene extends Phaser.Scene {
       y += rows * cellH + (rows - 1) * rowGap + shelfGap;
     });
 
-    // 柜台: the wooden counter the owned strip and the continue button rest on.
-    this.buildCounter(W, H, barTop, contY, contH, s);
-
     // What the run already carries, right where the thumb already is.
     this.buildOwnedBar(W, H, s, contentW, barTop, barH);
 
-    makeButton(this, {
+    this.vermilionButton({
       x: W / 2,
       y: contY,
       width: contW,
       height: contH,
       icon: 'play',
       label: '继续战斗',
-      fontSize: Math.round(16 * s),
-      depth: 3,
+      fontSize: Math.max(12, Math.round(16 * s)),
+      depth: 10,
+      primary: true,
       onPress: () => this.leave()
     });
 
@@ -404,208 +425,326 @@ export class ShopScene extends Phaser.Scene {
       .text(W / 2, hintY, '不买也可以继续，金币会留到下次', {
         fontFamily: FONT,
         fontSize: `${hintSize}px`,
-        color: COLORS.dim
+        color: '#f0e0c4'
       })
       .setOrigin(0.5)
       .setDepth(3)
+      .setStroke('#221208', Math.max(1.5, Math.round(hintSize * 0.2)))
       .setShadow(0, 1, '#140b05', 2, false, true);
 
-    // 店主的话: the speech bubble is painted after the rebuild, never lost
-    // to it, and fades on its own a moment later.
+    // 店主的话: the speech bubble is painted after the rebuild, never lost to
+    // it, and fades on its own a moment later.
     this.paintKeeperSay(W, s);
 
     sharpenText(this);
   }
 
-  /// 店内: the shop is a timber back wall with a wooden counter at the bottom,
-  /// a wooden beam and two hanging gourds across the top and the shopkeeper at
-  /// its right end — whole library pictures throughout.
-  paintShopRoom(W, H, contentX, contentW, bandH, s) {
-    // Deep base, then the timber wall tiled at a steady pixel size.
-    this.add.rectangle(W / 2, H / 2, W, H, 0x1a1109, 1).setDepth(-20);
-    if (this.textures.exists('shop-wall')) {
-      this.add
-        .tileSprite(W / 2, H / 2, W, H, 'shop-wall')
-        .setTileScale(2.4 * s, 2.4 * s)
-        .setTint(0xc2a184)
-        .setDepth(-19);
-      // Calm the wall down so cards and words stay clearly in front of it.
-      this.add
-        .rectangle(W / 2, H / 2, W, H, 0x1a1109, 0.38)
-        .setDepth(-18);
-    }
+  // ------------------------------------------------------------- materials
 
-    this.buildShopFront(W, contentX, contentW, bandH, s);
+  /// 纸面板: a cream paper sheet with a thin dark wood frame — the detail, the
+  /// sell sheet and the merge strip all wear the cards' own material.
+  paperPanel(g, x, y, w, h, opt = {}) {
+    const radius = opt.radius !== undefined ? opt.radius : 12;
+    const line = opt.line !== undefined ? opt.line : 2.5;
+    const alpha = opt.alpha !== undefined ? opt.alpha : 0.99;
+
+    g.fillStyle(PAPER, alpha);
+    g.fillRoundedRect(x, y, w, h, radius);
+    g.lineStyle(line, FRAME, 0.95);
+    g.strokeRoundedRect(x + line / 2, y + line / 2, w - line, h - line, radius);
+    // 高光: a hairline of light along the inside of the top edge.
+    g.lineStyle(1, 0xfff0d0, 0.55);
+    g.lineBetween(x + radius, y + line + 2, x + w - radius, y + line + 2);
   }
 
-  /// 店头: a wooden lintel across the top of the shop, two gourds hung from it
-  /// at the left and the shopkeeper standing at its right end. The libraries
-  /// hold no whole lantern or cloth-curtain picture, so those two were left out
-  /// rather than faked — the wall, the beam, the gourds and the keeper are all
-  /// whole library pictures.
-  buildShopFront(W, contentX, contentW, bandH, s) {
-    const beamH = Math.max(4, Math.round(7 * s));
-    const beamY = beamH / 2 + 1;
+  /// 朱红按钮: drawn in code after shop-button.png — a vermilion key with a
+  /// lit top band, a darker seam, a wooden base and bold cream text. `primary`
+  /// keys are bright vermilion; the rest wear a darker red.
+  vermilionButton(opt) {
+    const {
+      x,
+      y,
+      width,
+      height,
+      icon = null,
+      label = '',
+      fontSize = 17,
+      depth = 10,
+      primary = true,
+      onPress
+    } = opt;
 
-    // 木梁: the wooden lintel across the full width, with its shade below.
-    if (this.textures.exists('shop-wood')) {
-      this.add
-        .image(W / 2, beamY, 'shop-wood')
-        .setDisplaySize(W, beamH)
-        .setTint(0x8a5a34)
-        .setDepth(-6);
-    } else {
-      this.add.rectangle(W / 2, beamY, W, beamH, 0x6a4426, 1).setDepth(-6);
-    }
-    this.add
-      .rectangle(
-        W / 2,
-        beamY + beamH / 2 + Math.max(1, 1.5 * s),
-        W,
-        Math.max(2, Math.round(4 * s)),
-        0x2a1a10,
-        0.4
-      )
-      .setDepth(-7);
+    const radius = Math.min(11, Math.round(height * 0.3));
+    const left = x - width / 2;
+    const top = y - height / 2;
+    const lift = primary ? Math.max(2, Math.round(height * 0.14)) : 1;
+    const items = [];
 
-    // 葫芦: two gourds hung from the beam at the left end, each on its cord.
-    if (this.textures.exists('shop-gourd')) {
-      const g1 = Math.max(18, Math.round(26 * s));
-      const g2 = Math.max(13, Math.round(19 * s));
-      const cord = this.add.graphics().setDepth(-5);
-      cord.lineStyle(Math.max(1, 1.2 * s), 0x2a1a10, 0.95);
-      const hang = (x, size, drop) => {
-        const cy = beamY + beamH / 2 + drop + size / 2;
-        cord.lineBetween(x, beamY + beamH / 2, x, cy - size / 2 + 1);
-        this.add
-          .image(x, cy, 'shop-gourd')
-          .setDisplaySize(size, size)
-          .setDepth(-4);
-      };
-      hang(contentX + g1 * 0.55, g1, Math.max(1, 2 * s));
-      hang(contentX + g1 * 1.15 + g2 * 0.55, g2, Math.max(3, 5 * s));
+    const g = this.add.graphics().setDepth(depth);
+    items.push(g);
+
+    const paint = (pressed) => {
+      g.clear();
+      // Drop shadow, then the wooden base under a primary key.
+      g.fillStyle(0x0d0604, 0.45);
+      g.fillRoundedRect(left + 1, top + lift + 2, width, height, radius);
+      if (primary) {
+        g.fillStyle(BUTTON_BASE, 0.98);
+        g.fillRoundedRect(left + 2, top + lift, width - 4, height - 2, radius);
+      }
+      // Body, pressed a shade darker.
+      const bodyTop = top + (pressed ? 1 : 0);
+      g.fillStyle(
+        pressed ? 0xb02a10 : primary ? BUTTON_FILL : 0x7a2c18,
+        1
+      );
+      g.fillRoundedRect(
+        left + 1,
+        bodyTop + 1,
+        width - 2,
+        height - lift - 2,
+        radius
+      );
+      // Lit top band and the dark seam across the lower third.
+      g.fillStyle(
+        pressed ? 0xc8401c : primary ? BUTTON_TOP : 0x98442c,
+        primary ? 0.95 : 0.75
+      );
+      g.fillRoundedRect(
+        left + 4,
+        bodyTop + Math.max(2, height * 0.09),
+        width - 8,
+        Math.max(2, height * 0.2),
+        Math.min(radius, 6)
+      );
+      g.fillStyle(BUTTON_SHADE, primary ? 0.72 : 0.55);
+      g.fillRoundedRect(
+        left + 3,
+        bodyTop + height * 0.68,
+        width - 6,
+        Math.max(2, height * 0.2),
+        Math.min(radius, 6)
+      );
+      // Carved outline.
+      g.lineStyle(Math.max(1.5, height * 0.055), BUTTON_EDGE, 0.95);
+      g.strokeRoundedRect(
+        left + 1,
+        bodyTop + 1,
+        width - 2,
+        height - lift - 2,
+        radius
+      );
+    };
+    paint(false);
+
+    const iconSize = Math.round(Math.min(height * 0.46, 26));
+    const centerY = y - (primary ? lift * 0.4 : 0);
+
+    let image = null;
+    if (icon) {
+      image = this.add
+        .image(x, centerY, `icon-${icon}`)
+        .setDisplaySize(iconSize, iconSize)
+        .setTint(primary ? 0xffe9c4 : 0xffd6b0)
+        .setDepth(depth + 1);
+      items.push(image);
     }
 
-    // 店主: the shopkeeper at the right end, standing behind the counter with
-    // a soft shadow under his feet and a slow breath as he waits.
-    const kh = Math.max(16, Math.min(bandH - Math.round(2 * s), Math.round(38 * s)));
-    const kw = Math.round((kh * 16) / 28);
-    const kx = contentX + contentW - kw / 2 - Math.round(2 * s);
-    const ky = bandH - kh / 2 - 1;
-    this.keeperPos = { x: kx, y: ky, w: kw, h: kh, bandH, W, s };
-    if (this.textures.exists('shop-keeper')) {
-      this.add
-        .ellipse(
-          kx,
-          ky + kh / 2 - 1,
-          kw * 1.15,
-          Math.max(3, kh * 0.14),
-          0x000000,
-          0.35
-        )
-        .setDepth(-3.5);
-      const keeper = this.add
-        .sprite(kx, ky, 'shop-keeper', 0)
-        .setDisplaySize(kw, kh)
-        .setDepth(-3);
-      this.tweens.add({
-        targets: keeper,
-        y: ky - Math.max(1, 1.5 * s),
-        duration: 1100,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.inOut'
-      });
+    let text = null;
+    if (label) {
+      text = this.add
+        .text(x, centerY, label, {
+          fontFamily: FONT,
+          fontSize: `${fontSize}px`,
+          color: BUTTON_INK,
+          fontStyle: 'bold'
+        })
+        .setOrigin(0.5, 0.5)
+        .setDepth(depth + 1)
+        .setStroke('#4a1108', Math.max(1, Math.round(fontSize * 0.14)));
+      items.push(text);
     }
+
+    // Center the icon and the label as one pair, and step the label down if
+    // it would still run over the button's own edge.
+    const gap = Math.max(3, Math.round(fontSize * 0.35));
+    if (image && text) {
+      const room = width - 8 - iconSize - gap;
+      if (text.width > room) {
+        text.setFontSize(
+          Math.max(8, Math.round(fontSize * (room / text.width)))
+        );
+      }
+      const total = iconSize + gap + text.width;
+      const startX = x - total / 2;
+      image.setX(startX + iconSize / 2);
+      text.setX(startX + iconSize + gap);
+      text.setOrigin(0, 0.5);
+    } else if (image) {
+      image.setX(x);
+    } else if (text) {
+      const room = width - 8;
+      if (text.width > room) {
+        text.setFontSize(
+          Math.max(8, Math.round(fontSize * (room / text.width)))
+        );
+      }
+    }
+
+    const zone = this.add
+      .zone(x, y, width, height)
+      .setDepth(depth)
+      .setInteractive();
+    zone.on('pointerdown', () => {
+      paint(true);
+      if (image) image.setAlpha(0.92);
+      if (onPress) onPress();
+    });
+    zone.on('pointerup', () => {
+      paint(false);
+      if (image) image.setAlpha(1);
+    });
+    zone.on('pointerout', () => {
+      paint(false);
+      if (image) image.setAlpha(1);
+    });
+    items.push(zone);
+
+    return { items, zone, paint };
   }
 
-  /// 柜台: a wooden counter across the bottom — its plank top carries the
-  /// owned strip and the continue button, its dark front runs to the panel edge.
-  buildCounter(W, H, barTop, contY, contH, s) {
-    const top = barTop - Math.max(2, Math.round(4 * s));
-    const height = H - top;
-    if (height <= 0) return;
+  /// 流派标签: a pill in the school's own colour at the top-right of a card,
+  /// darkened just enough for cream text to read; a trinket without a school
+  /// wears a quiet 通用 tag. Anchored by its right edge at `x`.
+  addSchoolTag(opt) {
+    const { x, y, school, fontSize, depth = 4 } = opt;
+    const label = school ? school.name : '通用';
+    const padX = Math.max(3, Math.round(fontSize * 0.45));
+    const padY = Math.max(1.5, Math.round(fontSize * 0.2));
 
-    if (this.textures.exists('shop-wood')) {
-      this.add
-        .tileSprite(W / 2, top + height / 2, W, height, 'shop-wood')
-        .setTileScale(2.2, 2.2)
-        .setTint(0x7a5636)
-        .setDepth(1);
-    } else {
-      this.add.rectangle(W / 2, top + height / 2, W, height, 0x3a2614, 1).setDepth(1);
-    }
+    const text = this.add
+      .text(x - padX, y, label, {
+        fontFamily: FONT,
+        fontSize: `${fontSize}px`,
+        color: TAG_INK,
+        fontStyle: 'bold'
+      })
+      .setOrigin(1, 0.5)
+      .setDepth(depth + 1)
+      .setStroke('#2a0f06', Math.max(1, Math.round(fontSize * 0.12)));
 
-    // 台面: a lit lip along the top edge, and a dark seam under it.
-    this.add
-      .rectangle(
-        W / 2,
-        top + Math.max(1, Math.round(2 * s)),
-        W,
-        Math.max(2, Math.round(3 * s)),
-        0xc08a5a,
-        0.85
-      )
-      .setDepth(2);
-    this.add
-      .rectangle(
-        W / 2,
-        top + Math.max(3, Math.round(5 * s)),
-        W,
-        Math.max(1, Math.round(2 * s)),
-        0x3a2414,
-        0.6
-      )
-      .setDepth(2);
+    const w = text.width + padX * 2;
+    const h = text.height + padY * 2;
+    const radius = Math.min(6, h / 2);
+    const fill = school ? this.shade(school.color, 0.62) : TAG_NONE;
+
+    const g = this.add.graphics().setDepth(depth);
+    g.fillStyle(fill, 0.96);
+    g.fillRoundedRect(x - w, y - h / 2, w, h, radius);
+    g.lineStyle(1, FRAME, 0.9);
+    g.strokeRoundedRect(x - w, y - h / 2, w, h, radius);
+
+    return { text, g, w, h, left: x - w, right: x };
   }
 
-  /// 店主的话: the speech bubble beside the shopkeeper, kept inside the top
-  /// band so it never lands on the title or the first row of cards.
+  /// 小问号: the round key in a card's top-right corner. A tap opens the
+  /// detail sheet; it never buys.
+  addHelpMark(opt) {
+    const { x, y, size, depth = 5 } = opt;
+    const r = size / 2;
+
+    const g = this.add.graphics().setDepth(depth);
+    g.fillStyle(FRAME, 1);
+    g.fillCircle(x, y, r);
+    g.lineStyle(Math.max(1.5, r * 0.26), ICON_EDGE, 1);
+    g.strokeCircle(x, y, r - 1);
+
+    const text = this.add
+      .text(x, y - Math.max(0.5, r * 0.08), '?', {
+        fontFamily: FONT,
+        fontSize: `${Math.max(9, Math.round(size * 0.78))}px`,
+        color: TAG_INK,
+        fontStyle: 'bold'
+      })
+      .setOrigin(0.5)
+      .setDepth(depth + 1);
+
+    return { g, text, x, y, r };
+  }
+
+  /// A colour dropped towards a dark tone, keeping its hue, so cream text on
+  /// the school tag always reads.
+  shade(color, strength) {
+    const r = Math.round(((color >> 16) & 0xff) * strength);
+    const g = Math.round(((color >> 8) & 0xff) * strength);
+    const b = Math.round((color & 0xff) * strength);
+    return (r << 16) | (g << 8) | b;
+  }
+
+  /// 店主的话: the speech bubble beside the title — next to the cat on the
+  /// right, or left of it when the right-hand refresh key is in the way.
   paintKeeperSay(W, s) {
     const pos = this.keeperPos;
     if (!pos) return;
     if (!this.sayText || this.time.now >= this.sayUntil) return;
 
-    const fontSize = Math.max(8, Math.round(11 * s));
+    const fontSize = Math.max(9, Math.round(12 * s));
     const label = this.add
       .text(0, 0, this.sayText, {
         fontFamily: FONT,
         fontSize: `${fontSize}px`,
-        color: '#3a2817',
+        color: INK,
         fontStyle: 'bold'
       })
       .setOrigin(0.5)
       .setDepth(12);
 
-    const padX = Math.max(4, Math.round(7 * s));
-    const padY = Math.max(2, Math.round(4 * s));
+    const padX = Math.max(5, Math.round(8 * s));
+    const padY = Math.max(3, Math.round(5 * s));
     const bw = label.width + padX * 2;
     const bh = label.height + padY * 2;
-    const room = pos.x - pos.w / 2 - Math.max(3, Math.round(4 * s));
-    const bx = Math.max(bw / 2 + 4, room - bw / 2);
-    const by = Math.max(bh / 2 + 2, Math.min(pos.bandH - bh / 2 - 2, pos.y));
+    const gapX = Math.max(4, Math.round(6 * s));
+
+    let bx = pos.right + gapX + bw / 2;
+    let tailLeft = true;
+    if (bx + bw / 2 > W - 6) {
+      bx = Math.max(pos.left - gapX - bw / 2, bw / 2 + 6);
+      tailLeft = false;
+    }
+    const by = Math.max(bh / 2 + 2, pos.y);
     label.setPosition(bx, by);
 
     const g = this.add.graphics().setDepth(11);
     const radius = Math.min(8, bh / 2);
-    g.fillStyle(0xf7ead0, 0.98);
+    g.fillStyle(PAPER, 0.98);
     g.fillRoundedRect(bx - bw / 2, by - bh / 2, bw, bh, radius);
-    g.lineStyle(1.5, 0x8a5a34, 0.95);
+    g.lineStyle(1.5, FRAME, 0.95);
     g.strokeRoundedRect(bx - bw / 2, by - bh / 2, bw, bh, radius);
-    // A little tail pointing at the shopkeeper.
+    // A little tail pointing back at the cat.
     const tail = Math.max(3, Math.round(5 * s));
-    g.fillStyle(0xf7ead0, 0.98);
-    g.fillTriangle(
-      bx + bw / 2 - 1,
-      by - tail,
-      bx + bw / 2 + tail + 1,
-      by,
-      bx + bw / 2 - 1,
-      by + tail
-    );
+    g.fillStyle(PAPER, 0.98);
+    if (tailLeft) {
+      g.fillTriangle(
+        bx - bw / 2 + 1,
+        by - tail,
+        bx - bw / 2 - tail - 1,
+        by,
+        bx - bw / 2 + 1,
+        by + tail
+      );
+    } else {
+      g.fillTriangle(
+        bx + bw / 2 - 1,
+        by - tail,
+        bx + bw / 2 + tail + 1,
+        by,
+        bx + bw / 2 - 1,
+        by + tail
+      );
+    }
   }
 
-  /// Say a line above the counter: the bubble shows on the rebuilt shop and
+  /// Say a line beside the title: the bubble shows on the rebuilt shop and
   /// fades a moment later.
   keeperSay(text) {
     this.sayText = text;
@@ -621,6 +760,8 @@ export class ShopScene extends Phaser.Scene {
     });
     this.scheduleRebuild();
   }
+
+  // --------------------------------------------------------------- the strip
 
   /// One carried gun as a thumb-sized button: rarity ring, picture, name and
   /// level. `highlight` paints it as the one picked for a swap.
@@ -695,12 +836,12 @@ export class ShopScene extends Phaser.Scene {
     this.add
       .text(x + 10 * s, headY, head, {
         fontFamily: FONT,
-        fontSize: `${Math.round(11 * s)}px`,
+        fontSize: `${Math.max(9, Math.round(11 * s))}px`,
         color: picked
-          ? COLORS.goldHex
+          ? PRICE_LOW_INK
           : affordable
-            ? COLORS.ink
-            : COLORS.dangerHex,
+            ? INK
+            : '#b0281a',
         fontStyle: 'bold'
       })
       .setOrigin(0, 0.5)
@@ -709,8 +850,9 @@ export class ShopScene extends Phaser.Scene {
     this.add
       .text(x + barW - 10 * s, headY, '取消', {
         fontFamily: FONT,
-        fontSize: `${Math.round(11 * s)}px`,
-        color: COLORS.dim
+        fontSize: `${Math.max(9, Math.round(11 * s))}px`,
+        color: '#8a2a1a',
+        fontStyle: 'bold'
       })
       .setOrigin(1, 0.5)
       .setDepth(8)
@@ -745,14 +887,10 @@ export class ShopScene extends Phaser.Scene {
     });
   }
 
-  /// The gear strip under the shelves. Normally it lists the carried guns on
-  /// the left and the trinkets on the right; in replace mode it hands the whole
-  /// strip to the guns, named and levelled, so there is never a doubt about
-  /// which one is going out.
-  ///
-  /// 已拥有栏: only a framed circle, its icon and its level number sit in the
-  /// strip — no names and no prices — and the whole strip is drawn above the
-  /// cards, so no ghost text can ever bleed through from the shelf behind it.
+  /// 已拥有栏: a cream paper strip with the cards' dark frame. The carried
+  /// guns sit on the left and the trinkets on the right, each a dark slate
+  /// circle with its icon and level; in replace mode the whole strip becomes
+  /// the three guns to give up.
   buildOwnedBar(W, H, s, barW, barTop, barH) {
     const run = this.run();
     if (!run || !run.state) return;
@@ -761,10 +899,21 @@ export class ShopScene extends Phaser.Scene {
     const x = (W - barW) / 2;
 
     const g = this.add.graphics().setDepth(6);
-    g.fillStyle(0x2a1d12, 1);
-    g.fillRoundedRect(x, barTop, barW, barH, 12);
-    g.lineStyle(2, replacing ? 0xffd166 : 0xc8402a, replacing ? 0.85 : 0.3);
-    g.strokeRoundedRect(x, barTop, barW, barH, 12);
+    this.paperPanel(g, x, barTop, barW, barH, {
+      radius: 12,
+      line: Math.max(2, Math.round(2.5 * s)),
+      alpha: 0.96
+    });
+    if (replacing) {
+      g.lineStyle(2.5, BUTTON_FILL, 0.9);
+      g.strokeRoundedRect(
+        x + 1,
+        barTop + 1,
+        barW - 2,
+        barH - 2,
+        12
+      );
+    }
 
     if (replacing) {
       this.buildReplaceStrip(run, x, barTop, barW, barH, s);
@@ -772,7 +921,7 @@ export class ShopScene extends Phaser.Scene {
     }
 
     // Split the strip in half with a hairline.
-    g.lineStyle(1, 0xc8402a, 0.18);
+    g.lineStyle(1, 0x8a6a44, 0.55);
     g.lineBetween(
       x + barW / 2,
       barTop + 6 * s,
@@ -780,8 +929,7 @@ export class ShopScene extends Phaser.Scene {
       barTop + barH - 6 * s
     );
 
-    // 两行: the group captions own the top row and the chips the row under
-    // it, so a caption can never land on an icon.
+    // 两行: the captions own the top row and the chips the row under it.
     const labelSize = Math.max(8, Math.round(10 * s));
     const labelY = barTop + 4 * s + labelSize * 0.55;
     const chipsTop = barTop + 4 * s + labelSize * 1.15 + 3 * s;
@@ -793,7 +941,8 @@ export class ShopScene extends Phaser.Scene {
       .text(x + 10 * s, labelY, '武器', {
         fontFamily: FONT,
         fontSize: `${labelSize}px`,
-        color: COLORS.dim
+        color: INK,
+        fontStyle: 'bold'
       })
       .setOrigin(0, 0.5)
       .setDepth(8);
@@ -802,13 +951,12 @@ export class ShopScene extends Phaser.Scene {
       .text(x + barW / 2 + 10 * s, labelY, '道具', {
         fontFamily: FONT,
         fontSize: `${labelSize}px`,
-        color: COLORS.dim
+        color: INK,
+        fontStyle: 'bold'
       })
       .setOrigin(0, 0.5)
       .setDepth(8);
 
-    // Weapons, left half: a framed circle with its icon and its level number
-    // on the rim. The full name and numbers live in the sheet a tap opens.
     const weapons = run.state.weapons.slice(0, WEAPON_SLOTS);
     const chipR = Math.min(
       Math.round(14 * s),
@@ -828,9 +976,9 @@ export class ShopScene extends Phaser.Scene {
       const cx = x + 14 * s + chipR + index * step;
       const rarity = rarityFor(slot.rarity || 'common');
 
-      chipG.fillStyle(0x332414, 0.92);
+      chipG.fillStyle(0x33241f, 0.96);
       chipG.fillCircle(cx, chipY, chipR);
-      chipG.lineStyle(2, rarity.color, 0.9);
+      chipG.lineStyle(2, rarity.color, 0.95);
       chipG.strokeCircle(cx, chipY, chipR);
 
       addItemIcon(this, cx, chipY, slot.key, chipR * 1.4, 8);
@@ -852,7 +1000,7 @@ export class ShopScene extends Phaser.Scene {
       zone.on('pointerdown', () => this.tapWeapon(index));
     });
 
-    // Items, right half: the same framed circle, no caption on top of it.
+    // Items, right half: the same dark slate circle with its own ring.
     const r = chipR;
     const keys = Object.keys(run.items).filter((key) => run.items[key] > 0);
     const shown = keys.slice(0, 5);
@@ -864,9 +1012,9 @@ export class ShopScene extends Phaser.Scene {
 
       const cx = x + halfW + 14 * s + r + index * itemStep;
 
-      chipG.fillStyle(0x332414, 0.92);
+      chipG.fillStyle(0x33241f, 0.96);
       chipG.fillCircle(cx, chipY, r);
-      chipG.lineStyle(2, def.color, 0.75);
+      chipG.lineStyle(2, def.color, 0.85);
       chipG.strokeCircle(cx, chipY, r);
 
       addItemIcon(this, cx, chipY, key, r * 1.4, 8);
@@ -887,7 +1035,8 @@ export class ShopScene extends Phaser.Scene {
           {
             fontFamily: FONT,
             fontSize: `${Math.max(8, Math.round(10 * s))}px`,
-            color: COLORS.dim
+            color: INK,
+            fontStyle: 'bold'
           }
         )
         .setOrigin(1, 0.5)
@@ -984,34 +1133,36 @@ export class ShopScene extends Phaser.Scene {
     this.keeperSay(KEEPER_SWAP);
   }
 
-  /// The small sheet for one owned weapon or item: pay to push a gun up a
-  /// rarity tier, sell it back for coins, or keep it. Nothing is automatic.
+  /// The small sheet for one owned weapon or item: sell it back for coins, or
+  /// keep it. Nothing is automatic.
   openSell(target) {
     this.sellTarget = target;
 
     const W = viewSize(this).width;
     const H = viewSize(this).height;
-    const s = this.shopScale(W, H);
+    const ds = this.overlayScale(W, H);
 
-    const panelW = Math.min(W - 60, 320 * s);
-    const panelH = Math.round(246 * s);
+    const panelW = Math.min(W - 28 * ds, 320 * ds);
+    const panelH = Math.round(246 * ds);
     const cx = W / 2;
     const cy = H / 2;
+    const left = cx - panelW / 2;
+    const top = cy - panelH / 2;
+    const pad = Math.max(8, Math.round(14 * ds));
 
     const dim = this.add
-      .rectangle(cx, cy, W, H, 0x1d130b, 0.7)
+      .rectangle(cx, cy, W, H, 0x081014, 0.7)
       .setDepth(20)
       .setInteractive();
     dim.on('pointerdown', () => this.closeSell());
 
     const panel = this.add.graphics().setDepth(21);
-    panel.fillStyle(0x332414, 0.99);
-    panel.fillRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 16);
-    panel.lineStyle(2, 0xc8402a, 0.4);
-    panel.strokeRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 16);
+    this.paperPanel(panel, left, top, panelW, panelH, {
+      radius: Math.max(8, Math.round(14 * ds)),
+      line: Math.max(2, Math.round(3 * ds))
+    });
 
-    // A tap on the sheet itself does nothing; only the dim edge closes it, so
-    // a button underneath the overlay always keeps its own tap.
+    // A tap on the sheet itself does nothing; only the dim edge closes it.
     this.add
       .zone(cx, cy, panelW, panelH)
       .setDepth(21)
@@ -1019,10 +1170,10 @@ export class ShopScene extends Phaser.Scene {
       .on('pointerdown', () => {});
 
     this.add
-      .text(cx, cy - panelH / 2 + 26 * s, target.name, {
+      .text(cx, top + 26 * ds, target.name, {
         fontFamily: FONT,
-        fontSize: `${Math.round(16 * s)}px`,
-        color: COLORS.ink,
+        fontSize: `${Math.max(13, Math.round(16 * ds))}px`,
+        color: INK,
         fontStyle: 'bold'
       })
       .setOrigin(0.5)
@@ -1033,38 +1184,48 @@ export class ShopScene extends Phaser.Scene {
     this.add
       .text(
         cx,
-        cy - panelH / 2 + 54 * s,
+        top + 54 * ds,
         target.kind === 'weapon'
           ? '只能靠合成两把同品质武器来升阶'
           : '卖掉会让它彻底离开这一局',
         {
           fontFamily: FONT,
-          fontSize: `${Math.round(13 * s)}px`,
-          color: COLORS.dim
+          fontSize: `${Math.max(10, Math.round(13 * ds))}px`,
+          color: SUB_INK
         }
       )
       .setOrigin(0.5)
       .setDepth(22);
 
-    this.add
-      .text(cx, cy - panelH / 2 + 78 * s, `出售返还 ${target.price} 金币`, {
+    const coinSize = Math.max(12, Math.round(15 * ds));
+    const priceSize = Math.max(12, Math.round(14 * ds));
+    const priceY = top + 78 * ds;
+    const priceText = this.add
+      .text(0, priceY, `出售返还 ${target.price} 金币`, {
         fontFamily: FONT,
-        fontSize: `${Math.round(13 * s)}px`,
-        color: COLORS.goldHex
+        fontSize: `${priceSize}px`,
+        color: PRICE_INK,
+        fontStyle: 'bold'
       })
-      .setOrigin(0.5)
+      .setOrigin(0, 0.5)
       .setDepth(22);
+    const priceLeft = cx - (coinSize + Math.round(5 * ds) + priceText.width) / 2;
+    this.add
+      .image(priceLeft + coinSize / 2, priceY, 'pick-coin')
+      .setDisplaySize(coinSize, coinSize)
+      .setDepth(22);
+    priceText.setX(priceLeft + coinSize + Math.round(5 * ds));
 
     // The full detail line, so an owned gun can be inspected as well as sold.
     if (target.desc) {
       const sellDesc = this.add
-        .text(cx, cy - panelH / 2 + 104 * s, '', {
+        .text(left + pad, top + 104 * ds, '', {
           fontFamily: FONT,
-          fontSize: `${Math.round(11 * s)}px`,
-          color: '#e8dcc0',
+          fontSize: `${Math.max(10, Math.round(12 * ds))}px`,
+          color: SUB_INK,
           align: 'center',
-          wordWrap: { width: panelW - 30 * s, useAdvancedWrap: true },
-          lineSpacing: Math.round(3 * s)
+          wordWrap: { width: panelW - pad * 2, useAdvancedWrap: true },
+          lineSpacing: Math.round(2 * ds)
         })
         .setOrigin(0.5, 0)
         .setDepth(22);
@@ -1073,34 +1234,32 @@ export class ShopScene extends Phaser.Scene {
     }
 
     // Sell it or keep it — the choice is always the player's.
-    const actions = [];
-    actions.push({
+    const buttonH = Math.max(24, Math.round(34 * ds));
+    const sideGap = Math.max(6, Math.round(10 * ds));
+    const buttonW = (panelW - sideGap * 3) / 2;
+    const buttonY = cy + panelH / 2 - sideGap - buttonH / 2;
+
+    this.vermilionButton({
+      x: left + sideGap + buttonW / 2,
+      y: buttonY,
+      width: buttonW,
+      height: buttonH,
       label: `出售 ${target.price}`,
-      accent: COLORS.gold,
+      fontSize: Math.max(9, Math.round(12 * ds)),
+      depth: 22,
+      primary: true,
       onPress: () => this.confirmSell()
     });
-    actions.push({
+    this.vermilionButton({
+      x: left + sideGap * 2 + buttonW * 1.5,
+      y: buttonY,
+      width: buttonW,
+      height: buttonH,
       label: '取消',
-      accent: 0xc8402a,
+      fontSize: Math.max(9, Math.round(12 * ds)),
+      depth: 22,
+      primary: false,
       onPress: () => this.closeSell()
-    });
-
-    const buttonY = cy + panelH / 2 - 34 * s;
-    const sideGap = 10 * s;
-    const buttonW = (panelW - sideGap * (actions.length + 1)) / actions.length;
-
-    actions.forEach((action, index) => {
-      makeButton(this, {
-        x: cx - panelW / 2 + sideGap * (index + 1) + buttonW * (index + 0.5),
-        y: buttonY,
-        width: buttonW,
-        height: Math.round(36 * s),
-        label: action.label,
-        fontSize: Math.round(12 * s),
-        accent: action.accent,
-        depth: 22,
-        onPress: action.onPress
-      });
     });
 
     sharpenText(this);
@@ -1132,8 +1291,8 @@ export class ShopScene extends Phaser.Scene {
 
     haptic('impact');
     Sfx.buy();
-    this.keeperSay(KEEPER_SELL);
     this.sellTarget = null;
+    this.keeperSay(KEEPER_SELL);
   }
 
   /// Identical guns at the same rarity, straight from the run's weapon slots.
@@ -1143,7 +1302,7 @@ export class ShopScene extends Phaser.Scene {
     return run.mergeablePairs();
   }
 
-  /// The strip that offers the pair merge, with its price and a tap target.
+  /// The paper strip that offers the pair merge, with its vermilion key.
   buildMergeBanner(pair, cx, cy, w, h, s) {
     const run = this.run();
     if (!run || !run.state) return;
@@ -1156,10 +1315,10 @@ export class ShopScene extends Phaser.Scene {
     if (!def || !next) return;
 
     const g = this.add.graphics().setDepth(2);
-    g.fillStyle(0x2a2413, 0.92);
-    g.fillRoundedRect(cx - w / 2, cy - h / 2, w, h, 12);
-    g.lineStyle(2, next.color, 0.6);
-    g.strokeRoundedRect(cx - w / 2, cy - h / 2, w, h, 12);
+    this.paperPanel(g, cx - w / 2, cy - h / 2, w, h, {
+      radius: Math.min(12, Math.round(h * 0.36)),
+      line: Math.max(2, Math.round(2.5 * s))
+    });
 
     this.add
       .text(
@@ -1168,23 +1327,23 @@ export class ShopScene extends Phaser.Scene {
         `可合成：${weaponName(def, pair.rarity)} ×2 → ${weaponName(def, next.key)}`,
         {
           fontFamily: FONT,
-          fontSize: `${Math.round(11 * s)}px`,
-          color: COLORS.ink,
+          fontSize: `${Math.max(9, Math.round(11 * s))}px`,
+          color: INK,
           fontStyle: 'bold'
         }
       )
       .setOrigin(0, 0.5)
       .setDepth(3);
 
-    makeButton(this, {
+    this.vermilionButton({
       x: cx + w / 2 - 46 * s,
       y: cy,
       width: Math.round(84 * s),
       height: Math.round(30 * s),
       label: '免费合成',
-      fontSize: Math.round(12 * s),
-      accent: next.color,
+      fontSize: Math.max(9, Math.round(12 * s)),
       depth: 4,
+      primary: true,
       onPress: () => this.merge(pair)
     });
   }
@@ -1202,257 +1361,244 @@ export class ShopScene extends Phaser.Scene {
     this.scheduleRebuild();
   }
 
+  // ---------------------------------------------------------------- cards
+
   buildCard(item, index, cx, cy, w, h, s) {
-    const rarity = rarityFor(item.rarity || 'common');
-    // 描边: the rim around the wooden frame is the tier — white, green, blue,
-    // purple, gold — and nothing else on the card has to spell it out.
-    const color = rarity.color;
+    const left = cx - w / 2;
+    const top = cy - h / 2;
+    const right = cx + w / 2;
+    const radius = Math.max(5, Math.round(Math.min(w, h) * 0.16));
+    const edge = Math.max(1.5, Math.round(2 * s));
+    const pad = Math.max(4, Math.round(6 * s));
 
-    // 木框纸面: the card is the shop's whole wooden frame picture with its
-    // parchment face, not a flat drawn rectangle.
-    const base = addCardFrame(this, { cx, cy, w, h, color, depth: 2 });
-    const frame = base.frame;
-    const inner = base.inner;
-    const pad = Math.max(2, Math.round(4 * s));
+    // 木框纸面: cream paper, thin dark wood frame — drawn in code after
+    // shop-card.png, never a thick orange frame picture.
+    const g = this.add.graphics().setDepth(2);
 
-    // 锁定: a small square in the top-right corner of the paper, on the name's
-    // own row, so it can never meet the price down in the bottom-right corner.
-    const lockSize = Math.max(11, Math.round(14 * s));
-    const lockX = inner.right - pad - lockSize / 2;
-    const lockY = inner.top + pad + lockSize / 2;
-
-    const lockG = this.add.graphics().setDepth(5);
-    const lockIcon = this.add
-      .image(lockX, lockY, 'icon-lock')
-      .setDisplaySize(lockSize * 0.72, lockSize * 0.72)
-      .setDepth(6);
-
-    // 图标: a square tile at the top-left of the paper.
-    const iconSize = Math.min(
-      Math.round(26 * s),
-      Math.max(14, Math.round(h * 0.25))
-    );
-    const iconX = inner.left + pad + iconSize / 2;
-    const iconY = inner.top + pad + iconSize / 2;
+    // 图标: the dark slate tile at the left, holding the item's picture.
+    const boxSize = Math.min(Math.round(h - pad * 2), Math.round(74 * s));
+    const boxX = left + pad + boxSize / 2;
+    const boxY = cy;
     const tileG = this.add.graphics().setDepth(3);
-    tileG.fillStyle(0x3a2817, 1);
-    tileG.fillRoundedRect(
-      iconX - iconSize / 2,
-      iconY - iconSize / 2,
-      iconSize,
-      iconSize,
-      6
-    );
-    const iconImg = addItemIcon(this, iconX, iconY, item.key, iconSize * 0.82, 4);
+    const iconImg = addItemIcon(this, boxX, boxY, item.key, boxSize * 0.74, 4);
 
-    // 流派: a chip in the school's own colour, right before the lock.
+    const textX = boxX + boxSize / 2 + Math.max(5, Math.round(9 * s));
+
+    // 问号: the small round key at the top-right corner opens the details.
+    const cornerPad = Math.max(4, Math.round(5 * s));
+    const helpSize = Math.max(13, Math.round(16 * s));
+    const helpX = right - cornerPad - helpSize / 2;
+    const helpY = top + cornerPad + helpSize / 2;
+    const help = this.addHelpMark({
+      x: helpX,
+      y: helpY,
+      size: helpSize,
+      depth: 5
+    });
+
+    // 流派: the tag in the school's own colour, right of the name and left
+    // of the little "?".
+    const nameY = Math.max(top + pad + Math.round(boxSize * 0.2), helpY + helpSize * 0.1);
     const school = item.school ? SCHOOL_BY_KEY[item.school] : null;
-    const chip = school
-      ? addSchoolChip(this, {
-          x: lockX - lockSize / 2 - Math.round(3 * s),
-          y: iconY,
-          school,
-          fontSize: Math.max(7, Math.round(8.5 * s)),
-          depth: 3
-        })
-      : null;
+    const tag = this.addSchoolTag({
+      x: helpX - helpSize / 2 - Math.max(2, Math.round(3 * s)),
+      y: nameY,
+      school,
+      fontSize: Math.max(9, Math.round(10.5 * s)),
+      depth: 4
+    });
 
-    const textX = iconX + iconSize / 2 + Math.max(4, Math.round(6 * s));
-    const nameSize = Math.max(9, Math.round(12 * s));
-
-    // The name steps down in size if it would run under the chip or the lock.
-    const nameRoom = Math.max(
-      20,
-      (chip ? chip.left : lockX - lockSize / 2) - Math.round(3 * s) - textX
-    );
+    const nameSize = Math.max(10, Math.round(13.5 * s));
+    const nameRoom = Math.max(28, tag.left - Math.round(4 * s) - textX);
     const nameText = this.add
-      .text(textX, iconY, item.name, {
+      .text(textX, nameY, item.name, {
         fontFamily: FONT,
         fontSize: `${nameSize}px`,
-        color: '#3a2817',
+        color: INK,
         fontStyle: 'bold'
       })
       .setOrigin(0, 0.5)
       .setDepth(4);
     if (nameText.width > nameRoom) {
       nameText.setFontSize(
-        Math.max(7, Math.round(nameSize * (nameRoom / nameText.width)))
+        Math.max(8, Math.round(nameSize * (nameRoom / nameText.width)))
       );
     }
 
-    // 价格: pinned to the bottom-right of the paper, with its own row under the
-    // desc when the card is tall enough; on a short panel the price shares the
-    // desc's row and the text wraps to the left of it, so nothing covers it.
-    const priceRowH = Math.max(11, Math.round(13 * s));
-    const priceX = inner.right - pad;
-    const priceY = inner.bottom - pad - priceRowH / 2;
-
-    const coinSize = Math.max(8, Math.round(11 * s));
-    const coinIcon = this.add
-      .image(priceX - 24 * s, priceY, 'pick-coin')
-      .setDisplaySize(coinSize, coinSize)
-      .setDepth(4);
-
+    // 价格: bottom-right of the paper, its own coin pile.
+    const priceRowY = top + Math.round(h * 0.73);
+    const priceSize = Math.max(10, Math.round(12 * s));
+    const coinSize = Math.max(11, Math.round(14 * s));
     const priceText = this.add
-      .text(priceX, priceY, String(item.price), {
+      .text(right - pad, priceRowY, String(item.price), {
         fontFamily: FONT,
-        fontSize: `${Math.max(9, Math.round(12 * s))}px`,
-        color: '#8a5a12',
+        fontSize: `${priceSize}px`,
+        color: PRICE_INK,
         fontStyle: 'bold'
       })
       .setOrigin(1, 0.5)
       .setDepth(4);
+    const coinIcon = this.add
+      .image(0, priceRowY, 'pick-coin')
+      .setDisplaySize(coinSize, coinSize)
+      .setDepth(4);
 
     const soldText = this.add
-      .text(priceX, priceY, '已购买', {
+      .text(right - pad, priceRowY, '已购买', {
         fontFamily: FONT,
-        fontSize: `${Math.max(8, Math.round(11 * s))}px`,
-        color: COLORS.accentHex,
+        fontSize: `${Math.max(9, Math.round(11 * s))}px`,
+        color: '#8a2a1a',
         fontStyle: 'bold'
       })
       .setOrigin(1, 0.5)
       .setDepth(4)
       .setVisible(false);
 
-    // 说明: under the icon row, across the paper, always with at least two
-    // lines when there is room for them. On a short card the price column is
-    // kept clear on the right; on a tall one the price keeps its own row under.
-    const descSize = Math.max(8, Math.round(10 * s));
-    const descTop = iconY + iconSize / 2 + Math.max(2, Math.round(3 * s));
-    const priceColW = coinSize + Math.round(4 * s) + priceText.width;
-    const stackedRoom =
-      priceY - priceRowH / 2 - Math.round(2 * s) - descTop;
-    const compact =
-      stackedRoom < Math.max(8, Math.round(10 * s)) * 2.1;
-    const descWidth = compact
-      ? Math.max(40, inner.width - pad * 2 - priceColW - Math.round(3 * s))
-      : Math.max(40, inner.width - pad * 2);
-    const descText = this.add
-      .text(inner.left + pad, descTop, '', {
-        fontFamily: FONT,
-        fontSize: `${descSize}px`,
-        color: '#5c4a34',
-        wordWrap: { width: descWidth, useAdvancedWrap: true },
-        lineSpacing: Math.round(1 * s)
-      })
-      .setOrigin(0, 0)
-      .setDepth(4);
-
-    // 流派: the chip above already names the school; the line carries the
-    // gun's level and what the card does.
-    const shown =
-      item.kind === 'weapon'
-        ? `Lv${item.level || 1} · ${item.desc}`
-        : item.desc;
-    const descRoom = Math.max(
-      descSize,
-      compact
-        ? inner.bottom - pad - descTop
-        : stackedRoom
+    // 简述: one line only, from the icon box to the price column — never the
+    // whole paragraph the detail sheet carries.
+    const coinGap = Math.max(3, Math.round(4 * s));
+    const priceColW = coinSize + coinGap + priceText.width;
+    const briefMax = Math.max(
+      30,
+      right - pad - priceColW - textX - Math.max(3, Math.round(4 * s))
     );
-    this.fitRoom(descText, shown, descRoom);
+    const briefText = this.add
+      .text(textX, priceRowY, '', {
+        fontFamily: FONT,
+        fontSize: `${Math.max(9, Math.round(11 * s))}px`,
+        color: SUB_INK
+      })
+      .setOrigin(0, 0.5)
+      .setDepth(4);
+    this.fitLine(briefText, item.brief || item.desc || '', briefMax);
 
     const content = [
       tileG,
       iconImg,
       nameText,
-      descText,
+      briefText,
       priceText,
-      coinIcon
+      coinIcon,
+      tag.g,
+      tag.text
     ];
-    if (chip) content.push(chip.g, chip.text);
-
-    const paintLock = () => {
-      const locked = !!item.locked;
-      const usable = !item.sold;
-
-      lockG.clear();
-      lockG.setVisible(usable);
-      lockIcon.setVisible(usable);
-      if (!usable) return;
-
-      lockG.fillStyle(locked ? 0xe8b34b : 0x8a6a42, locked ? 0.95 : 0.25);
-      lockG.fillRoundedRect(
-        lockX - lockSize / 2,
-        lockY - lockSize / 2,
-        lockSize,
-        lockSize,
-        5
-      );
-      lockG.lineStyle(1.5, locked ? 0x8a5a12 : 0x8a6a42, locked ? 1 : 0.4);
-      lockG.strokeRoundedRect(
-        lockX - lockSize / 2,
-        lockY - lockSize / 2,
-        lockSize,
-        lockSize,
-        5
-      );
-
-      // Quiet grey while it is a hint; gold only once the card is pinned.
-      lockIcon.setTint(locked ? 0x3a2817 : 0x6b543a);
-      lockIcon.setAlpha(locked ? 1 : 0.5);
-    };
 
     const paint = () => {
       const affordable = this.coins() >= item.price;
+      const locked = !!item.locked;
 
-      // A sold card turns its frame and content down to a ghost.
-      if (frame) {
-        frame.clearTint();
-        frame.setAlpha(item.sold ? 0.5 : 1);
-      }
-      base.rim.setAlpha(item.sold ? 0.3 : 1);
-      for (const obj of content) obj.setAlpha(item.sold ? 0.38 : 1);
+      g.clear();
+      // 纸面: cream paper, dimmed once sold.
+      g.fillStyle(item.sold ? PAPER_SOLD : PAPER, 0.98);
+      g.fillRoundedRect(left, top, w, h, radius);
+      // 木框: thin dark wood frame; a pinned card wears a gold one.
+      g.lineStyle(edge, locked ? FRAME_LOCKED : FRAME, locked ? 1 : 0.95);
+      g.strokeRoundedRect(
+        left + edge / 2,
+        top + edge / 2,
+        w - edge,
+        h - edge,
+        radius
+      );
+      // A hairline of light along the inside of the top edge.
+      g.lineStyle(1, 0xfff0d0, 0.5);
+      g.lineBetween(left + radius, top + edge + 2, right - radius, top + edge + 2);
 
-      // 买不起: only the number turns red — no dark bar is drawn over it.
+      // 图标底: the dark slate tile with its brown rim.
+      const boxRadius = Math.max(4, Math.round(boxSize * 0.14));
+      tileG.clear();
+      tileG.fillStyle(ICON_BOX, 1);
+      tileG.fillRoundedRect(
+        boxX - boxSize / 2,
+        boxY - boxSize / 2,
+        boxSize,
+        boxSize,
+        boxRadius
+      );
+      tileG.lineStyle(Math.max(1.5, Math.round(2 * s)), ICON_EDGE, 1);
+      tileG.strokeRoundedRect(
+        boxX - boxSize / 2,
+        boxY - boxSize / 2,
+        boxSize,
+        boxSize,
+        boxRadius
+      );
+
+      for (const obj of content) obj.setAlpha(item.sold ? 0.4 : 1);
+
+      // 买不起: the price turns red; a tap shakes it.
       priceText
         .setVisible(!item.sold)
         .setText(String(item.price))
-        .setColor(affordable ? '#8a5a12' : '#c8402a');
+        .setColor(affordable ? PRICE_INK : PRICE_LOW_INK);
       coinIcon
         .setVisible(!item.sold)
-        .setAlpha(item.sold ? 0.38 : affordable ? 1 : 0.6);
-      // Keep the coin hugging whatever width the number ended up being.
-      coinIcon.x = priceX - priceText.width - Math.round(4 * s) - coinSize / 2;
+        .setAlpha(item.sold ? 0.4 : affordable ? 1 : 0.75);
+      coinIcon.x = right - pad - priceText.width - coinGap - coinSize / 2;
 
       soldText.setVisible(item.sold);
-
-      descText.setVisible(!item.sold);
-
-      paintLock();
+      briefText.setVisible(!item.sold);
+      help.g.setVisible(!item.sold);
+      help.text.setVisible(!item.sold);
     };
 
     paint();
 
-    // Pressing a card opens its details; buying happens from there, so a stray
-    // tap can never spend coins by accident.
-    const zone = this.add.zone(cx, cy, w, h).setDepth(7).setInteractive();
-    zone.on('pointerdown', () => this.openDetail(index));
+    // 短按买入，长按看详情: a quick tap buys at once; holding for LONG_PRESS
+    // opens the detail sheet instead.
+    const zone = this.add.zone(cx, cy, w, h).setDepth(6).setInteractive();
+    let timer = null;
+    const cancel = () => {
+      if (timer) {
+        timer.remove();
+        timer = null;
+      }
+    };
+    zone.on('pointerdown', () => {
+      if (item.sold) return;
+      cancel();
+      timer = this.time.delayedCall(LONG_PRESS, () => {
+        timer = null;
+        haptic('tick');
+        this.openDetail(index);
+      });
+    });
+    zone.on('pointerup', () => {
+      if (!timer) return;
+      cancel();
+      this.buy(index);
+    });
+    zone.on('pointerout', cancel);
 
-    // Created after the card's own zone, so a tap on the lock pins the card
-    // instead of buying it.
-    const lockZone = this.add
-      .zone(lockX, lockY, lockSize + 10 * s, lockSize + 10 * s)
+    // 小问号: its own zone sits above the card, so a tap opens the details
+    // instead of buying.
+    const helpZone = this.add
+      .zone(helpX, helpY, helpSize + 8 * s, helpSize + 8 * s)
       .setDepth(8)
       .setInteractive();
-    lockZone.on('pointerdown', () => this.toggleLock(index));
+    helpZone.on('pointerdown', () => {
+      if (item.sold) return;
+      haptic('tick');
+      this.openDetail(index);
+    });
 
-    this.refs.push({ item, paint });
+    this.refs.push({ item, paint, priceObjs: [priceText, coinIcon] });
   }
 
-  /// A near-black version of a colour: the card's fill is its own tier colour
-  /// dropped to a whisper, never flat grey.
-  darkTint(color, strength) {
-    const r = Math.round(((color >> 16) & 0xff) * strength);
-    const g = Math.round(((color >> 8) & 0xff) * strength);
-    const b = Math.round((color & 0xff) * strength);
-    return (r << 16) | (g << 8) | b;
+  /// 一行: trims a one-line label with an ellipsis until it fits the width.
+  fitLine(label, text, maxWidth) {
+    label.setText(text);
+    let shown = text;
+    let guard = 0;
+
+    while (label.width > maxWidth && shown.length > 1 && guard++ < 200) {
+      shown = shown.slice(0, -1);
+      label.setText(`${shown}…`);
+    }
   }
 
-  /// Phaser's basic wrap never breaks a Chinese sentence (there are no spaces
-  /// to break on), which is what let long card text run over the border. This
-  /// measures the wrapped height and, if it still needs more room than it was
-  /// given, trims it and ends it with an ellipsis.
+  /// 多行: measures the wrapped height and, if it still needs more room than it
+  /// was given, trims it and ends it with an ellipsis.
   fitRoom(label, text, room) {
     label.setText(text);
     let shown = text;
@@ -1468,10 +1614,7 @@ export class ShopScene extends Phaser.Scene {
     label.setText('M');
     const lineH = Math.max(1, label.height);
     const spacing = Number(label.lineSpacing) || 0;
-    // The tallest a block of `maxLines` lines can be: every line plus the gaps
-    // between them, so a wrapped line is not trimmed just for its line spacing.
-    const room =
-      lineH * maxLines + spacing * Math.max(0, maxLines - 1) + 1;
+    const room = lineH * maxLines + spacing * Math.max(0, maxLines - 1) + 1;
     this.fitRoom(label, text, room);
   }
 
@@ -1516,8 +1659,8 @@ export class ShopScene extends Phaser.Scene {
     return parts.join(' · ');
   }
 
-  /// One line for the second row of a card's sheet: level for a gun, kind and
-  /// stack count for a trinket.
+  /// One line for the second row of a sheet: level for a gun, kind and stack
+  /// count for a trinket.
   itemGrade(item) {
     if (item.kind === 'weapon') return `Lv${item.level || 1}`;
     const stacks = Math.max(1, item.stacks || 1);
@@ -1536,8 +1679,31 @@ export class ShopScene extends Phaser.Scene {
     return item.desc;
   }
 
-  /// Pressing a card shows what it is before any money moves: full description,
-  /// live numbers for a gun, price, and the buy / lock / close buttons.
+  /// 羁绊进度: how many pieces of the card's school the run carries right
+  /// now, and how many more its next bond asks for.
+  bondNote(item) {
+    if (!item || !item.school) return '';
+    const run = this.run();
+    if (!run || !run.state) return '';
+
+    const school = SCHOOL_BY_KEY[item.school];
+    if (!school) return '';
+
+    const counts = schoolCounts(
+      run.items || {},
+      run.state.weapons || [],
+      weaponDef
+    );
+    const have = counts[school.key] || 0;
+
+    if (have >= 4) return `已凑 ${have} 件 · 4 件羁绊已达成`;
+    const goal = have >= 2 ? 4 : 2;
+    return `已凑 ${have} 件 · 还差 ${goal - have} 件凑满 ${goal} 件`;
+  }
+
+  /// 详情: long-press or the little "?" opens this sheet — big icon, name,
+  /// school, rarity, the whole effect, the bond progress, the price and the
+  /// buy key. A tap outside the sheet puts it away.
   openDetail(index) {
     const item = (this.stock() || [])[index];
     if (!item || item.sold) return;
@@ -1546,110 +1712,204 @@ export class ShopScene extends Phaser.Scene {
 
     const W = viewSize(this).width;
     const H = viewSize(this).height;
-    const s = this.shopScale(W, H);
+    const ds = this.overlayScale(W, H);
     const rarity = rarityFor(item.rarity || 'common');
 
-    const panelW = Math.min(W - 40, 340 * s);
-    const panelH = Math.round(250 * s);
+    const panelW = Math.min(W - 28 * ds, 360 * ds);
+    const panelH = Math.min(H - 90 * ds, 330 * ds);
     const cx = W / 2;
     const cy = H / 2;
     const left = cx - panelW / 2;
     const top = cy - panelH / 2;
+    const right = cx + panelW / 2;
+    const bottom = cy + panelH / 2;
+    const pad = Math.max(8, Math.round(14 * ds));
 
     const dim = this.add
-      .rectangle(cx, cy, W, H, 0x1d130b, 0.72)
+      .rectangle(cx, cy, W, H, 0x081014, 0.72)
       .setDepth(20)
       .setInteractive();
     dim.on('pointerdown', () => this.closeDetail());
 
     const panel = this.add.graphics().setDepth(21);
-    panel.fillStyle(0x332414, 0.99);
-    panel.fillRoundedRect(left, top, panelW, panelH, 16);
-    panel.lineStyle(2, rarity.color, 0.55);
-    panel.strokeRoundedRect(left, top, panelW, panelH, 16);
+    this.paperPanel(panel, left, top, panelW, panelH, {
+      radius: Math.max(8, Math.round(14 * ds)),
+      line: Math.max(2, Math.round(3 * ds))
+    });
 
     // A tap on the sheet itself does nothing; only the dim edge closes it, so
-    // the buy / lock / close buttons always keep their own taps.
+    // the buy, lock and close keys always keep their own taps.
     this.add
       .zone(cx, cy, panelW, panelH)
       .setDepth(21)
       .setInteractive()
       .on('pointerdown', () => {});
 
-    addItemIcon(this, left + 34 * s, top + 34 * s, item.key, 40 * s, 22);
+    // 大图标: the slate tile, larger than on the card, top-left of the sheet.
+    const boxSize = Math.min(Math.round(60 * ds), Math.round(panelH * 0.24));
+    const boxX = left + pad + boxSize / 2;
+    const boxY = top + pad + boxSize / 2;
+    const boxRadius = Math.max(4, Math.round(boxSize * 0.16));
+    const tileG = this.add.graphics().setDepth(22);
+    tileG.fillStyle(ICON_BOX, 1);
+    tileG.fillRoundedRect(
+      boxX - boxSize / 2,
+      boxY - boxSize / 2,
+      boxSize,
+      boxSize,
+      boxRadius
+    );
+    tileG.lineStyle(Math.max(1.5, Math.round(2.2 * ds)), ICON_EDGE, 1);
+    tileG.strokeRoundedRect(
+      boxX - boxSize / 2,
+      boxY - boxSize / 2,
+      boxSize,
+      boxSize,
+      boxRadius
+    );
+    addItemIcon(this, boxX, boxY, item.key, boxSize * 0.76, 23);
 
+    const textX = boxX + boxSize / 2 + Math.max(8, Math.round(12 * ds));
+    const nameSize = Math.max(14, Math.round(21 * ds));
+    const nameY = top + pad + nameSize * 0.52;
     const nameText = this.add
-      .text(left + 62 * s, top + 27 * s, item.name, {
+      .text(textX, nameY, item.name, {
         fontFamily: FONT,
-        fontSize: `${Math.round(21 * s)}px`,
-        color: COLORS.ink,
+        fontSize: `${nameSize}px`,
+        color: INK,
         fontStyle: 'bold'
       })
       .setOrigin(0, 0.5)
       .setDepth(22);
 
     // A long name steps down in size rather than running over the sheet.
-    const nameRoom = panelW - 84 * s;
+    const nameRoom = Math.max(40, right - pad - textX);
     if (nameText.width > nameRoom) {
       nameText.setFontSize(
-        Math.max(12, Math.round(21 * s * (nameRoom / nameText.width)))
+        Math.max(10, Math.round(nameSize * (nameRoom / nameText.width)))
       );
     }
 
-    this.add
-      .text(left + 62 * s, top + 50 * s, `${rarity.name} · ${this.itemGrade(item)}`, {
+    // 流派 · 稀有度: the school in its own colour, then the tier in its own,
+    // both on the line under the name.
+    const school = item.school ? SCHOOL_BY_KEY[item.school] : null;
+    const subSize = Math.max(10, Math.round(12 * ds));
+    const schoolY = nameY + nameSize * 0.62 + Math.round(3 * ds) + subSize * 0.4;
+    const schoolText = this.add
+      .text(textX, schoolY, school ? school.name : '通用', {
         fontFamily: FONT,
-        fontSize: `${Math.round(11 * s)}px`,
-        color: rarity.hex
-      })
-      .setOrigin(0, 0.5)
-      .setDepth(22);
-
-    const detailText = this.add
-      .text(left + 18 * s, top + 72 * s, '', {
-        fontFamily: FONT,
-        fontSize: `${Math.round(11 * s)}px`,
-        color: '#e8dcc0',
-        wordWrap: { width: panelW - 36 * s, useAdvancedWrap: true },
-        lineSpacing: Math.round(3 * s)
-      })
-      .setOrigin(0, 0)
-      .setDepth(22);
-
-    this.fitLines(detailText, this.itemDetail(item), 5);
-
-    this.add
-      .image(left + 26 * s, cy + panelH / 2 - 66 * s, 'pick-coin')
-      .setDisplaySize(14 * s, 14 * s)
-      .setDepth(22);
-    this.add
-      .text(left + 38 * s, cy + panelH / 2 - 66 * s, String(item.price), {
-        fontFamily: FONT,
-        fontSize: `${Math.round(15 * s)}px`,
-        color: COLORS.goldHex,
+        fontSize: `${subSize}px`,
+        color: school ? this.hexOf(this.shade(school.color, 0.8)) : '#7a5a34',
         fontStyle: 'bold'
       })
       .setOrigin(0, 0.5)
       .setDepth(22);
 
+    const rarityLine = this.add
+      .text(
+        schoolText.x + schoolText.width + Math.round(6 * ds),
+        schoolY,
+        `· ${rarity.name} · ${this.itemGrade(item)}`,
+        {
+          fontFamily: FONT,
+          fontSize: `${subSize}px`,
+          color: this.hexOf(this.shade(rarity.color, 0.72)),
+          fontStyle: 'bold'
+        }
+      )
+      .setOrigin(0, 0.5)
+      .setDepth(22);
+    if (rarityLine.x + rarityLine.width > right - pad) {
+      rarityLine.setFontSize(
+        Math.max(
+          9,
+          Math.round(subSize * ((right - pad - rarityLine.x) / rarityLine.width))
+        )
+      );
+    }
+
+    // Bottom block measured from the bottom up: the keys first, then the price
+    // row, then the bond line; the effect text takes the room above them.
+    const buttonH = Math.max(24, Math.round(34 * ds));
+    const buttonY = bottom - pad - buttonH / 2;
+    const priceSize = Math.max(12, Math.round(15 * ds));
+    const coinSize = Math.max(12, Math.round(15 * ds));
+    const priceY = buttonY - buttonH / 2 - Math.round(14 * ds);
+
+    const bond = this.bondNote(item);
+    const bondSize = Math.max(10, Math.round(12 * ds));
+    let bondY = priceY - priceSize * 0.55 - Math.round(10 * ds);
+    if (bond) {
+      const bondText = this.add
+        .text(left + pad, bondY, `羁绊：${bond}`, {
+          fontFamily: FONT,
+          fontSize: `${bondSize}px`,
+          color: '#4a2c18',
+          fontStyle: 'bold'
+        })
+        .setOrigin(0, 0.5)
+        .setDepth(22);
+      const bondMax = panelW - pad * 2;
+      if (bondText.width > bondMax) {
+        bondText.setFontSize(
+          Math.max(9, Math.round(bondSize * (bondMax / bondText.width)))
+        );
+      }
+      bondY -= bondSize * 0.6;
+    }
+
+    // 完整效果: the whole description, dark on the paper, trimmed only when
+    // the sheet itself has no more room for it.
+    const descSize = Math.max(10, Math.round(12.5 * ds));
+    const descTop =
+      Math.max(boxY + boxSize / 2, schoolY + subSize * 0.55) +
+      Math.round(10 * ds);
+    const descRoom = Math.max(
+      descSize,
+      bondY - Math.round(6 * ds) - descTop
+    );
+    const detailText = this.add
+      .text(left + pad, descTop, '', {
+        fontFamily: FONT,
+        fontSize: `${descSize}px`,
+        color: INK,
+        wordWrap: { width: panelW - pad * 2, useAdvancedWrap: true },
+        lineSpacing: Math.round(2 * ds)
+      })
+      .setOrigin(0, 0)
+      .setDepth(22);
+    this.fitRoom(detailText, this.itemDetail(item), descRoom);
+
+    // 价格: the coin pile and the price, on the row above the keys.
+    const priceText = this.add
+      .text(0, priceY, String(item.price), {
+        fontFamily: FONT,
+        fontSize: `${priceSize}px`,
+        color: PRICE_INK,
+        fontStyle: 'bold'
+      })
+      .setOrigin(0, 0.5)
+      .setDepth(22);
+    const coinGap = Math.max(3, Math.round(5 * ds));
+    const coinIcon = this.add
+      .image(left + pad + coinSize / 2, priceY, 'pick-coin')
+      .setDisplaySize(coinSize, coinSize)
+      .setDepth(22);
+    priceText.setX(left + pad + coinSize + coinGap);
+
     const full = this.blockReason(index) === 'full';
     const actions = [
       {
         label: full ? '更换…' : `购买 ${item.price}`,
-        // The primary key: still quiet, only a shade warmer and brighter.
-        accent: 0xb8912f,
-        strength: 1.25,
-        textColor: '#e6d6a4',
+        primary: true,
         onPress: () => {
           this.detailIndex = null;
-          this.buy(index);
+          this.buy(index, { priceObjs: [priceText, coinIcon] });
         }
       },
       {
         label: item.locked ? '解锁' : '锁定',
-        accent: 0xcbb489,
-        strength: 0.85,
-        textColor: '#d8c9a8',
+        primary: false,
         onPress: () => {
           const locked = this.run().toggleShopLock(index);
           this.detailIndex = null;
@@ -1660,30 +1920,23 @@ export class ShopScene extends Phaser.Scene {
       },
       {
         label: '关闭',
-        accent: 0x3d7a80,
-        strength: 0.85,
-        textColor: '#d0be96',
+        primary: false,
         onPress: () => this.closeDetail()
       }
     ];
 
-    const sideGap = 14 * s;
+    const sideGap = Math.max(5, Math.round(10 * ds));
     const buttonW = (panelW - sideGap * (actions.length + 1)) / actions.length;
-    const buttonH = Math.round(32 * s);
     actions.forEach((action, i) => {
-      makeButton(this, {
+      this.vermilionButton({
         x: left + sideGap * (i + 1) + buttonW * (i + 0.5),
-        y: cy + panelH / 2 - 14 * s - buttonH / 2,
+        y: buttonY,
         width: buttonW,
         height: buttonH,
         label: action.label,
-        fontSize: Math.round(12 * s),
-        accent: action.accent,
-        textColor: action.textColor,
-        fill: 0x05080b,
-        quiet: true,
-        quietStrength: action.strength,
+        fontSize: Math.max(9, Math.round(12 * ds)),
         depth: 22,
+        primary: action.primary,
         onPress: action.onPress
       });
     });
@@ -1721,31 +1974,80 @@ export class ShopScene extends Phaser.Scene {
     return '';
   }
 
+  hexOf(color) {
+    return `#${Number(color).toString(16).padStart(6, '0')}`;
+  }
+
+  /// 抖动: a price that could not be paid shakes on its spot, so the refusal
+  /// is felt as well as read.
+  shakePrice(objs) {
+    const list = (Array.isArray(objs) ? objs : [objs]).filter(
+      (obj) => obj && obj.active
+    );
+    if (list.length === 0) return;
+    if (list[0].getData && list[0].getData('shaking')) return;
+
+    const W = viewSize(this).width;
+    const H = viewSize(this).height;
+    const amp = Math.max(2, Math.round(3 * this.shopScale(W, H)));
+
+    for (const obj of list) {
+      if (obj.setData) obj.setData('shaking', 1);
+      const baseX = obj.x;
+      this.tweens.add({
+        targets: obj,
+        x: baseX + amp,
+        duration: 50,
+        yoyo: true,
+        repeat: 3,
+        onComplete: () => {
+          if (!obj.active) return;
+          obj.x = baseX;
+          if (obj.setData) obj.setData('shaking', 0);
+        }
+      });
+    }
+  }
+
   /// A short line so a tap that does not go through always says why instead of
-  /// looking dead.
+  /// looking dead — a cream paper slip with dark text, like the cards.
   toast(text) {
     const W = viewSize(this).width;
     const H = viewSize(this).height;
-    const s = this.shopScale(W, H);
+    const ds = this.overlayScale(W, H);
+    const fontSize = Math.max(10, Math.round(14 * ds));
 
     const label = this.add
       .text(W / 2, H * 0.56, text, {
         fontFamily: FONT,
-        fontSize: `${Math.round(14 * s)}px`,
-        color: '#ffd166',
-        fontStyle: 'bold',
-        backgroundColor: '#1a1424',
-        padding: { x: Math.round(10 * s), y: Math.round(6 * s) }
+        fontSize: `${fontSize}px`,
+        color: INK,
+        fontStyle: 'bold'
       })
       .setOrigin(0.5)
       .setDepth(31);
 
+    const padX = Math.max(8, Math.round(14 * ds));
+    const padY = Math.max(5, Math.round(9 * ds));
+    const bw = label.width + padX * 2;
+    const bh = label.height + padY * 2;
+    const bx = W / 2;
+    const by = H * 0.56;
+    const g = this.add.graphics().setDepth(30);
+    g.fillStyle(PAPER, 0.98);
+    g.fillRoundedRect(bx - bw / 2, by - bh / 2, bw, bh, Math.min(10, bh / 2));
+    g.lineStyle(2, FRAME, 0.95);
+    g.strokeRoundedRect(bx - bw / 2, by - bh / 2, bw, bh, Math.min(10, bh / 2));
+
     this.tweens.add({
-      targets: label,
+      targets: [label, g],
       alpha: 0,
       delay: 900,
       duration: 260,
-      onComplete: () => label.destroy()
+      onComplete: () => {
+        if (label.active) label.destroy();
+        if (g.active) g.destroy();
+      }
     });
   }
 
@@ -1760,7 +2062,7 @@ export class ShopScene extends Phaser.Scene {
     });
   }
 
-  buy(index) {
+  buy(index, source = null) {
     const run = this.run();
     if (!run || !run.buyShopItem || this.busy) return;
 
@@ -1768,11 +2070,17 @@ export class ShopScene extends Phaser.Scene {
     if (!item) return;
 
     const reason = this.blockReason(index);
+    const ref = this.refs.find((entry) => entry.item === item);
 
     // A full loadout does not fail: it asks which gun to give up instead.
     if (reason === 'full') {
       if (this.coins() < item.price) {
         this.toast(`金币不够：${item.name} 要 ${item.price}`);
+        if (ref) {
+          ref.paint();
+          this.shakePrice(ref.priceObjs);
+        }
+        if (source && source.priceObjs) this.shakePrice(source.priceObjs);
         haptic('tick');
         return;
       }
@@ -1784,8 +2092,14 @@ export class ShopScene extends Phaser.Scene {
       return;
     }
 
+    // 买不起: the number turns red and shakes on the card, or in the sheet.
     if (reason === 'coins') {
       this.toast(`金币不够：${item.name} 要 ${item.price}`);
+      if (ref) {
+        ref.paint();
+        this.shakePrice(ref.priceObjs);
+      }
+      if (source && source.priceObjs) this.shakePrice(source.priceObjs);
       haptic('tick');
       return;
     }

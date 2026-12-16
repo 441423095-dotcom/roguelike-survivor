@@ -435,7 +435,7 @@ export const PASSIVE_POOL = [
   {
     key: 'luckycoin',
     name: '幸运硬币',
-    icon: 'Items-Treasure-GoldCoin',
+    icon: 'Items-Treasure-Money',
     color: 0x53f08a,
     hex: '#53f08a',
     max: 2,
@@ -669,8 +669,37 @@ export const PASSIVE_POOL = [
     apply(state) {
       state.plantRange = (state.plantRange || 1) * 1.2;
     }
+  },
+  {
+    key: 'gardenbook',
+    name: '园艺手册',
+    icon: 'Items-Equipment-Book-BookPlant',
+    color: 0x8fd06a,
+    hex: '#8fd06a',
+    school: 'poison',
+    max: 2,
+    basePrice: 26,
+    desc: () => '翻翻手册，侍弄草木更顺手。草丛刷新率提高，打碎草丛或灌木掉果子的概率提高',
+    apply(state) {
+      state.gardenManual = (state.gardenManual || 0) + 1;
+    }
   }
 ];
+
+// 园艺手册: how a broken grass tuft grows back while its wave still runs, and
+// how often a broken prop leaves a healing fruit. Every copy lifts both, so a
+// gardener's shelf keeps giving without ever flooding the map.
+export function grassRegrowChance(manual) {
+  return Math.min(0.9, 0.15 + 0.3 * Math.max(0, manual || 0));
+}
+
+export function grassRegrowDelay(manual) {
+  return Math.max(2000, Math.round((5 - 1.25 * Math.max(0, manual || 0)) * 1000));
+}
+
+export function fruitDropChance(manual) {
+  return Math.min(0.95, 0.5 + 0.2 * Math.max(0, manual || 0));
+}
 
 export const ACTIVE_POOL = [
   {
@@ -761,6 +790,70 @@ export const ACTIVE_POOL = [
 ];
 
 export const ITEM_POOL = PASSIVE_POOL.concat(ACTIVE_POOL);
+
+// 一句话简述: what a shop card shows under its name — one short line per item,
+// while the full desc(level) stays for the detail sheet. Cards never carry the
+// whole paragraph.
+const ITEM_BRIEFS = {
+  frog: '移动时放毒气，范围伤害',
+  rustycoin: '掉落金币 ×2，不再有上限',
+  teapot: '攻速 +20%，定时放出忍鼠',
+  coupon: '商店商品便宜 15%',
+  membercard: '商店刷新费用 -40%',
+  bandaid: '吸血 +5%，生命上限 -20',
+  frost: '子弹改冰弹，命中减速',
+  pillow: '3 秒没受伤后每秒回血',
+  dice: '弹丸 +1，单发伤害 -35%',
+  chip: '子弹类武器伤害 +20%',
+  capacitor: '能量武器伤害 +15%，穿透 +1',
+  boom: '爆炸武器伤害 +25%，溅射 +20',
+  link: '每多带一把武器，伤害 +8%',
+  coolant: '对减速的敌人伤害 +25%',
+  chain: '击杀敌人时引发小爆炸',
+  turret: '开波架起自动射击的灯笼',
+  pet: '忍鼠跟着你撕咬靠近的敌人',
+  orb: '绕身火球，碰到敌人就伤害',
+  drone: '纸鹤跟着你吐出光弹',
+  mania: '攻速 +30%，攻击时自伤 1',
+  core: '弹丸 +1，所有子弹穿透 +1',
+  crown: '全部武器伤害 +25%',
+  whetstone: '近战武器 +35%，命中燃烧',
+  overclock: '所有武器攻速 +12%',
+  collar: '所有召唤物攻速 +30%',
+  bounce: '子弹碰壁反弹并增伤',
+  giantcore: '子弹体积 +100%，射程 -20%',
+  berserk: '每损失 10% 生命，伤害 +15%',
+  thorncoat: '受伤时反弹全屏伤害',
+  luckycoin: '暴击 +20%，暴伤 +50%',
+  treasury: '每 10 个金币，攻击 +1',
+  scrollfire: '火焰武器 +20%，燃烧更久',
+  scrollice: '冰冻减速效果 +15%',
+  scrollthunder: '雷电连锁目标 +1',
+  scrollrock: '地刺与荆棘伤害 +25%',
+  gourd: '最大生命 +20，移速 +5%',
+  mirror: '10% 概率反弹飞来的子弹',
+  hourglass: '主动技能冷却 -10%',
+  goldkey: '宝箱奖励 +50%',
+  silvercup: '每波结束 +10 金币',
+  milkpot: '每波回复 5 点生命',
+  dice20: '暴击率 +8%',
+  panflute: '全场敌人移速 -8%',
+  moneybag: '金币获取 +15%',
+  skullhead: '中毒伤害 +30%',
+  waterbottle: '毒系与植物特效范围 +20%',
+  gardenbook: '草丛刷新更快，更易掉果子',
+  flamer: '定时喷火，灼烧身边敌人',
+  mine: '定时埋符，踩到就爆炸',
+  totem: '定时回复 12 点生命',
+  emp: '定时落雷，伤害并减速',
+  chicken: '定时尖叫，伤害减速全场',
+  blackhole: '定时吸住敌人再炸开',
+  lifepot: '定时回复 30% 生命'
+};
+
+for (const def of ITEM_POOL) {
+  def.brief = ITEM_BRIEFS[def.key] || def.name;
+}
 
 export const PASSIVE_BY_KEY = Object.fromEntries(
   PASSIVE_POOL.map((def) => [def.key, def])
