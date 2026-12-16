@@ -35,12 +35,13 @@ export const BREAKABLE_TYPES = {
 };
 
 // 数量克制: a restrained set per wave — grass, bush, pot and tub — so the
-// field never turns into a hedge maze and the fighting stays readable. The
-// grass tufts are halved to two, so a wave's ground stays clean.
+// field never turns into a hedge maze and the fighting stays readable. Cut
+// down on request: five breakables a wave, one grass tuft among them.
 const BREAKABLE_KINDS = [
-  'grass', 'grass',
-  'bush', 'bush', 'bush', 'bush',
-  'pot', 'pot', 'tub', 'tub'
+  'grass',
+  'bush', 'bush',
+  'pot',
+  'tub'
 ];
 
 /// A fresh wave's breakables: spaced out, off the central fighting ground and
@@ -149,8 +150,9 @@ export function buildVillage(width, height, seed = 20261215) {
 
   // 点缀: a few whole plants, bushes and rocks along the edges and corners —
   // every one is a picture you can name, and each one is a small blocker.
+  // Kept down to five so the edges read as quiet ground, not a hedge.
   let placed = 0;
-  for (let i = 0; i < 60 && placed < 7; i++) {
+  for (let i = 0; i < 60 && placed < 5; i++) {
     const edge = Math.floor(rnd() * 4);
     const t = 0.08 + rnd() * 0.84;
     const inset = 74;
@@ -173,8 +175,9 @@ export function buildVillage(width, height, seed = 20261215) {
     placed += 1;
   }
 
-  // Decor tufts on the ground: only in the drawn noise, never as a pattern.
-  for (let i = 0; i < 26; i++) {
+  // Decor tufts on the ground: only in the drawn noise, never as a pattern —
+  // a dozen quiet marks, not a meadow.
+  for (let i = 0; i < 12; i++) {
     const x = 30 + rnd() * (width - 60);
     const y = 30 + rnd() * (height - 60);
     decor.push({ x, y, a: 0.05 + rnd() * 0.06, r: 8 + rnd() * 20 });
