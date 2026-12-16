@@ -16,6 +16,7 @@ import { SHOP_CAT } from './shop-cat.js';
 import { HOME_KIT } from './home-kit.js';
 import { HOME_HEROES2 } from './home-heroes2.js';
 import { HERO_KIT } from './hero-kit.js';
+import { renderPixelArt } from './pixel.js';
 
 // 独立整图: the standalone shop cat and the heroes group, each its own
 // transparent picture rather than a slice of a kit.
@@ -301,6 +302,47 @@ export function preloadTextures(scene) {
   // title opens before megabytes of ui art are decoded.
 }
 
+// 石灯笼神龛: a small stone lantern drawn pixel by pixel — a wide stone roof,
+// a fire box with a warm window, a post and a stepped base. It lights up near
+// the top of the arena after a boss falls; the glow is added by the game scene.
+const SHRINE_PIXELS = [
+  '0000001111000000',
+  '0000012222100000',
+  '0000013223100000',
+  '0000113333110000',
+  '0001123333211000',
+  '0001223333221000',
+  '0011223333221100',
+  '0112233443322110',
+  '1122334444332211',
+  '0111111111111110',
+  '0000112222110000',
+  '0000126556210000',
+  '0000127557210000',
+  '0000126556210000',
+  '0000112222110000',
+  '0011223333221100',
+  '0001122222211000',
+  '0000012222100000',
+  '0000013223100000',
+  '0000013223100000',
+  '0000012222100000',
+  '0011223333221100',
+  '0112223333222110',
+  '0011112222111100'
+];
+
+const SHRINE_PALETTE = [
+  null,
+  0x1c1a17,
+  0x514c41,
+  0x726c5c,
+  0x938c78,
+  0xffb648,
+  0xffe28a,
+  0xff8a3a
+];
+
 export function buildTextures(scene) {
   // Walk cycles: each sheet is 4 rows (down/up/left/right) x 4 frames. The
   // actor sheets share the same layout, only with 16px frames.
@@ -353,6 +395,8 @@ export function buildTextures(scene) {
   }
   // 卷轴卡框: the whole frame picture baked into the wide scroll card.
   bakeFrame(scene, 'shop-frame', 'bench-scroll', 360, 132, 16, 16, 14, 12, 8, 8, 8, 6);
+  // 石灯笼: the shrine lantern after a boss fall.
+  renderPixelArt(scene, 'shrine-lantern', SHRINE_PIXELS, SHRINE_PALETTE, 3);
 }
 
 /// 九宫格: bakes the frame picture `srcKey` into `dstKey` at w×h. Its four

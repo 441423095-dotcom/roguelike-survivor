@@ -241,6 +241,9 @@ export class GameScene extends Phaser.Scene {
     // A boss wave ends in a chest ceremony before the settlement begins.
     this.chestPhase = false;
     this.chestButton = null;
+    // 石灯笼神龛: the lantern a boss leaves behind for its blessing.
+    this.shrine = null;
+    this.shrineChoice = null;
     // 通关结算: wave 20 opens the victory summary instead of the shop, and
     // the way on from there is the endless mode.
     this.victoryOpen = false;
@@ -1639,6 +1642,7 @@ export class GameScene extends Phaser.Scene {
     this.updateFiring(delta);
     this.updateEnemies(delta);
     this.updatePickups(dt);
+    this.updateShrine();
     this.updateBullets(delta);
     this.updateShots(delta);
     this.updateBossLasers(dt);
@@ -6046,6 +6050,7 @@ export class GameScene extends Phaser.Scene {
     this.waveEnding = false;
     // A fresh wave starts with no chain running: the bounty is per wave.
     this.resetCombo();
+    this.clearShrine();
 
     if (this.spawnTimer) {
       this.spawnTimer.remove();
@@ -6533,7 +6538,10 @@ export class GameScene extends Phaser.Scene {
       Phaser.Math.Clamp(this.player.y, 60, W.height - 60)
     );
 
-    this.banner('首领已击败', '走到中间的宝箱上踩开奖励');
+    // 石灯笼神龛: a lantern lights up at the top of the arena with the chest.
+    this.spawnShrine();
+
+    this.banner('首领已击败', '踩开宝箱领奖励，或去顶部石灯笼祈福');
     haptic('wave_clear');
   }
 
@@ -6557,12 +6565,18 @@ export class GameScene extends Phaser.Scene {
       onPress: () => this.finishChestPhase()
     });
     this.adoptHud(this.chestButton.items);
+    // 石灯笼: a blessing still being chosen stays in front of the way on.
+    if (this.shrineChoice) {
+      for (const item of this.chestButton.items) item.setVisible(false);
+    }
   }
 
   finishChestPhase() {
     if (!this.chestPhase) return;
 
     this.chestPhase = false;
+    // 石灯笼神龛: the blessing ends with the ceremony when the field closes.
+    this.clearShrine();
     duckMusic(1);
 
     if (this.chestButton) {
@@ -6572,6 +6586,310 @@ export class GameScene extends Phaser.Scene {
 
     haptic('tick');
     this.finishWave();
+  }
+
+  // ------------------------------------------------------- 石灯笼神龛
+
+  /// 石灯笼神龛: after every boss falls a small stone lantern lights up near
+  /// the top of the arena. Stepping on it lets the hero pick one of two
+  /// blessings — a quarter of max health back, or a purse of coins that grows
+  /// with the wave. It burns out after one pick or ten seconds.
+  spawnShrine() {
+    this.clearShrine();
+
+    const W = this.world;
+    const x = Math.round(W.width / 2);
+    const y = 88;
+    const s = this.layout.uiScale;
+    const parts = [];
+
+    const shadow = this.add.ellipse(0, 34, 46, 16, 0x000000, 0.3);
+    const halo = this.add.circle(0, -4, 30, 0xffb648, 0.22);
+    halo.setAlpha(0.5);
+    const core = this.add.circle(0, -4, 14, 0xffd27a, 0.3);
+    core.setAlpha(0.4);
+    parts.push(shadow, halo, core);
+
+    if (this.textures.exists('shrine-lantern')) {
+      parts.push(this.add.image(0, 0, 'shrine-lantern').setScale(0.85));
+    }
+
+    const label = this.add
+      .text(0, -54, '石灯笼 · 踩上祈福', {
+        fontFamily: FONT,
+        fontSize: `${Math.max(9, Math.round(10 * s))}px`,
+        color: '#ffd27a',
+        fontStyle: 'bold'
+      })
+      .setOrigin(0.5)
+      .setAlpha(0.92);
+    parts.push(label);
+
+    const container = this.add.container(x, y, parts).setDepth(3);
+
+    this.tweens.add({
+      targets: halo,
+      alpha: 0.9,
+      scale: 1.3,
+      duration: 620,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.inOut'
+    });
+    this.tweens.add({
+      targets: core,
+      alpha: 0.85,
+      scale: 1.25,
+      duration: 380,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.inOut'
+    });
+    this.tweens.add({
+      targets: label,
+      y: -58,
+      duration: 720,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.inOut'
+    });
+
+    this.spawnBurst(x, y - 8, 0xffb648, 10);
+    playFx(this, x, y - 6, 'fx-spark', 1.6);
+
+    this.shrine = {
+      container,
+      x,
+      y,
+      until: this.time.now + 10000
+    };
+  }
+
+  updateShrine() {
+    const shrine = this.shrine;
+    if (!shrine) return;
+
+    if (!shrine.container || !shrine.container.active) {
+      this.clearShrine();
+      return;
+    }
+
+    if (this.time.now >= shrine.until) {
+      // 神龛消散: ten seconds without a pick and the lamp burns out.
+      this.closeShrineChoice();
+      this.dissolveShrine();
+      return;
+    }
+
+    if (this.shrineChoice) return;
+    if (
+      !this.running ||
+      this.choiceOpen ||
+      this.shopOpen ||
+      this.pausedByUser
+    ) {
+      return;
+    }
+
+    const dist = Phaser.Math.Distance.Between(
+      this.player.x,
+      this.player.y,
+      shrine.x,
+      shrine.y
+    );
+    if (dist <= 28) this.openShrineChoice();
+  }
+
+  /// 二选一: the two blessings a lit lantern offers — a quarter of the hero's
+  /// health back, or a purse of coins that grows with the wave.
+  openShrineChoice() {
+    const shrine = this.shrine;
+    if (!shrine || this.shrineChoice) return;
+
+    const s = this.layout.uiScale;
+    const W = this.layout.width;
+    const H = this.layout.height;
+    const wave = this.state.wave || 1;
+    const heal = Math.max(1, Math.round(this.state.maxHp * 0.25));
+    const coins = 18 + 5 * wave;
+
+    const items = [];
+    const shade = this.add
+      .rectangle(W / 2, H / 2, W, H, 0x000000, 0.38)
+      .setDepth(23);
+
+    const panelW = Math.min(W - 44, Math.round(300 * s));
+    const panelH = Math.round(182 * s);
+    const cx = W / 2;
+    const cy = H * 0.44;
+
+    const frame = this.add.graphics().setDepth(25);
+    frame.fillStyle(COLORS.panel, 0.97);
+    frame.fillRoundedRect(cx - panelW / 2, cy - panelH / 2, panelW, panelH, 12);
+    frame.lineStyle(2, COLORS.accent, 0.95);
+    frame.strokeRoundedRect(
+      cx - panelW / 2 + 1,
+      cy - panelH / 2 + 1,
+      panelW - 2,
+      panelH - 2,
+      12
+    );
+    frame.lineStyle(1, 0xe8b34b, 0.55);
+    frame.strokeRoundedRect(
+      cx - panelW / 2 + 5,
+      cy - panelH / 2 + 5,
+      panelW - 10,
+      panelH - 10,
+      9
+    );
+
+    const title = this.add
+      .text(cx, cy - panelH / 2 + 24 * s, '石灯笼的祝福', {
+        fontFamily: FONT,
+        fontSize: `${Math.round(15 * s)}px`,
+        color: '#ffd27a',
+        fontStyle: 'bold'
+      })
+      .setOrigin(0.5)
+      .setDepth(26);
+    title.setShadow(0, 1, '#140b05', 2, false, true);
+
+    const hint = this.add
+      .text(cx, cy - panelH / 2 + 45 * s, '选一样带走', {
+        fontFamily: FONT,
+        fontSize: `${Math.round(11 * s)}px`,
+        color: COLORS.dim
+      })
+      .setOrigin(0.5)
+      .setDepth(26);
+
+    const btnW = panelW - 34 * s;
+    const btnH = Math.round(42 * s);
+    const healBtn = makeButton(this, {
+      x: cx,
+      y: cy - panelH / 2 + 82 * s,
+      width: btnW,
+      height: btnH,
+      label: `回复体力 +${heal}`,
+      accent: 0x39b37a,
+      fontSize: Math.round(14 * s),
+      depth: 26,
+      onPress: () => this.takeShrine('heal')
+    });
+    const coinBtn = makeButton(this, {
+      x: cx,
+      y: cy - panelH / 2 + 134 * s,
+      width: btnW,
+      height: btnH,
+      label: `一袋金币 +${coins}`,
+      accent: 0xe8b34b,
+      fontSize: Math.round(14 * s),
+      depth: 26,
+      onPress: () => this.takeShrine('coins')
+    });
+
+    items.push(shade, frame, title, hint);
+    for (const item of healBtn.items) items.push(item);
+    for (const item of coinBtn.items) items.push(item);
+
+    this.adoptHud(items);
+    this.shrineChoice = { items, heal, coins };
+
+    // The way on at the chest waits behind the lantern's offer.
+    if (this.chestButton) {
+      for (const item of this.chestButton.items) item.setVisible(false);
+    }
+
+    haptic('tick');
+  }
+
+  takeShrine(kind) {
+    const shrine = this.shrine;
+    const choice = this.shrineChoice;
+    if (!shrine || !choice) return;
+
+    const x = shrine.x;
+    const y = shrine.y;
+
+    this.closeShrineChoice();
+
+    if (kind === 'heal') {
+      this.healNow(choice.heal);
+      this.notify(`回复体力 +${choice.heal}`, x, y - 26);
+    } else {
+      const gained = this.addCoins(choice.coins);
+      this.notify(`+${gained} 金币`, x, y - 26);
+      Sfx.coin(panFor(x, this.layout.width));
+    }
+
+    // 祝福: the pick is what puts the lantern out.
+    playFx(this, x, y - 6, 'fx-spirit', 2);
+    this.spawnBurst(x, y - 6, kind === 'heal' ? 0x5ee69a : 0xffd166, 14);
+    haptic('pickup');
+    this.dissolveShrine();
+  }
+
+  closeShrineChoice() {
+    const choice = this.shrineChoice;
+    if (!choice) return;
+    this.shrineChoice = null;
+
+    for (const item of choice.items) {
+      if (item && item.destroy) item.destroy();
+    }
+
+    if (this.chestButton && this.chestPhase) {
+      for (const item of this.chestButton.items) item.setVisible(true);
+    }
+  }
+
+  /// 神龛消散: the lantern dims, shrinks and is gone.
+  dissolveShrine() {
+    const shrine = this.shrine;
+    if (!shrine) return;
+    this.shrine = null;
+
+    const container = shrine.container;
+    if (!container || !container.active) return;
+
+    playFx(this, shrine.x, shrine.y - 6, 'fx-spirit', 1.8);
+    this.spawnBurst(shrine.x, shrine.y, 0xffb648, 12);
+
+    const parts = container.list.slice();
+    for (const part of parts) this.tweens.killTweensOf(part);
+    this.tweens.killTweensOf(container);
+
+    this.tweens.add({
+      targets: container,
+      alpha: 0,
+      scale: 0.72,
+      duration: 380,
+      ease: 'Cubic.in',
+      onComplete: () => {
+        for (const part of parts) {
+          if (part && part.destroy) part.destroy();
+        }
+        container.destroy();
+      }
+    });
+  }
+
+  clearShrine() {
+    this.closeShrineChoice();
+
+    const shrine = this.shrine;
+    if (!shrine) return;
+    this.shrine = null;
+
+    const container = shrine.container;
+    if (!container) return;
+
+    for (const part of container.list.slice()) {
+      this.tweens.killTweensOf(part);
+      if (part && part.destroy) part.destroy();
+    }
+    this.tweens.killTweensOf(container);
+    if (container.active) container.destroy();
   }
 
   startNextWave() {
