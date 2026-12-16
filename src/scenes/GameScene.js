@@ -40,6 +40,7 @@ import { nextRarity, mergeCost, rollChestRarity, weaponLevel, weaponName } from 
 import { recordAchievement } from '../game/achievements.js';
 import {
   metaBonuses,
+  metaCharacterUnlocked,
   activeSkinTint,
   wornAccessories,
   shardsForRun,
@@ -54,7 +55,12 @@ import {
   evolvedWeapon
 } from '../game/weapons.js';
 import { getCharacter } from '../game/characters.js';
-import { loadProgress, recordWave, recordRun } from '../game/progress.js';
+import {
+  loadProgress,
+  recordWave,
+  recordRun,
+  isUnlocked
+} from '../game/progress.js';
 import { difficultyFor } from '../game/difficulty.js';
 import { TEXT_RESOLUTION, sharpenText } from '../ui/text.js';
 import {
@@ -153,6 +159,13 @@ export class GameScene extends Phaser.Scene {
   create() {
     applyCameraZoom(this);
 
+    // 顿帧: the hit-stop pauses the physics world, and a death that lands inside
+    // that pause leaves it paused through the summary. A restart would then come
+    // back to a world that never steps — nothing moves and nothing can be shot.
+    if (this.physics && this.physics.world && this.physics.world.isPaused) {
+      this.physics.world.resume();
+    }
+
     // A daily run seeds its shelf, its cards and its horde from the day and
     // keeps the day's rule for the whole run; an ordinary run clears both.
     this.dailyRule = null;
@@ -177,6 +190,15 @@ export class GameScene extends Phaser.Scene {
 
     const saved = loadProgress();
     this.character = getCharacter(saved.character);
+    // 解锁校验: a saved pick that is not actually unlocked — an old save, a wiped
+    // archive, a hero bought with star dust and then lost — falls back to the
+    // first character instead of handing out a hero the player never earned.
+    if (
+      !isUnlocked(saved, this.character) &&
+      !metaCharacterUnlocked(this.character.key)
+    ) {
+      this.character = getCharacter('spud');
+    }
     // 初始武器: the starter's school is the one the shop shelf leans towards.
     if (!WEAPONS[this.starterKey]) this.starterKey = 'blaster';
     this.starterSchool = WEAPONS[this.starterKey].school || null;
@@ -195,6 +217,10 @@ export class GameScene extends Phaser.Scene {
     // clock that holds the fight still for a blink on a heavy hit.
     this.liveFx = 0;
     this.liveNumbers = 0;
+    // 击杀粒子: sparks alive on screen. The count is capped, so it has to start
+    // from zero on every run — a restart that kept the last run's figure could
+    // leave the cap full and silence every burst for the whole game.
+    this.liveBursts = 0;
     this.auraFx = null;
     this.hitStopUntil = 0;
     this.physicsPaused = false;
@@ -497,6 +523,11 @@ export class GameScene extends Phaser.Scene {
   adoptHud(list) {
     const padX = this.hudPadX || 0;
     const padY = this.hudPadY || 0;
+    // 回收: 每次重建顶栏或 HUD 图形都会生成新对象，旧的已经销毁，但还留在这个
+    // 数组里。不清理的话，每转一次屏、每波重建都往里加，数组只增不减。
+    if (this.hudObjects.length > 0) {
+      this.hudObjects = this.hudObjects.filter((obj) => obj && obj.active);
+    }
     for (const obj of list) {
       if (!obj) continue;
       if (obj.getData && obj.getData('hudPinned')) continue;
@@ -1570,13 +1601,9 @@ export class GameScene extends Phaser.Scene {
 
     const dt = Math.min(delta, 48) / 1000;
 
-    // 流派: the six bonds are re-read every frame, and a 4-piece 雷电流 calls
-    // a thunderbolt down on the thickest knot of the horde every five seconds.
-    this.state.schoolTiers = schoolTiers(
-      this.items,
-      this.state.weapons,
-      weaponDef
-    );
+    // 流派: the six bond tiers were worked out when a trinket or a gun last
+    // changed, so they are only read here. A 4-piece 雷电流 calls a thunderbolt
+    // down on the thickest knot of the horde every five seconds.
     if (
       this.running &&
       this.schoolTier('thunder') >= 4 &&
@@ -1601,6 +1628,14 @@ export class GameScene extends Phaser.Scene {
     this.state.runTime += dt;
 
     this.updateMovement(time, dt);
+
+    // 列表缓存: Phaser 的 getChildren() 每次调用都新建一个数组，而一帧里敌人、
+    // 子弹和敌方弹幕的循环加上武器索敌要问它三十多次。每帧取一次就够，这一帧
+    // 里新生成的对象下一帧自然会被带上。
+    this.enemiesCache = this.enemies.getChildren();
+    this.bulletsCache = this.bullets.getChildren();
+    this.shotsCache = this.enemyShots.getChildren();
+
     this.updateFiring(delta);
     this.updateEnemies(delta);
     this.updatePickups(dt);
@@ -1620,8 +1655,13 @@ export class GameScene extends Phaser.Scene {
 
     this.drawFlashButton();
     this.updateTopBar();
-    this.drawDropArrows();
-    this.drawMinimap();
+    // 掉落箭头 and 小地图 only need a handful of redraws a second: they draw the
+    // same few dots, and a tenth of a second behind a moving hero is invisible.
+    if (this.time.now >= (this.hudRedrawAt || 0)) {
+      this.hudRedrawAt = this.time.now + 100;
+      this.drawDropArrows();
+      this.drawMinimap();
+    }
     this.updateAura();
 
     this.shadow.setPosition(this.player.x, this.player.y + 11);
@@ -1763,7 +1803,10 @@ export class GameScene extends Phaser.Scene {
     let best = null;
     let bestDist = range;
 
-    for (const enemy of this.enemies.getChildren()) {
+    // 缓存: the frame's own list, so a five-gun volley does not ask the group for
+    // a fresh array once per gun.
+    const list = this.enemiesCache || this.enemies.getChildren();
+    for (const enemy of list) {
       if (!enemy.active) continue;
       const d = Phaser.Math.Distance.Between(
         this.player.x,
@@ -1918,7 +1961,7 @@ export class GameScene extends Phaser.Scene {
     const px = this.player.x;
     const py = this.player.y;
 
-    for (const enemy of this.enemies.getChildren()) {
+    for (const enemy of this.enemiesCache || this.enemies.getChildren()) {
       if (!enemy.active || !enemy.body) continue;
 
       const flashUntil = enemy.getData('flashUntil') || 0;
@@ -3076,7 +3119,7 @@ export class GameScene extends Phaser.Scene {
   updateShots(delta) {
     const field = this.world;
 
-    for (const shot of this.enemyShots.getChildren()) {
+    for (const shot of this.shotsCache || this.enemyShots.getChildren()) {
       if (!shot.active) continue;
       const age = (shot.getData('age') || 0) + delta;
       shot.setData('age', age);
@@ -3197,7 +3240,7 @@ export class GameScene extends Phaser.Scene {
     // A bouncing shot deserves the time to come back around.
     const life = bounce ? 2600 : 1700;
 
-    for (const bullet of this.bullets.getChildren()) {
+    for (const bullet of this.bulletsCache || this.bullets.getChildren()) {
       if (!bullet.active) continue;
       const age = (bullet.getData('age') || 0) + delta;
       bullet.setData('age', age);
@@ -4237,7 +4280,8 @@ export class GameScene extends Phaser.Scene {
     let best = null;
     let bestDist = range;
 
-    for (const enemy of this.enemies.getChildren()) {
+    const list = this.enemiesCache || this.enemies.getChildren();
+    for (const enemy of list) {
       if (!enemy.active) continue;
       const d = Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y);
       if (d < bestDist) {
@@ -4539,7 +4583,12 @@ export class GameScene extends Phaser.Scene {
       (this.state.critChance > 0 && Math.random() < this.state.critChance);
     if (crit) {
       damage *= this.state.critMult;
-      this.dropCoin(enemy.x, enemy.y, 14);
+      // 暴击掉落 counts against the wave's coin budget like any other drop, or
+      // a crit build quietly prints money past the ceiling every wave.
+      if (this.coinsDropped < this.coinBudget) {
+        this.dropCoin(enemy.x, enemy.y, 14);
+        this.coinsDropped += 1;
+      }
     }
 
     // The frost gun and the toxin darts slow whatever they touch.
@@ -4861,6 +4910,19 @@ export class GameScene extends Phaser.Scene {
     return (tiers && tiers[key]) || 0;
   }
 
+  /// 流派羁绊: the six bond tiers, worked out from the trinkets owned and the guns
+  /// carried. It only changes when one of those does, so it is recomputed at
+  /// those moments instead of on every frame — the sums ran over every item and
+  /// every gun sixty times a second for a result that cannot change in between.
+  refreshSchoolTiers() {
+    this.state.schoolTiers = schoolTiers(
+      this.items,
+      this.state.weapons,
+      weaponDef
+    );
+    return this.state.schoolTiers;
+  }
+
   /// 雷电流 4 件: a bolt falls on the thickest knot of the horde every five
   /// seconds, with the thunder sheet over it and the ground shaking under it.
   thunderStrike() {
@@ -5068,19 +5130,25 @@ export class GameScene extends Phaser.Scene {
   /// a crowd of seventy would otherwise churn through this every frame.
   refreshStatusIcons(enemy) {
     const now = this.time.now;
-    const live = [];
+    let icons = enemy.getData('statusIcons');
 
-    if ((enemy.getData('burnUntil') || 0) > now) live.push('burn');
-    if (
+    // 快路: nine enemies out of ten carry nothing at all. Reading three clocks
+    // and leaving is far cheaper than building the live list, its signature
+    // string and its glyph row sixty times a second for every body on the field.
+    const burning = (enemy.getData('burnUntil') || 0) > now;
+    const chilled =
       (enemy.getData('frostUntil') || 0) > now ||
-      (enemy.getData('frozenUntil') || 0) > now
-    ) {
-      live.push('frost');
-    }
-    if ((enemy.getData('poisonUntil') || 0) > now) live.push('poison');
+      (enemy.getData('frozenUntil') || 0) > now;
+    const poisoned = (enemy.getData('poisonUntil') || 0) > now;
+
+    if (!burning && !chilled && !poisoned && !icons) return;
+
+    const live = [];
+    if (burning) live.push('burn');
+    if (chilled) live.push('frost');
+    if (poisoned) live.push('poison');
 
     const signature = live.join(',');
-    let icons = enemy.getData('statusIcons');
 
     if (!icons || enemy.getData('statusSignature') !== signature) {
       if (!icons) {
@@ -5789,6 +5857,9 @@ export class GameScene extends Phaser.Scene {
     }
 
     s.wave = wave;
+    // 流派羁绊: the starter gun and whatever was carried last wave are read once
+    // as the wave opens, so the bonds are right from the first frame.
+    this.refreshSchoolTiers();
     // 随遇而安: every third wave leaves something permanent behind.
     this.applyAdaptBonus(wave);
     // Whatever was banked toward the next level is re-measured against this
@@ -6014,6 +6085,7 @@ export class GameScene extends Phaser.Scene {
             level: weaponLevel(wave),
             rarity: rarity.key
           });
+          this.refreshSchoolTiers();
           this.drawWeaponSlots();
           this.chestToast(
             `获得${rarity.name}武器：${weaponName(def, rarity.key)}！`,
@@ -6435,7 +6507,9 @@ export class GameScene extends Phaser.Scene {
     const def = bossForWave(this.state.wave);
     if (!def) return;
 
-    markDiscovered('boss');
+    // 图鉴: the boss is filed under its own key, so the archive shows which
+    // one has actually been met instead of one generic 首领 page.
+    markDiscovered(def.key || 'boss');
 
     const view = this.viewRect();
     const boss = this.makeEnemy(
@@ -6665,6 +6739,9 @@ export class GameScene extends Phaser.Scene {
     if (cards.length === 0) return false;
 
     this.choiceOpen = true;
+    // 满手好牌: the cards on screen are the level-up cards. Counting the
+    // shop's eight shelf entries here used to hand this out on the first visit.
+    this.announceAchievements(recordAchievement({ maxCards: cards.length }));
     if (kind === 'level') {
       haptic('level_up');
       Sfx.levelUp();
@@ -6902,11 +6979,6 @@ export class GameScene extends Phaser.Scene {
     duckMusic(0.45);
     this.buildShopStock();
 
-    // A full shelf counts as seeing several cards at once.
-    this.announceAchievements(
-      recordAchievement({ maxCards: this.shopItems.length })
-    );
-
     const launch = () => {
       if (!this.shopOpen) return;
       this.scene.launch('Shop', {
@@ -6980,8 +7052,15 @@ export class GameScene extends Phaser.Scene {
       if (applied === 0) return false;
     } else if (item.kind === 'weapon') {
       const mergeIndex = this.weaponMergeIndex(item.key, item.rarity);
-      if (mergeIndex >= 0) this.mergeWeaponRarity(mergeIndex);
-      else if (!this.buyWeapon(item)) return false;
+      // 传说重样: a legendary duplicate has no tier left to fuse into, so the
+      // merge declines — the card then has to become a second gun in its own
+      // slot, or be refused outright. Charging for a merge that never happened
+      // used to cost the player the coins and hand back nothing.
+      if (mergeIndex >= 0 && this.mergeWeaponRarity(mergeIndex)) {
+        // fused in place
+      } else if (!this.buyWeapon(item)) {
+        return false;
+      }
     } else if (item.kind === 'upgrade') {
       const def = UPGRADE_BY_KEY[item.key];
       if (!def) return false;
@@ -7042,6 +7121,7 @@ export class GameScene extends Phaser.Scene {
 
     this.clampPlayerStats();
     if (this.state.hp > this.state.maxHp) this.state.hp = this.state.maxHp;
+    this.refreshSchoolTiers();
     this.drawItemBar();
     this.syncCompanions();
     return true;
@@ -7340,6 +7420,7 @@ export class GameScene extends Phaser.Scene {
     const owned = this.state.weapons.find((w) => w.key === key);
     if (owned) {
       owned.level = Math.min(5, (owned.level || 1) + 1);
+      this.refreshSchoolTiers();
       this.drawWeaponSlots();
       this.flashSlot(this.state.weapons.indexOf(owned));
       Sfx.buy();
@@ -7348,6 +7429,7 @@ export class GameScene extends Phaser.Scene {
 
     if (this.state.weapons.length < WEAPON_SLOTS) {
       this.state.weapons.push({ key, level: 1 });
+      this.refreshSchoolTiers();
       this.drawWeaponSlots();
       this.flashSlot(this.state.weapons.length - 1);
       Sfx.buy();
@@ -7395,6 +7477,7 @@ export class GameScene extends Phaser.Scene {
     this.cooldowns[index] = 0;
 
     this.weaponChoice = null;
+    this.refreshSchoolTiers();
     this.drawWeaponSlots();
     this.flashSlot(index);
     Sfx.buy();
@@ -7422,6 +7505,7 @@ export class GameScene extends Phaser.Scene {
     this.cooldowns = [];
     this.weaponChoice = null;
 
+    this.refreshSchoolTiers();
     this.drawWeaponSlots();
     // 进化: the same ring and spark marks the evolved gun landing in its slot.
     this.evolveFx();
@@ -7473,6 +7557,7 @@ export class GameScene extends Phaser.Scene {
     slot.rarity = next.key;
     slot.level = Math.min(5, (slot.level || 1) + 1);
     this.cooldowns = [];
+    this.refreshSchoolTiers();
     this.drawWeaponSlots();
     this.flashSlot(index);
     return true;
@@ -7497,6 +7582,7 @@ export class GameScene extends Phaser.Scene {
     };
 
     this.cooldowns = [];
+    this.refreshSchoolTiers();
     this.drawWeaponSlots();
     this.flashSlot(slotIndex);
     return true;
@@ -7520,6 +7606,7 @@ export class GameScene extends Phaser.Scene {
     this.state.coins += refund;
     this.state.weapons.splice(index, 1);
     this.cooldowns = [];
+    this.refreshSchoolTiers();
     this.drawWeaponSlots();
     return refund;
   }
@@ -7544,6 +7631,7 @@ export class GameScene extends Phaser.Scene {
     else this.items[key] = stacks - 1;
 
     this.rebuildRunStats();
+    this.refreshSchoolTiers();
     this.drawItemBar();
     this.syncCompanions();
     return refund;
@@ -7590,6 +7678,24 @@ export class GameScene extends Phaser.Scene {
     s.thorncoat = 0;
     s.greedyBonus = 0;
     s.gardenManual = 0;
+    // 新物品: every switch the sixteen newer trinkets write is cleared here too.
+    // Missing one of these used to leave its bonus in place and then apply it a
+    // second time from the items still owned, so selling anything compounded it
+    // (排箫 and 沙漏 turned the arena permanently slow and fast).
+    s.burnDuration = 0;
+    s.fireWeaponBonus = 1;
+    s.frostSlowBonus = 1;
+    s.thunderChain = 0;
+    s.rockBonus = 1;
+    s.plantRange = 1;
+    s.mirrorChance = 0;
+    s.cooldownMult = 1;
+    s.chestBonus = 1;
+    s.waveCoins = 0;
+    s.waveHeal = 0;
+    s.enemySlow = 1;
+    s.coinBonus = 1;
+    s.poisonBonus = 1;
 
     for (const card of this.cardHistory) {
       const def = UPGRADE_BY_KEY[card.key];
@@ -7628,6 +7734,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.cooldowns = [];
+    this.refreshSchoolTiers();
     this.drawWeaponSlots();
     return true;
   }

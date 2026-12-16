@@ -2,10 +2,12 @@
 // showing up, and whether the player has met it yet. Discoveries are stored in
 // the browser so the archive fills up across runs.
 
-import { ENEMY_TYPES } from './enemies.js';
+import { ENEMY_TYPES, BOSS_TYPES, ENDLESS_BOSSES } from './enemies.js';
 
 const KEY = 'meat-battle-bestiary';
 
+// Every boss has its own entry: the one generic "首领" page used to hide all
+// eight of them behind a single placeholder with the wrong numbers.
 export const BESTIARY = [
   {
     key: 'grunt',
@@ -32,10 +34,52 @@ export const BESTIARY = [
     desc: '全场上最快的杂兵，几乎贴着你跑，必须靠冲刺甩开。'
   },
   {
-    key: 'boss',
-    name: '首领',
+    key: 'frog',
+    name: '巨蛙长老',
     wave: 5,
-    desc: '第 5、10、15、20 波各有一位首领，技能各不相同，血条挂在顶部。'
+    desc: '第 5 波的首领：蹲下瞄准一块地，再整只跳过去砸下来。'
+  },
+  {
+    key: 'slime',
+    name: '巨型史莱姆',
+    wave: 10,
+    desc: '第 10 波的首领：半血时裂成四只小史莱姆，小怪清完才算结束。'
+  },
+  {
+    key: 'tengu',
+    name: '红天狗',
+    wave: 15,
+    desc: '第 15 波的首领：绕着圈扇火，再蓄力俯冲一条直线。'
+  },
+  {
+    key: 'demon',
+    name: '独眼魔王',
+    wave: 20,
+    desc: '第 20 波的首领：血量分三阶段，先弹幕、再召唤、最后狂暴追击。'
+  },
+  {
+    key: 'dragonblue',
+    name: '蓝龙',
+    wave: 25,
+    desc: '无尽模式的首领：扇形火球与整圈弹幕交替。'
+  },
+  {
+    key: 'samurai',
+    name: '赤武士大将',
+    wave: 30,
+    desc: '无尽模式的首领：锁定你所在的位置，蓄力后直冲一条线。'
+  },
+  {
+    key: 'giantspirit',
+    name: '巨大幽灵',
+    wave: 35,
+    desc: '无尽模式的首领：边追边召唤小怪，夹着成圈的弹幕。'
+  },
+  {
+    key: 'gladiator',
+    name: '赤鬼大将',
+    wave: 40,
+    desc: '无尽模式的首领：绕着你转圈，再蓄力俯冲，扇火封路。'
   },
   {
     key: 'caster',
@@ -153,12 +197,17 @@ export function markDiscovered(key) {
   return true;
 }
 
+// A boss definition lives in one of the rosters, not in ENEMY_TYPES.
+const BOSS_BY_KEY = Object.fromEntries(
+  BOSS_TYPES.concat(ENDLESS_BOSSES).map((def) => [def.key, def])
+);
+
 /// Everything the archive needs: each entry with its stats and discovery state.
 export function bestiaryState() {
   const data = loadBestiary();
 
   const items = BESTIARY.map((entry) => {
-    const def = ENEMY_TYPES[entry.key];
+    const def = ENEMY_TYPES[entry.key] || BOSS_BY_KEY[entry.key];
     return {
       key: entry.key,
       name: entry.name,
@@ -173,6 +222,11 @@ export function bestiaryState() {
       done: data.seen.indexOf(entry.key) !== -1
     };
   });
+
+  // The archive reads in the order the run meets them: wave by wave, with the
+  // summoned mouse (wave 0) last.
+  const rank = (wave) => (wave > 0 ? wave : 999);
+  items.sort((a, b) => rank(a.wave) - rank(b.wave));
 
   return {
     total: items.length,

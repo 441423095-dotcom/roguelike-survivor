@@ -163,10 +163,20 @@ function applyUnlocks(progress) {
   return newly;
 }
 
+/// Which record book a run writes into. The difficulty the run says it is on
+/// wins outright; only a call that omits it falls back to the saved choice.
+/// Reading the save instead used to file a normal run's wave under 困难
+/// whenever 困难 was the last difficulty picked.
+function bestKeyFor(progress, difficulty) {
+  if (difficulty === 'hard') return 'hard';
+  if (difficulty === 'normal') return 'normal';
+  return progress.difficulty === 'hard' ? 'hard' : DEFAULT_DIFFICULTY;
+}
+
 /// Called whenever a wave begins, so reaching a deep enough wave unlocks.
 export function recordWave(wave, difficulty) {
   const progress = loadProgress();
-  const key = difficulty === 'hard' ? 'hard' : progress.difficulty;
+  const key = bestKeyFor(progress, difficulty);
   const best = progress.bests[key];
 
   if (wave > best.wave) best.wave = wave;
@@ -180,7 +190,7 @@ export function recordWave(wave, difficulty) {
 /// beaten for this difficulty and reports them so the summary can call them out.
 export function recordRun({ wave, kills, time, difficulty }) {
   const progress = loadProgress();
-  const key = difficulty === 'hard' ? 'hard' : progress.difficulty;
+  const key = bestKeyFor(progress, difficulty);
   const best = progress.bests[key];
 
   const runWave = Math.max(0, Math.floor(wave || 0));
