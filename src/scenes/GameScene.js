@@ -68,7 +68,7 @@ import {
   ENDLESS_FROM
 } from '../game/enemies.js';
 import { schoolTiers } from '../game/schools.js';
-import { worldSize, buildVillage, paintVillage } from '../game/village.js';
+import { worldSize, buildVillage, paintVillage, buildDestructibles } from '../game/village.js';
 import { haptic } from '../haptics.js';
 import { playWalk, playFx } from '../art/textures.js';
 import { DPR, applyCameraZoom, viewSize } from '../ui/view.js';
@@ -167,6 +167,10 @@ export class GameScene extends Phaser.Scene {
     this.village = null;
     this.mapImage = null;
     this.blockers = null;
+    // 可破坏物: the breakables' static bodies live for the whole run, refilled
+    // with fresh props at every wave.
+    this.breakables = null;
+    this.breakableShadows = [];
 
     const saved = loadProgress();
     this.character = getCharacter(saved.character);
@@ -593,6 +597,195 @@ export class GameScene extends Phaser.Scene {
     if (!bullet || !bullet.active || bullet === this.player) return;
     this.spawnBurst(bullet.x, bullet.y, bullet.getData('color') || 0xfff3d6, 3);
     this.kill(bullet);
+  }
+
+  // ------------------------------------------------------------ breakables
+
+  /// 可破坏物: grass, bushes, clay pots and wooden tubs are set out afresh for
+  /// every wave, off the middle of the fight and clear of every path. They have
+  /// no body the hero or the horde collides with — only the hero's shots hit
+  /// them, and a broken one leaves coins, a fruit or, rarely, a small chest.
+  refillDestructibles(wave = 1) {
+    if (!this.breakableShadows) this.breakableShadows = [];
+    for (const shadow of this.breakableShadows) {
+      if (shadow && shadow.active) shadow.destroy();
+    }
+    this.breakableShadows = [];
+
+    if (!this.breakables) {
+      this.breakables = this.physics.add.staticGroup();
+      this.physics.add.overlap(
+        this.bullets,
+        this.breakables,
+        this.onBulletBreakable,
+        undefined,
+        this
+      );
+    } else {
+      this.breakables.clear(true, true);
+    }
+    if (!this.village) return;
+
+    const W = this.world;
+    const list = buildDestructibles(
+      W.width,
+      W.height,
+      this.worldSeed,
+      wave,
+      this.village.obstacles
+    );
+
+    for (const def of list) {
+      if (!this.textures.exists(def.key)) continue;
+      const prop = this.breakables.create(def.x, def.y, def.key);
+      prop.setDepth(3);
+      prop.setScale(def.scale);
+      prop.refreshBody();
+      prop.setData('btype', def.type);
+      // The soft shadow under it lifts the picture off the dirt; it is kept in
+      // its own list so a refill takes the old shadows away with the props.
+      const shadow = this.add
+        .ellipse(
+          def.x,
+          def.y + def.radius * 0.55,
+          def.radius * 2.4,
+          def.radius * 0.85,
+          0x000000,
+          0.24
+        )
+        .setDepth(1);
+      prop.setData('shadow', shadow);
+      this.breakableShadows.push(shadow);
+    }
+  }
+
+  onBulletBreakable(bullet, prop) {
+    if (!bullet || !bullet.active) return;
+    if (!prop || !prop.active || !prop.getData) return;
+    if (prop.getData('broken')) return;
+
+    prop.setData('broken', true);
+    this.breakDestructible(prop);
+  }
+
+  /// Breaking one: a puff of dust, a coin or two, often a healing fruit and,
+  /// now and then, a small chest. The shot flies on through the debris.
+  breakDestructible(prop) {
+    const x = prop.x;
+    const y = prop.y;
+    const type = prop.getData('btype') || 'grass';
+    const shadow = prop.getData('shadow');
+    if (shadow && shadow.destroy) shadow.destroy();
+    prop.setData('shadow', null);
+
+    const dust =
+      type === 'grass'
+        ? 0x9fd070
+        : type === 'bush'
+          ? 0x6fae56
+          : type === 'pot'
+            ? 0xc9a086
+            : 0xb98252;
+    this.spawnBurst(x, y, dust, 5);
+    playFx(this, x, y, 'fx-smoke', 0.55);
+    haptic('tick');
+    Sfx.kill(panFor(x, this.layout.width));
+
+    // 金币: one coin, sometimes a second beside it.
+    this.dropCoin(x, y, 6, 1);
+    if (Math.random() < 0.35) this.dropCoin(x, y, 9, 1);
+    // 水果: often a healing fruit.
+    if (Math.random() < 0.5) this.dropFruit(x, y);
+    // 小宝箱: a small chance at a little chest of its own.
+    if (Math.random() < 0.08) this.dropSmallChest(x, y);
+
+    if (this.breakables) this.breakables.remove(prop, true, true);
+    else if (prop.destroy) prop.destroy();
+  }
+
+  /// 水果: the item-library orange on the floor, healing when picked up.
+  dropFruit(x, y) {
+    const value = Math.round(this.state.maxHp * 0.06) + 4;
+    this.dropPickup('pick-fruit', 'fruit', value, x, y, 8);
+  }
+
+  /// 小宝箱: a breakable's rare drop, drawn small and blinking until it is
+  /// stepped on, then paying out coins, a heal or a short buff.
+  dropSmallChest(x, y) {
+    const pickup = this.add
+      .image(x, y, this.textures.exists('pick-chest') ? 'pick-chest' : 'pick-coin')
+      .setDepth(3)
+      .setScale(1.15);
+    playFx(this, x, y, 'fx-spark', 1.1);
+
+    pickup.setData('kind', 'smallchest');
+    pickup.setData('value', 0);
+
+    this.tweens.add({
+      targets: pickup,
+      scale: 1.4,
+      duration: 650,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.inOut'
+    });
+    this.pickups.push(pickup);
+  }
+
+  /// 小宝箱的奖励: coins, a heal or a short-lived buff, rolled as it opens.
+  openSmallChest(pickup) {
+    const x = pickup.x;
+    const y = pickup.y;
+    pickup.destroy();
+
+    this.spawnBurst(x, y, 0xffd166, 10);
+    playFx(this, x, y, 'fx-circle', 1.5);
+    haptic('level_up');
+    Sfx.lootDing();
+
+    const roll = Math.random();
+    if (roll < 0.4) {
+      const coins = 12 + 4 * (this.state.wave || 1);
+      const gained = this.addCoins(coins);
+      this.notify(`+${gained} 金币`, x, y - 10);
+      Sfx.coin(panFor(x, this.layout.width));
+    } else if (roll < 0.72) {
+      const heal = Math.round(this.state.maxHp * 0.2) + 8;
+      this.healNow(heal);
+      this.notify(`回复体力 +${heal}`, x, y - 10);
+    } else {
+      const buffs = [
+        { key: 'damage', name: '伤害', mult: 1.3 },
+        { key: 'firerate', name: '攻速', mult: 1.25 },
+        { key: 'speed', name: '移速', mult: 1.2 }
+      ];
+      const buff = buffs[Math.floor(Math.random() * buffs.length)];
+      this.grantTempBuff(buff, 8000);
+      this.notify(
+        `临时增益：${buff.name} +${Math.round((buff.mult - 1) * 100)}%`,
+        x,
+        y - 10
+      );
+    }
+  }
+
+  /// 临时增益: a small chest's buff that fades out on its own after a while.
+  grantTempBuff(buff, ms) {
+    const s = this.state;
+    if (!s || !buff) return;
+
+    if (buff.key === 'damage') s.damage *= buff.mult;
+    else if (buff.key === 'firerate') s.fireInterval = Math.max(60, s.fireInterval / buff.mult);
+    else if (buff.key === 'speed') s.speed *= buff.mult;
+
+    this.time.delayedCall(ms, () => {
+      const now = this.state;
+      if (!now) return;
+      if (buff.key === 'damage') now.damage /= buff.mult;
+      else if (buff.key === 'firerate') now.fireInterval *= buff.mult;
+      else if (buff.key === 'speed') now.speed /= buff.mult;
+      this.clampPlayerStats();
+    });
   }
 
   /// Whether a point with a given radius falls inside any obstacle.
@@ -2930,11 +3123,17 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    if (kind === 'smallchest') {
+      this.openSmallChest(pickup);
+      return;
+    }
+
     if (kind === 'coin') {
       this.addCoins(value);
       Sfx.coin(panFor(pickup.x, this.layout.width));
-    } else if (kind === 'heart') {
+    } else if (kind === 'heart' || kind === 'fruit') {
       this.healNow(value);
+      if (kind === 'fruit') Sfx.heal();
     } else {
       this.addXp(value);
       Sfx.gem(panFor(pickup.x, this.layout.width));
@@ -5419,8 +5618,10 @@ export class GameScene extends Phaser.Scene {
     pickup.setData('value', value);
     // Shards are deliberately small: the field stays readable even when a big
     // drop is flying at the player. The gem picture is 16px and the coin 7px,
-    // so each one is scaled to the same small footprint on the floor.
-    const targetScale = kind === 'coin' ? 2.1 : 0.85;
+    // so each one is scaled to the same small footprint on the floor; a fruit
+    // is a little larger so a heal is easy to spot among the shards.
+    const targetScale =
+      kind === 'coin' ? 2.1 : kind === 'fruit' ? 1.4 : 0.85;
     this.tweens.add({
       targets: pickup,
       scale: targetScale,
@@ -5576,6 +5777,10 @@ export class GameScene extends Phaser.Scene {
     // a shop purchase.
     this.coinBudget = coinBudgetForWave(wave);
     this.coinsDropped = 0;
+
+    // 可破坏物: the grass, bushes, pots and tubs come back fresh for every
+    // wave, scattered somewhere new and never on the middle of the fight.
+    this.refillDestructibles(wave);
 
     this.waveEnding = false;
     // A fresh wave starts with no chain running: the bounty is per wave.
@@ -6679,7 +6884,8 @@ export class GameScene extends Phaser.Scene {
       this.state.weapons,
       this.state.luck || 0,
       !this.character.noActive,
-      this.starterSchool
+      this.starterSchool,
+      keptWeapons.map((item) => item.key)
     );
     const items = fresh.filter((item) => item.kind !== 'weapon');
     const weapons = fresh.filter((item) => item.kind === 'weapon');
@@ -7455,21 +7661,36 @@ export class GameScene extends Phaser.Scene {
     for (const pickup of this.pickups || []) {
       if (!pickup.active) continue;
       const kind = pickup.getData('kind');
-      if (kind !== 'chest' && kind !== 'heart' && kind !== 'coin') continue;
+      if (
+        kind !== 'chest' &&
+        kind !== 'smallchest' &&
+        kind !== 'heart' &&
+        kind !== 'fruit' &&
+        kind !== 'coin'
+      ) {
+        continue;
+      }
       const sx = pickup.x - view.x;
       const sy = pickup.y - view.y;
       if (sx >= 0 && sx <= ui.width && sy >= hud && sy <= ui.height) continue;
-      items.push({
-        kind,
-        sx,
-        sy,
-        pri: kind === 'chest' ? 0 : kind === 'heart' ? 1 : 2
-      });
+      const core =
+        kind === 'chest' || kind === 'smallchest'
+          ? 0
+          : kind === 'heart' || kind === 'fruit'
+            ? 1
+            : 2;
+      items.push({ kind, sx, sy, pri: core });
     }
     if (items.length === 0) return;
 
     items.sort((a, b) => a.pri - b.pri);
-    const colors = { chest: 0xffd166, heart: 0x39ff9e, coin: 0xffc94d };
+    const colors = {
+      chest: 0xffd166,
+      smallchest: 0xffd166,
+      heart: 0x39ff9e,
+      fruit: 0x9fe06e,
+      coin: 0xffc94d
+    };
     const shown = items.slice(0, 8);
 
     for (const it of shown) {
@@ -7488,7 +7709,7 @@ export class GameScene extends Phaser.Scene {
       if (!Number.isFinite(t)) continue;
       const x = cx + dx * t;
       const y = cy + dy * t;
-      const size = it.kind === 'chest' ? 11 : 8;
+      const size = it.pri === 0 ? 11 : 8;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
 
@@ -7885,6 +8106,7 @@ export class GameScene extends Phaser.Scene {
     this.rebuildMap();
     this.physics.world.setBounds(0, 0, field.width, field.height);
     this.buildBlockers();
+    this.refillDestructibles(this.state ? this.state.wave || 1 : 1);
     this.setupCamera();
 
     const padX = (view.width * (DPR - 1)) / 2;

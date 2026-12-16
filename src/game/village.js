@@ -24,7 +24,76 @@ export const WORLD_SPRITES = {
   'map-rock': { lib: 'item', name: 'Items-Resource-Rock', scale: 2.0 }
 };
 
-// The quiet ground: one muted deep green, with this much faint speckle.
+// 可破坏物: whole item-library pictures that sit on the village ground and
+// break under the hero's shots — a grass tuft, a bush, a clay pot and a wooden
+// tub. None of them blocks a path or a body; they only take hits.
+export const BREAKABLE_TYPES = {
+  grass: { key: 'prop-grass', scale: 1.5, radius: 8 },
+  bush: { key: 'prop-bush', scale: 1.25, radius: 11 },
+  pot: { key: 'prop-pot', scale: 1.15, radius: 10 },
+  tub: { key: 'prop-tub', scale: 1.6, radius: 11 }
+};
+
+// 数量克制: a restrained dozen per wave — grass, bush, pot and tub — so the
+// field never turns into a hedge maze and the fighting stays readable.
+const BREAKABLE_KINDS = [
+  'grass', 'grass', 'grass', 'grass',
+  'bush', 'bush', 'bush', 'bush',
+  'pot', 'pot', 'tub', 'tub'
+];
+
+/// A fresh wave's breakables: spaced out, off the central fighting ground and
+/// well clear of every obstacle, so they never block a path. The seed follows
+/// the wave, so every wave scatters them somewhere new.
+export function buildDestructibles(width, height, seed = 20261215, wave = 1, obstacles = []) {
+  const rnd = lcg((seed + wave * 7919 + 13) % 2147483647);
+  const cx = width / 2;
+  const cy = height / 2;
+  const openR = Math.min(width, height) * 0.27;
+  const inset = 42;
+  const list = [];
+
+  const blocked = (x, y, r) => {
+    for (const o of obstacles) {
+      if (
+        Math.abs(x - o.x) < o.w / 2 + r + 6 &&
+        Math.abs(y - o.y) < o.h / 2 + r + 6
+      ) {
+        return true;
+      }
+    }
+    for (const d of list) {
+      if (Math.hypot(x - d.x, y - d.y) < r + d.radius + 30) return true;
+    }
+    return false;
+  };
+
+  for (let i = 0; i < BREAKABLE_KINDS.length; i++) {
+    const def = BREAKABLE_TYPES[BREAKABLE_KINDS[i]];
+    if (!def) continue;
+
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const x = inset + rnd() * Math.max(1, width - inset * 2);
+      const y = inset + rnd() * Math.max(1, height - inset * 2);
+      // 不挡路: the middle of the field stays an open fighting ground.
+      if (Math.hypot(x - cx, y - cy) < openR * 1.04) continue;
+      if (blocked(x, y, def.radius)) continue;
+      list.push({
+        type: BREAKABLE_KINDS[i],
+        key: def.key,
+        x,
+        y,
+        scale: def.scale,
+        radius: def.radius,
+        dir: rnd() < 0.5 ? -1 : 1
+      });
+      break;
+    }
+  }
+
+  return list;
+}
+
 export const GROUND_COLOR = 0x4a5642;
 export const GROUND_HEX = '#4a5642';
 

@@ -138,6 +138,27 @@ ITEM_ICON_SHEETS['pick-coin'] = 'Items-Treasure-GoldCoin';
 ITEM_ICON_SHEETS['pick-heart'] = 'Items-Potion-Heart';
 ITEM_ICON_SHEETS['pick-chest'] = 'Items-Treasure-LittleTreasureChest';
 ITEM_ICON_SHEETS['pick-key'] = 'Items-Treasure-GoldKey';
+// 水果: a breakable's healing drop — the whole orange picture.
+ITEM_ICON_SHEETS['pick-fruit'] = 'Items-Food-SeedLarge';
+
+// 商店与可破坏物: whole library pictures, never a sliced tileset — the wooden
+// shop wall, cubby and plank, the card's wood frame, the hanging gourd and the
+// shopkeeper, plus the grass, bush, clay pot and wooden tub that break on the
+// village map.
+const SHOP_IMAGES = {
+  'shop-wall': ['ui', 'Ui-Theme-Wip-ThemeWood3-nine_path_panel'],
+  'shop-cubby': ['ui', 'Ui-Theme-Wip-ThemeWood2-nine_path_panel'],
+  'shop-wood': ['ui', 'Ui-Theme-Theme Wood-button_normal'],
+  'shop-frame': ['ui', 'Ui-Receptacle-Receptacle Rectangle-BackgroundWood'],
+  'shop-gourd': ['item', 'Items-Object-Gourd'],
+  'prop-grass': ['item', 'Items-Resource-Grass'],
+  'prop-bush': ['item', 'Items-Resource-Bush'],
+  'prop-pot': ['item', 'Items-Object-Pot'],
+  'prop-tub': ['item', 'Items-Object-CrateEmpty']
+};
+const SHOP_SHEETS = {
+  'shop-keeper': ['Actor-Character-Villager6-SpriteSheet', 16, 28]
+};
 
 const ITEM_BY_NAME = {};
 for (const entry of ITEM_LIBRARY) ITEM_BY_NAME[entry.name] = entry;
@@ -224,6 +245,27 @@ export function preloadTextures(scene) {
       frameHeight: entry.h
     });
   }
+  // 商店与可破坏物: whole pictures and the two small actor sheets.
+  for (const [key, def] of Object.entries(SHOP_IMAGES)) {
+    const table = def[0] === 'ui' ? UI_BY_NAME : ITEM_BY_NAME_PROP;
+    const entry = table[def[1]];
+    if (!entry) {
+      console.warn(`Shop picture missing: ${def[1]}`);
+      continue;
+    }
+    scene.load.image(key, entry.data);
+  }
+  for (const [key, def] of Object.entries(SHOP_SHEETS)) {
+    const entry = ACTOR_BY_NAME[def[0]];
+    if (!entry) {
+      console.warn(`Shop sheet missing: ${def[0]}`);
+      continue;
+    }
+    scene.load.spritesheet(key, entry.data, {
+      frameWidth: def[1],
+      frameHeight: def[2]
+    });
+  }
 }
 
 export function buildTextures(scene) {
@@ -276,6 +318,49 @@ export function buildTextures(scene) {
     g.generateTexture('shadow', 48, 20);
     g.destroy();
   }
+  // 卡框与货架: one whole frame picture baked into the wide shapes the shop
+  // cards, the scroll cards and the shelf cubbies are drawn with.
+  bakeFrame(scene, 'shop-frame', 'bench-card', 320, 140, 16, 16, 14, 12, 8, 8, 8, 6);
+  bakeFrame(scene, 'shop-frame', 'bench-scroll', 360, 132, 16, 16, 14, 12, 8, 8, 8, 6);
+  bakeFrame(scene, 'shop-cubby', 'bench-shelf', 160, 120, 8, 8, 8, 8, 4, 4, 4, 4);
+}
+
+/// 九宫格: bakes the frame picture `srcKey` into `dstKey` at w×h. Its four
+/// corners keep their own pixels (cut at ssl/ssr/sst/ssb and drawn into
+/// sl/sr/st/sb), the edges stretch along one axis and the middle stretches
+/// both ways — so the frame keeps its wooden border at any card shape.
+function bakeFrame(scene, srcKey, dstKey, w, h, sl, sr, st, sb, ssl, ssr, sst, ssb) {
+  if (scene.textures.exists(dstKey) || !scene.textures.exists(srcKey)) return;
+
+  const img = scene.textures.get(srcKey).getSourceImage();
+  if (!img || !img.width) return;
+
+  const sw = img.width;
+  const sh = img.height;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  ctx.imageSmoothingEnabled = false;
+  const sx = [0, ssl, sw - ssr, sw];
+  const sy = [0, sst, sh - ssb, sh];
+  const dx = [0, sl, w - sr, w];
+  const dy = [0, st, h - sb, h];
+
+  for (let j = 0; j < 3; j++) {
+    for (let i = 0; i < 3; i++) {
+      const cw = sx[i + 1] - sx[i];
+      const ch = sy[j + 1] - sy[j];
+      const dw = dx[i + 1] - dx[i];
+      const dh = dy[j + 1] - dy[j];
+      if (cw <= 0 || ch <= 0 || dw <= 0 || dh <= 0) continue;
+      ctx.drawImage(img, sx[i], sy[j], cw, ch, dx[i], dy[j], dw, dh);
+    }
+  }
+
+  scene.textures.addCanvas(dstKey, canvas);
 }
 
 /// Play the walk cycle matching a velocity; idle keeps the last direction.

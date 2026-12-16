@@ -1,8 +1,11 @@
 // The upgrade picker, used both on level-up and after a cleared wave. It freezes
 // the run behind it and hands the choice back to the game scene when tapped.
+// 卷轴: every choice is a scroll — the shop's wooden frame and parchment hung
+// between two wooden rollers, with its rarity rim and its tier named on top.
 
 import { computeLayout } from '../ui/layout.js';
 import { COLORS, FONT } from '../ui/style.js';
+import { addCardFrame } from '../ui/cardFrame.js';
 import { sharpenText } from '../ui/text.js';
 import { applyCameraZoom, viewSize } from '../ui/view.js';
 import { haptic } from '../haptics.js';
@@ -51,7 +54,8 @@ export class ChoiceScene extends Phaser.Scene {
         fontStyle: 'bold'
       })
       .setOrigin(0.5)
-      .setDepth(2);
+      .setDepth(2)
+      .setShadow(0, 2, '#140b05', 3, false, true);
 
     this.add
       .text(
@@ -73,7 +77,7 @@ export class ChoiceScene extends Phaser.Scene {
     const count = Math.max(1, this.cards.length);
     const availH = H - topY - 22;
     const cardH = Math.max(
-      70,
+      74,
       Math.min(112 * s, (availH - gap * (count - 1)) / count)
     );
 
@@ -85,78 +89,175 @@ export class ChoiceScene extends Phaser.Scene {
     sharpenText(this);
   }
 
+  /// 轴杆: the two wooden rollers the scroll is wound on, each the whole
+  /// wooden bar picture stood on its end, capped with a dark knob.
+  buildRollers(cx, cy, w, h, s) {
+    if (!this.textures.exists('shop-wood')) return;
+
+    const thick = Math.max(6, Math.round(9 * s));
+    const len = h + Math.round(8 * s);
+    const knob = Math.max(3, Math.round(thick * 0.55));
+    const left = cx - w / 2;
+    const right = cx + w / 2;
+
+    for (const x of [left - thick * 0.22, right + thick * 0.22]) {
+      this.add
+        .image(x, cy, 'shop-wood')
+        .setDisplaySize(len, thick)
+        .setAngle(90)
+        .setTint(0xc98f5a)
+        .setDepth(6);
+      for (const end of [-1, 1]) {
+        this.add
+          .rectangle(x, cy + (end * len) / 2, thick * 1.06, knob, 0x4a2a16, 1)
+          .setDepth(6);
+      }
+    }
+  }
+
   buildCard(card, cx, cy, w, h, s) {
     const colour = Number.isFinite(card.color) ? card.color : COLORS.accent;
     const hex = card.hex || COLORS.accentHex;
 
-    const g = this.add.graphics().setDepth(2);
+    // 卷轴: the shop's wooden frame and paper, held by two rollers.
+    const base = addCardFrame(this, {
+      cx,
+      cy,
+      w,
+      h,
+      color: colour,
+      scroll: true,
+      depth: 2
+    });
+    const inner = base.inner;
+    const rim = base.rim;
+    const left = cx - w / 2;
+    const top = cy - h / 2;
+    const radius = Math.max(3, Math.min(9, h * 0.12));
+
     const paint = (highlight) => {
-      g.clear();
-      g.fillStyle(highlight ? 0xf7ead0 : 0xf0dfba, 0.98);
-      g.fillRoundedRect(cx - w / 2, cy - h / 2, w, h, 14);
-      g.fillStyle(colour, 1);
-      g.fillRoundedRect(cx - w / 2, cy - h / 2, 6, h, 3);
-      g.lineStyle(1.5, highlight ? COLORS.accent : 0x8a6a42, highlight ? 1 : 0.7);
-      g.strokeRoundedRect(cx - w / 2, cy - h / 2, w, h, 14);
+      rim.clear();
+      rim.lineStyle(
+        highlight
+          ? Math.max(2.5, Math.round(w * 0.016))
+          : Math.max(1.5, Math.round(w * 0.011)),
+        highlight ? 0xffd166 : colour,
+        highlight ? 1 : 0.95
+      );
+      rim.strokeRoundedRect(left + 1, top + 1, w - 2, h - 2, radius);
     };
     paint(false);
 
-    const iconSize = Math.min(h * 0.5, 44 * s);
-    const iconX = cx - w / 2 + 20 * s + iconSize / 2;
+    this.buildRollers(cx, cy, w, h, s);
+
+    const iconSize = Math.min(
+      Math.round(inner.height * 0.58),
+      Math.round(40 * s)
+    );
+    const iconX = inner.left + Math.round(4 * s) + iconSize / 2;
     this.add
       .image(iconX, cy, `icon-${card.icon}`)
       .setDisplaySize(iconSize, iconSize)
       .setTint(colour)
-      .setDepth(3);
+      .setDepth(4);
 
-    const textX = iconX + iconSize / 2 + 16 * s;
-    const wrapWidth = Math.max(60, cx + w / 2 - 16 * s - textX);
+    const textX = iconX + iconSize / 2 + Math.round(12 * s);
+    const nameSize = Math.round(17 * s);
+    const nameY = inner.top + inner.height * 0.27;
 
-    this.add
-      .text(textX, cy - h * 0.2, card.name, {
+    // The tier label sits at the top-right of the paper, and the level under
+    // it; the desc is wrapped inside what is left of the row.
+    let labelW = 0;
+    if (card.rarityLabel) {
+      const label = this.add
+        .text(inner.right - Math.round(8 * s), nameY, card.rarityLabel, {
+          fontFamily: FONT,
+          fontSize: `${Math.max(9, Math.round(11 * s))}px`,
+          color: '#3a2817',
+          fontStyle: 'bold'
+        })
+        .setOrigin(1, 0.5)
+        .setDepth(4);
+      labelW = Math.max(labelW, label.width);
+      // A small dot in the rarity's own colour marks the tier on the paper.
+      this.add
+        .circle(
+          label.x - label.width - Math.round(5 * s),
+          nameY,
+          Math.max(2.5, Math.round(3.5 * s)),
+          colour,
+          1
+        )
+        .setDepth(4);
+      labelW += Math.round(12 * s);
+    }
+
+    const name = this.add
+      .text(textX, nameY, card.name, {
         fontFamily: FONT,
-        fontSize: `${Math.round(17 * s)}px`,
+        fontSize: `${nameSize}px`,
         color: '#3a2817',
         fontStyle: 'bold'
       })
       .setOrigin(0, 0.5)
-      .setDepth(3);
+      .setDepth(4);
 
-    this.add
-      .text(textX, cy + h * 0.16, card.desc, {
+    // A long name steps down in size rather than running into the tier label.
+    const nameRoom = Math.max(
+      40,
+      inner.right - Math.round(8 * s) - labelW - textX
+    );
+    if (name.width > nameRoom) {
+      name.setFontSize(
+        Math.max(9, Math.round(nameSize * (nameRoom / name.width)))
+      );
+    }
+
+    const descY = inner.top + inner.height * 0.69;
+    const descSize = Math.max(9, Math.round(12.5 * s));
+    // The desc keeps clear of the level label's column and the paper's edge.
+    const levelW = card.level > 1 ? Math.round(34 * s) : 0;
+    const wrapWidth = Math.max(
+      60,
+      inner.right - Math.round(8 * s) - levelW - textX
+    );
+    const descRoom = Math.max(
+      descSize,
+      inner.bottom - Math.round(5 * s) - (descY - descSize * 0.8)
+    );
+    const desc = this.add
+      .text(textX, descY, '', {
         fontFamily: FONT,
-        fontSize: `${Math.round(13 * s)}px`,
-        color: '#6b543a',
-        wordWrap: { width: wrapWidth, useAdvancedWrap: true }
+        fontSize: `${descSize}px`,
+        color: '#5c4a34',
+        wordWrap: { width: wrapWidth, useAdvancedWrap: true },
+        lineSpacing: Math.round(1 * s)
       })
       .setOrigin(0, 0.5)
-      .setDepth(3);
+      .setDepth(4);
 
-    // The tier of the card, and how many times this stat has been taken.
-    if (card.rarityLabel) {
-      this.add
-        .text(cx + w / 2 - 14 * s, cy - h * 0.2, card.rarityLabel, {
-          fontFamily: FONT,
-          fontSize: `${Math.round(11 * s)}px`,
-          color: hex,
-          fontStyle: 'bold'
-        })
-        .setOrigin(1, 0.5)
-        .setDepth(3);
+    // Trimmed to the paper if a card ever runs long.
+    desc.setText(card.desc || '');
+    let shown = card.desc || '';
+    let guard = 0;
+    while (desc.height > descRoom && shown.length > 1 && guard++ < 200) {
+      shown = shown.slice(0, -1);
+      desc.setText(`${shown}…`);
     }
 
     if (card.level > 1) {
       this.add
-        .text(cx + w / 2 - 14 * s, cy + h * 0.16, `Lv${card.level}`, {
+        .text(inner.right - Math.round(8 * s), descY, `Lv${card.level}`, {
           fontFamily: FONT,
-          fontSize: `${Math.round(12 * s)}px`,
-          color: COLORS.goldHex
+          fontSize: `${Math.max(9, Math.round(11 * s))}px`,
+          color: '#8a5a12',
+          fontStyle: 'bold'
         })
         .setOrigin(1, 0.5)
-        .setDepth(3);
+        .setDepth(4);
     }
 
-    const zone = this.add.zone(cx, cy, w, h).setInteractive();
+    const zone = this.add.zone(cx, cy, w, h).setDepth(8).setInteractive();
     zone.on('pointerdown', () => this.pick(card, paint));
   }
 
@@ -164,7 +265,7 @@ export class ChoiceScene extends Phaser.Scene {
     if (this.picked) return;
     this.picked = true;
     haptic('tick');
-    paint(true);
+    if (paint) paint(true);
 
     const run = this.scene.get('Game');
     if (run && run.applyUpgrade) run.applyUpgrade(card.key, card.value);
