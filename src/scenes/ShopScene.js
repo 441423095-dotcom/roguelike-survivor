@@ -26,8 +26,9 @@ const PAPER = 0xf8dbae;
 const PAPER_SOLD = 0xdcc49a;
 const FRAME = 0x2f1c12;
 const FRAME_LOCKED = 0xc5912a;
-const ICON_BOX = 0x30241f;
+const ICON_BOX = 0xfbf1da;
 const ICON_EDGE = 0x5d3521;
+const ICON_EDGE_CREAM = 0xd9b585;
 const INK = '#3a2114';
 const SUB_INK = '#6d3b21';
 const PRICE_INK = '#8a4a10';
@@ -172,10 +173,13 @@ export class ShopScene extends Phaser.Scene {
     const s = this.shopScale(W, H);
     const items = this.stock();
 
-    // 店内: the whole shop-room picture fills the screen. No tiled wall.
+    // 店内: the whole shop-room picture hangs from the top and fills the
+    // width, so the lanterns at the top of the picture are never cropped —
+    // the panel only ever cuts into the wooden floor below.
+    this.add.rectangle(W / 2, H / 2, W, H, 0x121414, 1).setDepth(-21);
     if (this.textures.exists('shop-bg')) {
-      const bg = this.add.image(W / 2, H / 2, 'shop-bg').setDepth(-20);
-      bg.setScale(Math.max(W / bg.width, H / bg.height));
+      const bg = this.add.image(W / 2, 0, 'shop-bg').setOrigin(0.5, 0).setDepth(-20);
+      bg.setScale(W / bg.width);
     } else {
       this.add.rectangle(W / 2, H / 2, W, H, 0x121414, 1).setDepth(-20);
     }
@@ -188,7 +192,7 @@ export class ShopScene extends Phaser.Scene {
     const topPad = Math.max(8 * s, H * 0.016);
     const headH = Math.max(22, Math.round(30 * s));
     const titleSize = Math.max(15, Math.round(22 * s));
-    const catH = Math.max(24, Math.round(46 * s));
+    const catH = Math.max(24, Math.round(H * 0.15));
     const rowH = Math.max(headH, catH, titleSize + 4);
     const titleY = topPad + rowH / 2;
 
@@ -1515,7 +1519,7 @@ export class ShopScene extends Phaser.Scene {
         boxSize,
         boxRadius
       );
-      tileG.lineStyle(Math.max(1.5, Math.round(2 * s)), ICON_EDGE, 1);
+      tileG.lineStyle(Math.max(1.5, Math.round(2 * s)), ICON_EDGE_CREAM, 1);
       tileG.strokeRoundedRect(
         boxX - boxSize / 2,
         boxY - boxSize / 2,
@@ -1759,7 +1763,7 @@ export class ShopScene extends Phaser.Scene {
       boxSize,
       boxRadius
     );
-    tileG.lineStyle(Math.max(1.5, Math.round(2.2 * ds)), ICON_EDGE, 1);
+    tileG.lineStyle(Math.max(1.5, Math.round(2.2 * ds)), ICON_EDGE_CREAM, 1);
     tileG.strokeRoundedRect(
       boxX - boxSize / 2,
       boxY - boxSize / 2,
