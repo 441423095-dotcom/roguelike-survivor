@@ -13,6 +13,7 @@ import { CHARACTERS, getCharacter } from '../game/characters.js';
 import { loadProgress, isUnlocked, selectCharacter } from '../game/progress.js';
 import { metaCharacterUnlocked } from '../game/meta.js';
 import { startMusic } from '../game/audio.js';
+import { preloadCharacterArt } from '../art/textures.js';
 
 // 奶油纸卡: drawn after the shop cards — cream paper, a thin dark wood
 // frame; the chosen card wears a vermilion frame and an 「已选」 chip.
@@ -37,6 +38,11 @@ function shade(color, factor) {
 export class CharacterScene extends Phaser.Scene {
   constructor() {
     super('Character');
+  }
+
+  preload() {
+    // The select room and the five portraits load here, not at boot.
+    preloadCharacterArt(this);
   }
 
   create() {

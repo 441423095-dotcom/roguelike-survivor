@@ -11,7 +11,6 @@ import { FX_LIBRARY } from './fx-library.js';
 import { ACTOR_LIBRARY } from './actor-library.js';
 import { ITEM_LIBRARY } from './item-library.js';
 import { UI_LIBRARY } from './ui-library.js';
-import { SHOP_KIT } from './shop-kit.js';
 import { SHOP_KIT2 } from './shop-kit2.js';
 import { SHOP_CAT } from './shop-cat.js';
 import { HOME_KIT } from './home-kit.js';
@@ -22,6 +21,43 @@ import { HERO_KIT } from './hero-kit.js';
 // transparent picture rather than a slice of a kit.
 const SHOP_CAT_KIT = { 'shop-cat.png': SHOP_CAT };
 const HOME_HEROES_KIT = { 'home-heroes.png': HOME_HEROES2 };
+
+/// One kit picture, loaded only if the scene does not already carry it — a
+/// scene's preload runs again on every restart.
+function loadKitImage(scene, key, kit, name) {
+  if (scene.textures.exists(key)) return;
+  const entry = kit[name];
+  if (!entry) {
+    console.warn(`Kit picture missing: ${name}`);
+    return;
+  }
+  scene.load.image(key, entry.data);
+}
+
+/// 标题整图: the home room and the heroes group, loaded by TitleScene.
+export function preloadTitleArt(scene) {
+  loadKitImage(scene, 'home-bg', HOME_KIT, 'home-bg.jpg');
+  loadKitImage(scene, 'home-heroes', HOME_HEROES_KIT, 'home-heroes.png');
+}
+
+/// 选角整图: the select room and the five big portraits, loaded by
+/// CharacterScene.
+export function preloadCharacterArt(scene) {
+  loadKitImage(scene, 'select-bg', HERO_KIT, 'select-bg.jpg');
+  loadKitImage(scene, 'hero-portrait-spud', HERO_KIT, 'hero-qingye.png');
+  loadKitImage(scene, 'hero-portrait-iron', HERO_KIT, 'hero-tiewushi.png');
+  loadKitImage(scene, 'hero-portrait-spark', HERO_KIT, 'hero-yingren.png');
+  loadKitImage(scene, 'hero-portrait-gale', HERO_KIT, 'hero-jifeng.png');
+  loadKitImage(scene, 'hero-portrait-ember', HERO_KIT, 'hero-baoyan.png');
+}
+
+/// 商店整图: the shop room and the shopkeeper cat, loaded by ShopScene. Kit
+/// v2's room and the standalone cat are the only ones loaded; without them
+/// the scene falls back to a plain dark room.
+export function preloadShopArt(scene) {
+  loadKitImage(scene, 'shop-bg2', SHOP_KIT2, 'shop-bg2.jpg');
+  loadKitImage(scene, 'shop-cat2', SHOP_CAT_KIT, 'shop-cat.png');
+}
 import { ITEM_POOL } from '../game/passives.js';
 import { WEAPONS } from '../game/weapons.js';
 import { WORLD_SPRITES } from '../game/village.js';
@@ -153,25 +189,6 @@ ITEM_ICON_SHEETS['pick-key'] = 'Items-Treasure-GoldKey';
 // 水果: a breakable's healing drop — the whole orange picture.
 ITEM_ICON_SHEETS['pick-fruit'] = 'Items-Food-SeedLarge';
 
-// 整图配件: the shop, home and character-select art from the ui kits — the
-// full-screen room pictures, the two shopkeeper cats, the title's heroes row
-// and the five big hero portraits. The mockup reference pictures are never
-// loaded; they are only there to be looked at.
-const KIT_IMAGES = [
-  ['shop-bg', SHOP_KIT, 'shop-bg.jpg'],
-  ['shop-cat', SHOP_KIT, 'shop-cat.png'],
-  ['shop-bg2', SHOP_KIT2, 'shop-bg2.jpg'],
-  ['shop-cat2', SHOP_CAT_KIT, 'shop-cat.png'],
-  ['home-bg', HOME_KIT, 'home-bg.jpg'],
-  ['home-heroes', HOME_HEROES_KIT, 'home-heroes.png'],
-  ['select-bg', HERO_KIT, 'select-bg.jpg'],
-  ['hero-portrait-spud', HERO_KIT, 'hero-qingye.png'],
-  ['hero-portrait-iron', HERO_KIT, 'hero-tiewushi.png'],
-  ['hero-portrait-spark', HERO_KIT, 'hero-yingren.png'],
-  ['hero-portrait-gale', HERO_KIT, 'hero-jifeng.png'],
-  ['hero-portrait-ember', HERO_KIT, 'hero-baoyan.png']
-];
-
 // 货架与地图道具: whole library pictures, never a sliced tileset — the scroll
 // card's wood frame, the wooden rollers, plus the grass, bush, clay pot and
 // wooden tub that break on the village map.
@@ -279,15 +296,9 @@ export function preloadTextures(scene) {
     }
     scene.load.image(key, entry.data);
   }
-  // 整图配件: the shop, home and character-select pictures from the kits.
-  for (const [key, kit, name] of KIT_IMAGES) {
-    const entry = kit[name];
-    if (!entry) {
-      console.warn(`Kit picture missing: ${name}`);
-      continue;
-    }
-    scene.load.image(key, entry.data);
-  }
+  // 整图配件: the shop, home and character-select pictures load in the
+  // scenes that draw them, not here — the first boot stays small and the
+  // title opens before megabytes of ui art are decoded.
 }
 
 export function buildTextures(scene) {

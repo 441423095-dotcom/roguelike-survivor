@@ -12,6 +12,7 @@ import { loadMeta } from '../game/meta.js';
 import { initAudio, startMusic } from '../game/audio.js';
 import { sharpenText } from '../ui/text.js';
 import { applyCameraZoom, viewSize } from '../ui/view.js';
+import { preloadTitleArt } from '../art/textures.js';
 
 const GAME_TITLE = '忍者村保卫战';
 const VERSION_LABEL = '忍者村保卫战 · 素材试看版';
@@ -31,7 +32,9 @@ export class TitleScene extends Phaser.Scene {
   }
 
   preload() {
-    // The backdrop, the heroes row and every icon load once in BootScene.
+    // The home room and heroes group load here, not at boot, so the first
+    // screen of the game opens before megabytes of ui art are decoded.
+    preloadTitleArt(this);
   }
 
   create() {

@@ -19,6 +19,7 @@ import { ITEM_BY_KEY } from '../game/passives.js';
 import { ELEMENTS } from '../game/elements.js';
 import { openStatsPanel } from '../ui/statsPanel.js';
 import { applyCameraZoom, viewSize } from '../ui/view.js';
+import { preloadShopArt } from '../art/textures.js';
 
 // 配色: sampled from the shop kit's card and button pictures — cream paper,
 // thin dark wood frame, dark slate icon tile, vermilion key.
@@ -59,6 +60,11 @@ const KEEPER_SWAP = '换上这把，趁手多了。';
 export class ShopScene extends Phaser.Scene {
   constructor() {
     super('Shop');
+  }
+
+  preload() {
+    // The shop room and the shopkeeper cat load here, not at boot.
+    preloadShopArt(this);
   }
 
   init(data) {
