@@ -13,8 +13,15 @@ import { ITEM_LIBRARY } from './item-library.js';
 import { UI_LIBRARY } from './ui-library.js';
 import { SHOP_KIT } from './shop-kit.js';
 import { SHOP_KIT2 } from './shop-kit2.js';
+import { SHOP_CAT } from './shop-cat.js';
 import { HOME_KIT } from './home-kit.js';
+import { HOME_HEROES2 } from './home-heroes2.js';
 import { HERO_KIT } from './hero-kit.js';
+
+// 独立整图: the standalone shop cat and the heroes group, each its own
+// transparent picture rather than a slice of a kit.
+const SHOP_CAT_KIT = { 'shop-cat.png': SHOP_CAT };
+const HOME_HEROES_KIT = { 'home-heroes.png': HOME_HEROES2 };
 import { ITEM_POOL } from '../game/passives.js';
 import { WEAPONS } from '../game/weapons.js';
 import { WORLD_SPRITES } from '../game/village.js';
@@ -154,9 +161,9 @@ const KIT_IMAGES = [
   ['shop-bg', SHOP_KIT, 'shop-bg.jpg'],
   ['shop-cat', SHOP_KIT, 'shop-cat.png'],
   ['shop-bg2', SHOP_KIT2, 'shop-bg2.jpg'],
-  ['shop-cat2', SHOP_KIT2, 'shop-cat2.png'],
+  ['shop-cat2', SHOP_CAT_KIT, 'shop-cat.png'],
   ['home-bg', HOME_KIT, 'home-bg.jpg'],
-  ['home-heroes', HOME_KIT, 'home-heroes.png'],
+  ['home-heroes', HOME_HEROES_KIT, 'home-heroes.png'],
   ['select-bg', HERO_KIT, 'select-bg.jpg'],
   ['hero-portrait-spud', HERO_KIT, 'hero-qingye.png'],
   ['hero-portrait-iron', HERO_KIT, 'hero-tiewushi.png'],
