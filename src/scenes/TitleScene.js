@@ -80,21 +80,23 @@ export class TitleScene extends Phaser.Scene {
     const size = Math.round(Math.min(W * 0.115, 44 * s));
     const plaqueBottom = this.buildTitle(W, H, s, titleY, size);
 
-    // 人物排: the five heroes as one whole picture, its size taken from the
-    // picture's own aspect and capped so a short panel keeps room for the
-    // buttons below.
+    // 人物排: the five heroes as one whole picture — about nine-tenths of the
+    // screen wide, never taller than a quarter of it, always at the picture's
+    // own aspect so the art is never stretched. The column stacks it between
+    // the plaque and the way in, so it can never cover a button.
     const heroesSrc = this.textures.exists('home-heroes')
       ? this.textures.get('home-heroes').getSourceImage()
       : null;
     const rosterAspect =
       heroesSrc && heroesSrc.width ? heroesSrc.width / heroesSrc.height : 2.97;
-    let rosterW = Math.min(W - 36 * s, 460 * s);
+    let rosterW = Math.min(W * 0.9, 520 * s);
     let rosterH = rosterW / rosterAspect;
-    if (rosterH > H * 0.26 || rosterH > 150 * s) {
-      rosterH = Math.min(H * 0.26, 150 * s);
+    const rosterHMax = H * 0.25;
+    if (rosterH > rosterHMax) {
+      rosterH = rosterHMax;
       rosterW = rosterH * rosterAspect;
     }
-    const rosterTop = plaqueBottom + 10 * s;
+    const rosterTop = plaqueBottom + 8 * s;
     this.buildRoster(W, H, s, rosterTop, rosterW, rosterH);
 
     const btnW = Math.min(W - 72, 280 * s);

@@ -1483,11 +1483,15 @@ export class ShopScene extends Phaser.Scene {
       .text(textX, priceRowY, '', {
         fontFamily: FONT,
         fontSize: `${Math.max(9, Math.round(11 * s))}px`,
-        color: SUB_INK
+        color: SUB_INK,
+        wordWrap: { width: briefMax, useAdvancedWrap: true },
+        lineSpacing: Math.round(2 * s)
       })
       .setOrigin(0, 0.5)
       .setDepth(4);
-    this.fitLine(briefText, item.brief || item.desc || '', briefMax);
+    // 完整显示: the whole brief wraps over two lines, never cut off — the
+    // briefs themselves are kept short enough for two lines.
+    this.fitLines(briefText, item.brief || item.desc || '', 2);
 
     const content = [
       tileG,

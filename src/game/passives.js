@@ -80,7 +80,7 @@ export const PASSIVE_POOL = [
   {
     key: 'coupon',
     name: '商人令牌',
-    icon: 'Items-Other-Stamp',
+    icon: 'Items-Treasure-GoldCup',
     color: 0xffd166,
     hex: '#ffd166',
     max: 2,
@@ -350,7 +350,7 @@ export const PASSIVE_POOL = [
   {
     key: 'overclock',
     name: '疾风符',
-    icon: 'Items-Other-Letter3',
+    icon: 'Items-Object-ScrollEmpty',
     color: 0xff7a1f,
     hex: '#ff7a1f',
     max: 3,
@@ -395,7 +395,7 @@ export const PASSIVE_POOL = [
   {
     key: 'giantcore',
     name: '巨力丹',
-    icon: 'Items-Food-Nut',
+    icon: 'Items-Food-Nut2',
     color: 0xb07bff,
     hex: '#b07bff',
     max: 1,
@@ -435,7 +435,7 @@ export const PASSIVE_POOL = [
   {
     key: 'luckycoin',
     name: '幸运硬币',
-    icon: 'Items-Treasure-Money',
+    icon: 'Items-Treasure-Coin2',
     color: 0x53f08a,
     hex: '#53f08a',
     max: 2,
