@@ -7,7 +7,7 @@ import { ENEMY_TYPES, BOSS_TYPES, ENDLESS_BOSSES } from './enemies.js';
 const KEY = 'meat-battle-bestiary';
 
 // Every boss has its own entry: the one generic "首领" page used to hide all
-// eight of them behind a single placeholder with the wrong numbers.
+// nine of them behind a single placeholder with the wrong numbers.
 export const BESTIARY = [
   {
     key: 'grunt',
@@ -80,6 +80,12 @@ export const BESTIARY = [
     name: '赤鬼大将',
     wave: 40,
     desc: '无尽模式的首领：绕着你转圈，再蓄力俯冲，扇火封路。'
+  },
+  {
+    key: 'frostgiant',
+    name: '冰霜巨人',
+    wave: 45,
+    desc: '无尽模式的首领：挥出一扇会减速的冰晶碎片；狂暴后走过之处留下冰面，冰晶变成两扇齐发。'
   },
   {
     key: 'caster',

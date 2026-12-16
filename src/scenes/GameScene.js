@@ -254,6 +254,8 @@ export class GameScene extends Phaser.Scene {
     this.slimeAdds = 0;
     // 章鱼墨汁: how long the player's feet stay stuck in ink.
     this.inkUntil = 0;
+    // 冰霜巨人: a shard or an ice patch slows the hero's feet.
+    this.frostSlowUntil = 0;
     // The dev switch: two tiny test buttons in the corner, off by default.
     this.cheatMode = false;
     this.cheatItems = [];
@@ -399,6 +401,8 @@ export class GameScene extends Phaser.Scene {
     this.turrets = [];
     this.companions = [];
     this.poisonPools = [];
+    // 冰面: the frozen patches a raging frost giant leaves behind its step.
+    this.icePatches = [];
     this.cactuses = [];
     this.boomerangs = [];
     this.blackholes = [];
@@ -1653,6 +1657,7 @@ export class GameScene extends Phaser.Scene {
     this.updateTurrets(delta);
     this.updateCompanions(delta);
     this.updatePoisonPools(delta);
+    this.updateIcePatches();
     this.updateCacti(delta);
     this.updateBoomerangs(delta);
     this.updateBlackholes(delta);
@@ -1704,7 +1709,10 @@ export class GameScene extends Phaser.Scene {
         const reach = Math.min(1, dist / 140);
         // 章鱼墨汁: ink on the floor slows the hero's feet for a moment.
         const ink = this.time.now < (this.inkUntil || 0) ? 0.65 : 1;
-        const speed = this.state.speed * ink * (0.9 + 0.35 * reach);
+        // 冰霜巨人: an ice shard or a patch of ice slows the feet as well.
+        const frost = this.time.now < (this.frostSlowUntil || 0) ? 0.6 : 1;
+        const speed =
+          this.state.speed * Math.min(ink, frost) * (0.9 + 0.35 * reach);
         this.player.setVelocity(this.joyDir.x * speed, this.joyDir.y * speed);
 
         // Keep the stick under a comfortable radius: past it the origin trails
@@ -2427,6 +2435,10 @@ export class GameScene extends Phaser.Scene {
     }
     if (variant === 'demon') {
       this.updateDemonBoss(boss, delta);
+      return;
+    }
+    if (variant === 'frost') {
+      this.updateFrostBoss(boss, delta);
       return;
     }
     if (variant === 'dragon') {
@@ -3200,6 +3212,186 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /// 冰霜巨人: slow and heavy, it walks the hero down with a fan of ice
+  /// shards that chill the feet on a hit. Once its health drops under two
+  /// fifths it rages: the floor freezes behind each step, and the shards come
+  /// as two fans at once, one either side of the line.
+  updateFrostBoss(boss, delta) {
+    const now = this.time.now;
+    const angle = Math.atan2(this.player.y - boss.y, this.player.x - boss.x);
+    const speed = (boss.getData('speed') || 40) * this.chillFactor(boss);
+    boss.body.velocity.set(Math.cos(angle) * speed, Math.sin(angle) * speed);
+
+    // 冰面: a raging giant leaves a frozen patch on every step it takes.
+    if (boss.getData('enraged') && now >= (boss.getData('iceAt') || 0)) {
+      boss.setData('iceAt', now + 420);
+      this.dropIcePatch(boss.x, boss.y + 10);
+    }
+
+    const timer = (boss.getData('actionTimer') || 0) - delta * this.bossHaste(boss);
+    boss.setData('actionTimer', timer);
+    if (timer > 0) return;
+
+    boss.setData('actionTimer', 2200);
+    boss.setTint(0x9fe8ff);
+    const sprite = boss;
+    this.time.delayedCall(220, () => {
+      if (sprite.active) sprite.clearTint();
+    });
+    this.time.delayedCall(260, () => {
+      if (!sprite.active || !this.running) return;
+      if (sprite.getData('enraged')) {
+        // 狂暴: two fans at once, one either side of the line to the hero.
+        this.bossIceFan(sprite, 5, 0.95, 175, -0.55);
+        this.bossIceFan(sprite, 5, 0.95, 175, 0.55);
+      } else {
+        this.bossIceFan(sprite, 7, 1.25, 170, 0);
+      }
+    });
+  }
+
+  /// 冰晶碎片: a fan of ice shards thrown round the line to the player, each
+  /// one slowing the hero's feet where it lands.
+  bossIceFan(boss, count = 7, spread = 1.25, speed = 170, offset = 0) {
+    const angle =
+      Math.atan2(this.player.y - boss.y, this.player.x - boss.x) + offset;
+    const color = boss.getData('bossColor') || 0x9fe8ff;
+    const damage = boss.getData('shotDamage') || 6;
+    const step = count > 1 ? spread / (count - 1) : 0;
+
+    for (let i = 0; i < count; i++) {
+      this.spawnIceShard(
+        boss.x,
+        boss.y,
+        angle + (i - (count - 1) / 2) * step,
+        speed,
+        damage
+      );
+    }
+
+    const flash = this.add.circle(boss.x, boss.y, 22, color, 0.45).setDepth(4);
+    this.tweens.add({
+      targets: flash,
+      alpha: 0,
+      scale: 2.2,
+      duration: 300,
+      onComplete: () => flash.destroy()
+    });
+    playFx(this, boss.x, boss.y, 'fx-ice', 1.5);
+    haptic('charge');
+  }
+
+  spawnIceShard(x, y, angle, speed, damage) {
+    const shot = this.enemyShots.create(
+      x + Math.cos(angle) * 16,
+      y + Math.sin(angle) * 16,
+      'proj-icespike'
+    );
+    if (!shot) return;
+
+    shot.setDepth(6);
+    if (this.anims && this.anims.exists('proj-icespike-anim')) {
+      shot.play('proj-icespike-anim');
+    }
+    shot.setTint(0xb8f0ff);
+    const bw = shot.width;
+    const bh = shot.height;
+    const r = Math.max(4, Math.round(Math.min(bw, bh) * 0.32));
+    shot.body.setCircle(r, bw / 2 - r, bh / 2 - r);
+    shot.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
+    shot.setData('damage', damage);
+    shot.setData('age', 0);
+    shot.setData('homing', false);
+    shot.setData('speed', speed);
+    shot.setData('frost', 1);
+  }
+
+  /// 冰面: a frozen patch the raging frost giant leaves in its wake. It slows
+  /// the hero while it stands and melts a few seconds later.
+  dropIcePatch(x, y) {
+    const W = this.world;
+    const px = Phaser.Math.Clamp(
+      x + Phaser.Math.Between(-10, 10),
+      30,
+      Math.max(30, W.width - 30)
+    );
+    const py = Phaser.Math.Clamp(
+      y + Phaser.Math.Between(-4, 10),
+      30,
+      Math.max(30, W.height - 30)
+    );
+    const radius = 34;
+    const ice = this.add
+      .ellipse(px, py, radius * 2, radius * 1.25, 0x9fe8ff, 0.32)
+      .setDepth(1);
+    const shine = this.add
+      .ellipse(px - 5, py - 3, radius * 1.15, radius * 0.5, 0xe6fbff, 0.35)
+      .setDepth(1);
+
+    this.icePatches.push({
+      sprite: ice,
+      shine,
+      x: px,
+      y: py,
+      radius,
+      until: this.time.now + 5000
+    });
+
+    // Keep the floor readable: the oldest patch melts first.
+    while (this.icePatches.length > 8) {
+      const old = this.icePatches.shift();
+      if (old.sprite && old.sprite.active) old.sprite.destroy();
+      if (old.shine && old.shine.active) old.shine.destroy();
+    }
+  }
+
+  updateIcePatches() {
+    if (!this.icePatches || this.icePatches.length === 0) return;
+
+    const now = this.time.now;
+
+    for (let i = this.icePatches.length - 1; i >= 0; i--) {
+      const patch = this.icePatches[i];
+      if (!patch.sprite || !patch.sprite.active) {
+        this.icePatches.splice(i, 1);
+        continue;
+      }
+
+      if (now >= patch.until) {
+        const sprite = patch.sprite;
+        const shine = patch.shine;
+        this.icePatches.splice(i, 1);
+        this.tweens.add({
+          targets: [sprite, shine].filter(Boolean),
+          alpha: 0,
+          duration: 320,
+          onComplete: () => {
+            if (sprite && sprite.active) sprite.destroy();
+            if (shine && shine.active) shine.destroy();
+          }
+        });
+        continue;
+      }
+
+      // 冰面: standing on the ice slows the hero's feet.
+      const dx = this.player.x - patch.x;
+      const dy = this.player.y - patch.y;
+      const rx = patch.radius;
+      const ry = patch.radius * 0.62;
+      if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1) {
+        this.frostSlowUntil = Math.max(this.frostSlowUntil || 0, now + 220);
+      }
+    }
+  }
+
+  clearIcePatches() {
+    for (const patch of this.icePatches || []) {
+      if (patch.sprite && patch.sprite.active) patch.sprite.destroy();
+      if (patch.shine && patch.shine.active) patch.shine.destroy();
+    }
+    this.icePatches = [];
+  }
+
   onShotTouch(a, b) {
     const shot = a === this.player ? b : a;
     if (!this.running || !shot || shot === this.player || !shot.active) return;
@@ -3240,6 +3432,11 @@ export class GameScene extends Phaser.Scene {
       this.inkUntil = this.time.now + 2200;
       this.spawnBurst(shot.x, shot.y, 0x8f7bff, 8);
       this.notify('墨汁糊脚', this.player.x, this.player.y - 6);
+    } else if (shot.getData('frost')) {
+      // 冰霜巨人: an ice shard bites in and freezes the hero's feet.
+      this.frostSlowUntil = this.time.now + 1800;
+      this.spawnBurst(shot.x, shot.y, 0x9fe8ff, 8);
+      this.notify('冰霜减速', this.player.x, this.player.y - 6);
     } else {
       this.spawnBurst(shot.x, shot.y, 0xff3d8b, 4);
     }
@@ -6051,6 +6248,7 @@ export class GameScene extends Phaser.Scene {
     // A fresh wave starts with no chain running: the bounty is per wave.
     this.resetCombo();
     this.clearShrine();
+    this.clearIcePatches();
 
     if (this.spawnTimer) {
       this.spawnTimer.remove();

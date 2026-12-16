@@ -455,8 +455,8 @@ export const BOSS_TYPES = [
 ];
 
 // 无尽模式: every fifth wave past the end of the normal run brings back one of
-// these in turn — a blue dragon, a red samurai, a giant spirit and a red
-// gladiator — so the horde never repeats the same fight twice in a row.
+// these in turn — a blue dragon, a red samurai, a giant spirit, a red gladiator
+// and a frost giant — so the horde never repeats the same fight twice in a row.
 export const ENDLESS_BOSSES = [
   {
     key: 'dragonblue',
@@ -545,6 +545,28 @@ export const ENDLESS_BOSSES = [
     aura: 112,
     auraColor: 0xff8a3f,
     shotDamage: 6
+  },
+  {
+    key: 'frostgiant',
+    name: '冰霜巨人',
+    variant: 'frost',
+    texture: 'act-boss-frost',
+    hp: 1350,
+    speed: 40,
+    damage: 9,
+    radius: 8,
+    scale: 4.4,
+    shadow: 2.2,
+    xp: 10,
+    gems: 9,
+    coins: 16,
+    coinChance: 1,
+    weaponChance: 1,
+    color: 0x9fe8ff,
+    behaviour: 'boss',
+    aura: 120,
+    auraColor: 0x9fe8ff,
+    shotDamage: 6
   }
 ];
 
@@ -552,12 +574,17 @@ export const ENDLESS_BOSSES = [
 export const ENDLESS_FROM = 20;
 
 /// The boss standing in front of this wave: frog, giant slime, tengu and demon
-/// through the normal run, and past wave twenty one of the endless four in turn.
+/// through the normal run, and past wave twenty the endless five in turn,
+/// starting with the blue dragon at wave twenty-five and the frost giant after
+/// the red gladiator.
 export function bossForWave(wave) {
   const w = Math.max(1, wave);
   const index = Math.max(0, Math.ceil(w / 5) - 1);
 
-  if (w > ENDLESS_FROM) return ENDLESS_BOSSES[index % ENDLESS_BOSSES.length];
+  if (w > ENDLESS_FROM) {
+    const first = ENDLESS_FROM / 5;
+    return ENDLESS_BOSSES[(index - first) % ENDLESS_BOSSES.length];
+  }
   return BOSS_TYPES[index % BOSS_TYPES.length];
 }
 

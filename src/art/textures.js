@@ -111,7 +111,8 @@ const ACTOR_SHEETS = {
   'act-boss-dragonblue': 'Actor-Monster-DragonYellow-SpriteSheet',
   'act-boss-samurai': 'Actor-Character-Samurai-SpriteSheet',
   'act-boss-spirit': 'Actor-Monster-Spirit2-SpriteSheet',
-  'act-boss-gladiator': 'Actor-Character-RedGladiator-SpriteSheet'
+  'act-boss-gladiator': 'Actor-Character-RedGladiator-SpriteSheet',
+  'act-boss-frost': 'Actor-Character-Knight-SpriteSheet'
 };
 const ACTOR_KEYS = Object.keys(ACTOR_SHEETS);
 // Bosses get an idle loop as well: the first row of their sheet, slowed down,
@@ -119,7 +120,7 @@ const ACTOR_KEYS = Object.keys(ACTOR_SHEETS);
 const ACTOR_BOSS_KEYS = [
   'act-boss-frog', 'act-boss-slime', 'act-boss-tengu', 'act-boss-demon',
   'act-boss-dragonblue', 'act-boss-samurai', 'act-boss-spirit',
-  'act-boss-gladiator'
+  'act-boss-gladiator', 'act-boss-frost'
 ];
 
 const ACTOR_BY_NAME = {};
