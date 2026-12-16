@@ -2307,6 +2307,84 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  /// 狂暴: below two-fifths health a boss turns. The turn is checked on every
+  /// frame (and on the hit that causes it), so the ceremony fires once. The
+  /// giant slime tears open at half health, so it turns just before the split.
+  bossHaste(boss) {
+    return boss.getData('enraged') ? 1.4 : 1;
+  }
+
+  bossPace(boss, ms) {
+    return Math.round(ms * (boss.getData('enraged') ? 0.72 : 1));
+  }
+
+  checkBossEnrage(boss, hpNow) {
+    const glow = boss.getData('enrageGlow');
+    if (glow) glow.setPosition(boss.x, boss.y);
+
+    if (boss.getData('enraged')) return;
+
+    const maxHp = boss.getData('maxHp') || 0;
+    const hp = hpNow === undefined ? boss.getData('hp') || 0 : hpNow;
+    if (maxHp <= 0 || hp <= 0) return;
+
+    const splitAt = boss.getData('splitAt') || 0;
+    const line = splitAt > 0 ? Math.min(0.95, splitAt / maxHp + 0.08) : 0.4;
+    if (hp / maxHp > line) return;
+
+    boss.setData('enraged', 1);
+    // 移动速度: a raging boss is faster on its feet, and its glow rides with it.
+    boss.setData('speed', (boss.getData('speed') || 48) * 1.3);
+
+    const color = boss.getData('bossColor') || 0xff5a3c;
+    this.startBossGlow(boss, color);
+
+    // 出场: one hard jolt — the shake, the sound and a burst of its own
+    // colour — so the turn is felt across the arena before the next move.
+    this.cameras.main.shake(340, 0.013);
+    this.hitStop(80);
+    playFx(this, boss.x, boss.y - 10, 'fx-spirit', 3);
+    playFx(this, boss.x, boss.y, 'fx-circle', 2.6);
+    this.spawnBurst(boss.x, boss.y, color, 26);
+    this.notify('狂暴', boss.x, boss.y - 34);
+    haptic('impact');
+    Sfx.boss();
+  }
+
+  /// 狂暴's glow: a halo and a ring in the boss's own colour, breathing in
+  /// and out around the body. It is a separate object, so it follows the
+  /// boss from the frame loop and leaves with it in kill().
+  startBossGlow(boss, color) {
+    const halo = this.add.circle(0, 0, 52, color, 0.3);
+    halo.setAlpha(0.55);
+    const ring = this.add.circle(0, 0, 44, color, 0);
+    ring.setStrokeStyle(3, color, 0.9);
+    ring.setAlpha(0.5);
+
+    const glow = this.add.container(boss.x, boss.y, [halo, ring]).setDepth(2);
+
+    this.tweens.add({
+      targets: halo,
+      alpha: 1,
+      scale: 1.35,
+      duration: 520,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.inOut'
+    });
+    this.tweens.add({
+      targets: ring,
+      alpha: 0.12,
+      scale: 1.7,
+      duration: 700,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.out'
+    });
+
+    boss.setData('enrageGlow', glow);
+  }
+
   /// The bosses, each with its own rhythm. `charge` alternates a telegraphed
   /// charge with a ring; `barrage` throws denser rings more often; `summon`
   /// chases and calls minions in. The 20-wave roster adds `frog` (leap slam),
@@ -2315,6 +2393,9 @@ export class GameScene extends Phaser.Scene {
   updateBoss(boss, delta) {
     const now = this.time.now;
     const variant = boss.getData('variant') || 'charge';
+
+    // 狂暴: caught every frame, so the glow rides on the body as it moves.
+    this.checkBossEnrage(boss);
 
     // The charge lane is redrawn every frame while it is armed, and wiped the
     // moment it is not.
@@ -2363,7 +2444,8 @@ export class GameScene extends Phaser.Scene {
 
     if (now < chargeUntil) {
       const angle = boss.getData('chargeAngle') || 0;
-      boss.body.velocity.set(Math.cos(angle) * 520, Math.sin(angle) * 520);
+      const dash = boss.getData('enraged') ? 600 : 520;
+      boss.body.velocity.set(Math.cos(angle) * dash, Math.sin(angle) * dash);
       return;
     }
 
@@ -2372,11 +2454,31 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    // 狂暴: once the first dash ends, a charging boss is already winding up
+    // the second one — one more lane to step out of before it rests.
+    if (boss.getData('chargeFollow') && now >= stunUntil) {
+      boss.setData('chargeFollow', 0);
+      const follow = Math.atan2(this.player.y - boss.y, this.player.x - boss.x);
+      boss.setData('nextAction', 'barrage');
+      boss.setData('windupUntil', now + 360);
+      boss.setData('chargeUntil', now + 360 + 500);
+      boss.setData('stunUntil', now + 360 + 500 + 600);
+      boss.setData('chargeAngle', follow);
+      boss.setData('actionTimer', this.bossPace(boss, 1600));
+      boss.setTint(0xff7a5a);
+      const again = boss;
+      this.time.delayedCall(360, () => {
+        if (again.active) again.clearTint();
+      });
+      haptic('charge');
+      return;
+    }
+
     const angle = Math.atan2(this.player.y - boss.y, this.player.x - boss.x);
     const speed = (boss.getData('speed') || 52) * this.chillFactor(boss);
     boss.body.velocity.set(Math.cos(angle) * speed, Math.sin(angle) * speed);
 
-    const timer = (boss.getData('actionTimer') || 0) - delta;
+    const timer = (boss.getData('actionTimer') || 0) - delta * this.bossHaste(boss);
     boss.setData('actionTimer', timer);
     if (timer > 0) return;
 
@@ -2387,6 +2489,8 @@ export class GameScene extends Phaser.Scene {
       boss.setData('stunUntil', now + 520 + 560 + 700);
       boss.setData('chargeAngle', angle);
       boss.setData('actionTimer', 1500);
+      // 狂暴: the first dash is owed a second one straight after it.
+      boss.setData('chargeFollow', boss.getData('enraged') ? 1 : 0);
 
       boss.setTint(0xff9db0);
       const sprite = boss;
@@ -2406,7 +2510,7 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  bossBarrage(boss, count = 16, speed = 185) {
+  bossBarrage(boss, count = 16, speed = 185, second = false) {
     const angle = Phaser.Math.Angle.Between(
       boss.x,
       boss.y,
@@ -2428,6 +2532,23 @@ export class GameScene extends Phaser.Scene {
 
     playFx(this, boss.x, boss.y, 'fx-circle', 2.0);
     haptic('impact');
+
+    // 狂暴: a ring boss throws the ring twice — the second wave follows a
+    // breath behind the first, so the same gap has to be taken twice in a row.
+    const variant = boss.getData('variant') || 'charge';
+    const doubles =
+      variant === 'barrage' ||
+      variant === 'slime' ||
+      variant === 'demon' ||
+      variant === 'dragon';
+    if (!second && doubles && boss.getData('enraged')) {
+      const sprite = boss;
+      this.time.delayedCall(170, () => {
+        if (sprite.active && this.running) {
+          this.bossBarrage(sprite, count, Math.round(speed * 0.82), true);
+        }
+      });
+    }
   }
 
   /// 弹幕之眼: it drifts at the player but never lunges, and answers with a
@@ -2438,7 +2559,7 @@ export class GameScene extends Phaser.Scene {
     const speed = (boss.getData('speed') || 44) * this.chillFactor(boss);
     boss.body.velocity.set(Math.cos(angle) * speed, Math.sin(angle) * speed);
 
-    const timer = (boss.getData('actionTimer') || 0) - delta;
+    const timer = (boss.getData('actionTimer') || 0) - delta * this.bossHaste(boss);
     boss.setData('actionTimer', timer);
     if (timer > 0) return;
 
@@ -2645,11 +2766,11 @@ export class GameScene extends Phaser.Scene {
     boss.body.velocity.set(Math.cos(angle) * speed, Math.sin(angle) * speed);
 
     if (now >= (boss.getData('summonAt') || 0)) {
-      boss.setData('summonAt', now + 6200);
+      boss.setData('summonAt', now + this.bossPace(boss, 6200));
       this.bossSummon(boss);
     }
 
-    const timer = (boss.getData('actionTimer') || 0) - delta;
+    const timer = (boss.getData('actionTimer') || 0) - delta * this.bossHaste(boss);
     boss.setData('actionTimer', timer);
     if (timer > 0) return;
 
@@ -2661,9 +2782,11 @@ export class GameScene extends Phaser.Scene {
   /// wave's own live ceiling.
   bossSummon(boss) {
     const plan = waveSpawnPlan(this.state.wave);
+    // 狂暴: a raging summoner calls three in at once instead of two.
+    const want = boss.getData('enraged') ? 3 : 2;
     const room = Math.max(
       0,
-      Math.min(2, plan.cap - this.enemies.countActive(true))
+      Math.min(want, plan.cap - this.enemies.countActive(true))
     );
     if (room <= 0) return;
 
@@ -2729,7 +2852,7 @@ export class GameScene extends Phaser.Scene {
     const speed = (boss.getData('speed') || 58) * this.chillFactor(boss);
     boss.body.velocity.set(Math.cos(angle) * speed, Math.sin(angle) * speed);
 
-    const timer = (boss.getData('actionTimer') || 0) - delta;
+    const timer = (boss.getData('actionTimer') || 0) - delta * this.bossHaste(boss);
     boss.setData('actionTimer', timer);
     if (timer > 0) return;
 
@@ -2822,7 +2945,7 @@ export class GameScene extends Phaser.Scene {
     const speed = (boss.getData('speed') || 42) * this.chillFactor(boss);
     boss.body.velocity.set(Math.cos(angle) * speed, Math.sin(angle) * speed);
 
-    const timer = (boss.getData('actionTimer') || 0) - delta;
+    const timer = (boss.getData('actionTimer') || 0) - delta * this.bossHaste(boss);
     boss.setData('actionTimer', timer);
     if (timer > 0) return;
 
@@ -2905,7 +3028,8 @@ export class GameScene extends Phaser.Scene {
     }
     if (now < diveUntil) {
       const a = boss.getData('chargeAngle') || 0;
-      boss.body.velocity.set(Math.cos(a) * 440, Math.sin(a) * 440);
+      const dive = boss.getData('enraged') ? 510 : 440;
+      boss.body.velocity.set(Math.cos(a) * dive, Math.sin(a) * dive);
       return;
     }
 
@@ -2920,7 +3044,7 @@ export class GameScene extends Phaser.Scene {
       Math.sin(side) * speed * 0.85 + Math.sin(angle) * speed * push
     );
 
-    const timer = (boss.getData('actionTimer') || 0) - delta;
+    const timer = (boss.getData('actionTimer') || 0) - delta * this.bossHaste(boss);
     boss.setData('actionTimer', timer);
     if (timer > 0) return;
 
@@ -2948,6 +3072,9 @@ export class GameScene extends Phaser.Scene {
   /// 扇风弹幕: a fan of orbs spread round the line to the player, wide enough
   /// that stepping sideways clears it and standing still does not.
   bossFan(boss, count = 7, spread = 1.2, speed = 180) {
+    // 狂暴: a fanning boss spreads two more feathers.
+    if (boss.getData('enraged')) count += 2;
+
     const angle = Math.atan2(this.player.y - boss.y, this.player.x - boss.x);
     const color = boss.getData('bossColor') || 0xff9a3f;
     const damage = boss.getData('shotDamage') || 8;
@@ -3014,11 +3141,11 @@ export class GameScene extends Phaser.Scene {
     boss.body.velocity.set(Math.cos(angle) * speed, Math.sin(angle) * speed);
 
     if (num === 2 && now >= (boss.getData('summonAt') || 0)) {
-      boss.setData('summonAt', now + 5400);
+      boss.setData('summonAt', now + this.bossPace(boss, 5400));
       this.bossSummon(boss);
     }
 
-    const timer = (boss.getData('actionTimer') || 0) - delta;
+    const timer = (boss.getData('actionTimer') || 0) - delta * this.bossHaste(boss);
     boss.setData('actionTimer', timer);
     if (timer > 0) return;
 
@@ -3046,7 +3173,7 @@ export class GameScene extends Phaser.Scene {
     const speed = (boss.getData('speed') || 54) * this.chillFactor(boss);
     boss.body.velocity.set(Math.cos(angle) * speed, Math.sin(angle) * speed);
 
-    const timer = (boss.getData('actionTimer') || 0) - delta;
+    const timer = (boss.getData('actionTimer') || 0) - delta * this.bossHaste(boss);
     boss.setData('actionTimer', timer);
     if (timer > 0) return;
 
@@ -5262,6 +5389,10 @@ export class GameScene extends Phaser.Scene {
 
     const hp = (enemy.getData('hp') || 1) - dealt;
 
+    // 狂暴: the turn is caught on the hit that brings it, before whatever
+    // else that same hit sets off (the giant slime tears open at half health).
+    if (enemy.getData('behaviour') === 'boss') this.checkBossEnrage(enemy, hp);
+
     // 巨型史莱姆: the first time its health crosses halfway it tears open into
     // a handful of small slimes instead of dying.
     const splitAt = enemy.getData('splitAt') || 0;
@@ -5609,6 +5740,16 @@ export class GameScene extends Phaser.Scene {
     if (aura) {
       this.tweens.killTweensOf(aura);
       aura.destroy();
+    }
+    // 狂暴's halo leaves with the boss that wore it, split or slain.
+    const rage = object.getData ? object.getData('enrageGlow') : null;
+    if (rage) {
+      for (const part of rage.list.slice()) {
+        this.tweens.killTweensOf(part);
+        part.destroy();
+      }
+      rage.destroy();
+      object.setData('enrageGlow', null);
     }
     const shadow = object.getData ? object.getData('shadow') : null;
     if (shadow) shadow.destroy();

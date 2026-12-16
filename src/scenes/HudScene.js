@@ -15,6 +15,16 @@ import { applyCameraZoom, viewSize } from '../ui/view.js';
 // HUD drains the line over exactly that long.
 const COMBO_WINDOW = 3000;
 
+// 狂暴: while a boss is enraged its bar turns from its own colour toward a hot
+// red-orange and pulses, so the turn reads at a glance from anywhere.
+function enrageColor(color) {
+  const r = (color >> 16) & 0xff;
+  const g = (color >> 8) & 0xff;
+  const b = color & 0xff;
+  const mix = (c, to) => Math.round(c * 0.4 + to * 0.6);
+  return (mix(r, 255) << 16) | (mix(g, 55) << 8) | mix(b, 40);
+}
+
 export class HudScene extends Phaser.Scene {
   constructor() {
     super('Hud');
@@ -525,13 +535,19 @@ export class HudScene extends Phaser.Scene {
     if (!show) return;
 
     // The name of whichever boss is standing, and its own colour on the bar.
+    // 狂暴: the name gets a mark beside it and the bar turns hot, so the turn
+    // is read before the boss is even seen again.
+    const enraged = !!boss.getData('enraged');
     const name = boss.getData('bossName') || '首领';
-    if (this.bossLabel.text !== name) this.bossLabel.setText(name);
+    const title = enraged ? `${name}·狂暴` : name;
+    if (this.bossLabel.text !== title) this.bossLabel.setText(title);
 
     const color = boss.getData('bossColor');
     if (color) {
-      this.bossLabel.setColor(`#${color.toString(16).padStart(6, '0')}`);
-      this.bossFill.setFillStyle(color);
+      const fill = enraged ? enrageColor(color) : color;
+      this.bossLabel.setColor(`#${fill.toString(16).padStart(6, '0')}`);
+      const pulse = enraged ? 0.7 + 0.3 * Math.sin(this.time.now / 130) : 1;
+      this.bossFill.setFillStyle(fill, pulse);
     }
 
     const hp = boss.getData('hp') || 0;
