@@ -1,6 +1,7 @@
 // The monster archive: one card per creature, with its portrait, when it shows
-// up and a line of advice. Tapping a known entry expands its raw numbers; the
-// ones not met yet stay a black silhouette. The list scrolls by dragging.
+// up and a line of advice. Tapping a known entry expands its raw numbers; a
+// boss's page also lays its moves and its 狂暴 line under the description.
+// The ones not met yet stay a black silhouette. The list scrolls by dragging.
 
 import { computeLayout } from '../ui/layout.js';
 import { COLORS, FONT } from '../ui/style.js';
@@ -102,10 +103,11 @@ export class BestiaryScene extends Phaser.Scene {
 
     let cursor = 0;
     for (const item of state.items) {
-      const height = this.rowHeight(item, s);
+      const layout = this.rowLayout(item, cardW, s);
+      const height = layout.height;
       const centre = listTop + cursor + height / 2;
 
-      const node = this.buildRow(item, cardW, height, s);
+      const node = this.buildRow(item, cardW, layout, s);
       node.setPosition(W / 2, centre);
       node.setDepth(2);
 
@@ -133,7 +135,7 @@ export class BestiaryScene extends Phaser.Scene {
 
     if (this.maxScroll > 0) {
       this.add
-        .text(W / 2, H - 34 * s, '上下拖动查看全部 · 点卡片展开数值', {
+        .text(W / 2, H - 34 * s, '上下拖动查看全部 · 点卡片展开招式与数值', {
           fontFamily: FONT,
           fontSize: `${Math.round(11 * s)}px`,
           color: COLORS.dim
@@ -142,7 +144,7 @@ export class BestiaryScene extends Phaser.Scene {
         .setDepth(2);
     } else {
       this.add
-        .text(W / 2, H - 34 * s, '点卡片展开数值', {
+        .text(W / 2, H - 34 * s, '点卡片展开招式与数值', {
           fontFamily: FONT,
           fontSize: `${Math.round(11 * s)}px`,
           color: COLORS.dim
@@ -167,14 +169,82 @@ export class BestiaryScene extends Phaser.Scene {
     sharpenText(this);
   }
 
-  rowHeight(item, s) {
+  /// 招式纸页: an expanded boss page lays its moves under the description,
+  /// with the 狂暴 line last, and grows the card to seat them. Every height
+  /// below is measured from the card's top edge, so a wrapped line can never
+  /// run out of the bottom. Ordinary monsters keep just the numbers.
+  rowLayout(item, cardW, s) {
     const base = Math.max(62, Math.round(74 * s));
-    return this.expanded === item.key && item.done ? base + 28 * s : base;
+    const half = cardW / 2;
+    const textX = -half + 66 * s;
+    const wrapWidth = Math.max(90, cardW - 66 * s - 26 * s);
+    const size = Math.max(9, Math.round(11 * s));
+    const lineH = Math.max(12, Math.round(14 * s));
+
+    const open = item.done && this.expanded === item.key;
+    if (!open) {
+      return { height: base, textX, wrapWidth, size, lineH, open, lines: [] };
+    }
+
+    const descLines = this.wrapLines(item.desc, size, wrapWidth);
+    const lines = [];
+    for (const move of item.moves || []) {
+      for (const part of this.wrapLines(`· ${move}`, size, wrapWidth)) {
+        lines.push({ text: part, rage: false });
+      }
+    }
+    if (item.rage) {
+      for (const part of this.wrapLines(item.rage, size, wrapWidth)) {
+        lines.push({ text: part, rage: true });
+      }
+    }
+
+    // The description sits under the wave label, the numbers under that, then
+    // the moves and the 狂暴 line, with a little room under the last one.
+    const descTop = 44 * s;
+    const descH = descLines.length * lineH;
+    const statsY = descTop + descH + 6 * s + lineH / 2;
+    const notesTop = statsY + lineH / 2 + 5 * s;
+    const notesH = lines.length * lineH;
+    const height = Math.max(base, Math.round(notesTop + notesH + 12 * s));
+
+    return {
+      height,
+      textX,
+      wrapWidth,
+      size,
+      lineH,
+      open,
+      descLines,
+      lines,
+      descTop,
+      statsY,
+      notesTop
+    };
   }
 
-  buildRow(item, cardW, height, s) {
+  wrapLines(text, size, width) {
+    const perLine = Math.max(5, Math.floor(width / Math.max(1, size)) - 1);
+    const lines = [];
+    let line = '';
+    for (const ch of text) {
+      if (line.length >= perLine) {
+        lines.push(line);
+        line = '';
+      }
+      line += ch;
+    }
+    if (line.length > 0) lines.push(line);
+    return lines.length > 0 ? lines : [''];
+  }
+
+  buildRow(item, cardW, layout, s) {
+    const height = layout.height;
     const half = cardW / 2;
     const halfH = height / 2;
+    const top = -halfH;
+    const textX = layout.textX;
+    const wrapWidth = layout.wrapWidth;
 
     const card = this.add.graphics();
     card.fillStyle(item.done ? 0x382716 : 0x0b0f16, 0.97);
@@ -188,18 +258,20 @@ export class BestiaryScene extends Phaser.Scene {
 
     const spriteX = -half + 36 * s;
     const spriteSize = Math.min(44 * s, height - 18 * s);
+    const portraitY = layout.open ? top + 34 * s : 0;
 
     const portrait = this.add
-      .image(spriteX, 0, item.texture)
+      .image(spriteX, portraitY, item.texture)
       .setDisplaySize(spriteSize, spriteSize);
 
     if (!item.done) portrait.setTint(0x0a0d12);
 
-    const textX = -half + 66 * s;
-    const wrapWidth = Math.max(90, cardW - 66 * s - 26 * s);
+    const nameY = layout.open ? top + 16 * s : -height * 0.26;
+    const waveY = layout.open ? top + 34 * s : -height * 0.02;
+    const descY = layout.open ? top + layout.descTop : height * 0.2;
 
     const name = this.add
-      .text(textX, -height * 0.26, item.done ? item.name : '？？？', {
+      .text(textX, nameY, item.done ? item.name : '？？？', {
         fontFamily: FONT,
         fontSize: `${Math.round(15 * s)}px`,
         color: item.done ? COLORS.ink : COLORS.dim,
@@ -215,7 +287,7 @@ export class BestiaryScene extends Phaser.Scene {
         : '出现于：道具召唤';
 
     const wave = this.add
-      .text(textX, -height * 0.02, waveLabel, {
+      .text(textX, waveY, waveLabel, {
         fontFamily: FONT,
         fontSize: `${Math.round(11 * s)}px`,
         color: COLORS.accentHex
@@ -224,13 +296,18 @@ export class BestiaryScene extends Phaser.Scene {
     wave.setResolution(TEXT_RESOLUTION);
 
     const desc = this.add
-      .text(textX, height * 0.2, item.done ? item.desc : '未发现', {
-        fontFamily: FONT,
-        fontSize: `${Math.round(11 * s)}px`,
-        color: COLORS.dim,
-        wordWrap: { width: wrapWidth }
-      })
-      .setOrigin(0, 0.5);
+      .text(
+        textX,
+        descY,
+        item.done ? (layout.open ? layout.descLines.join('\n') : item.desc) : '未发现',
+        {
+          fontFamily: FONT,
+          fontSize: `${layout.size}px`,
+          color: COLORS.dim,
+          wordWrap: layout.open ? null : { width: wrapWidth }
+        }
+      )
+      .setOrigin(0, layout.open ? 0 : 0.5);
     desc.setResolution(TEXT_RESOLUTION);
 
     const parts = [card, portrait, name, wave, desc];
@@ -239,7 +316,7 @@ export class BestiaryScene extends Phaser.Scene {
       const hint = this.add
         .text(
           half - 16 * s,
-          -height * 0.26,
+          layout.open ? top + 16 * s : -height * 0.26,
           this.expanded === item.key ? '收起' : '展开',
           {
             fontFamily: FONT,
@@ -252,15 +329,15 @@ export class BestiaryScene extends Phaser.Scene {
       parts.push(hint);
     }
 
-    if (item.done && this.expanded === item.key) {
+    if (layout.open) {
       const stats = this.add
         .text(
           textX,
-          halfH - 16 * s,
+          top + layout.statsY,
           `生命 ${item.stats.hp}    移动速度 ${item.stats.speed}    伤害 ${item.stats.damage}`,
           {
             fontFamily: FONT,
-            fontSize: `${Math.round(11 * s)}px`,
+            fontSize: `${layout.size}px`,
             color: COLORS.goldHex,
             fontStyle: 'bold'
           }
@@ -268,6 +345,24 @@ export class BestiaryScene extends Phaser.Scene {
         .setOrigin(0, 0.5);
       stats.setResolution(TEXT_RESOLUTION);
       parts.push(stats);
+
+      layout.lines.forEach((line, index) => {
+        const note = this.add
+          .text(
+            textX,
+            top + layout.notesTop + index * layout.lineH,
+            line.text,
+            {
+              fontFamily: FONT,
+              fontSize: `${layout.size}px`,
+              color: line.rage ? COLORS.dangerHex : COLORS.dim,
+              fontStyle: line.rage ? 'bold' : 'normal'
+            }
+          )
+          .setOrigin(0, 0);
+        note.setResolution(TEXT_RESOLUTION);
+        parts.push(note);
+      });
     }
 
     return this.add.container(0, 0, parts);
