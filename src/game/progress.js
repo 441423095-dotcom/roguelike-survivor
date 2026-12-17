@@ -219,9 +219,11 @@ export function clearedDifficulty(progress, characterKey) {
 function applyUnlocks(progress) {
   const newly = [];
   let highestWave = 0;
+  let bestRunKills = 0;
   for (const def of DIFFICULTIES) {
     const entry = progress.bests[def.key];
     if (entry && entry.wave > highestWave) highestWave = entry.wave;
+    if (entry && entry.kills > bestRunKills) bestRunKills = entry.kills;
   }
 
   for (const character of CHARACTERS) {
@@ -232,7 +234,11 @@ function applyUnlocks(progress) {
     const done =
       unlock.type === 'wave'
         ? highestWave >= unlock.value
-        : progress.totalKills >= unlock.value;
+        : unlock.type === 'runKills'
+          ? bestRunKills >= unlock.value
+          : unlock.type === 'clear'
+            ? !!progress.clears[unlock.value]
+            : progress.totalKills >= unlock.value;
 
     if (done) {
       progress.unlocked.push(character.key);
@@ -268,7 +274,8 @@ export function recordWave(wave, difficulty) {
 
 /// 通关: called when wave twenty is cleared on a danger — on the victory
 /// summary, and again if the run goes on into the endless waves. It opens the
-/// next danger and marks the character's own record.
+/// next danger, marks the character's own record and unlocks any hero whose
+/// condition is a clear.
 export function recordClear(difficulty, characterKey) {
   const progress = loadProgress();
   const key = bestKeyFor(progress, difficulty);
@@ -282,8 +289,9 @@ export function recordClear(difficulty, characterKey) {
     if (now > before) progress.characterClears[characterKey] = key;
   }
 
+  const newly = applyUnlocks(progress);
   save(progress);
-  return loadProgress();
+  return newly;
 }
 
 /// Called once when a run ends. Banks the kills, updates whichever bests were

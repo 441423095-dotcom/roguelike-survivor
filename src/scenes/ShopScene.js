@@ -874,14 +874,14 @@ export class ShopScene extends Phaser.Scene {
     const picked = run.state.weapons[this.pickedSlot];
 
     const headY = top + 13 * s;
-    const head = picked
+    const headLine = picked
       ? `再点一次「${weaponName(weaponDef(picked), picked.rarity)}」换上`
       : affordable
         ? `换下哪一把？${pendingName} · ${price} 金币`
         : `金币不够：${pendingName} 要 ${price}`;
 
-    this.add
-      .text(x + 10 * s, headY, head, {
+    const head = this.add
+      .text(x + 10 * s, headY, headLine, {
         fontFamily: FONT,
         fontSize: `${Math.max(9, Math.round(11 * s))}px`,
         color: picked
@@ -893,6 +893,18 @@ export class ShopScene extends Phaser.Scene {
       })
       .setOrigin(0, 0.5)
       .setDepth(7);
+    // The instruction keeps clear of the 取消 key at the strip's right end.
+    const headRoom = Math.max(60, barW - Math.round(60 * s));
+    if (head.width > headRoom) {
+      head.setFontSize(
+        Math.max(
+          8,
+          Math.round(
+            Math.max(9, Math.round(11 * s)) * (headRoom / head.width)
+          )
+        )
+      );
+    }
 
     this.add
       .text(x + barW - 10 * s, headY, '取消', {
@@ -1676,7 +1688,7 @@ export class ShopScene extends Phaser.Scene {
       line: Math.max(2, Math.round(2.5 * s))
     });
 
-    this.add
+    const bannerText = this.add
       .text(
         cx - w / 2 + 12 * s,
         cy,
@@ -1690,6 +1702,18 @@ export class ShopScene extends Phaser.Scene {
       )
       .setOrigin(0, 0.5)
       .setDepth(3);
+    // The line keeps clear of the 合成 key at the strip's right end.
+    const bannerRoom = Math.max(60, w - Math.round(118 * s));
+    if (bannerText.width > bannerRoom) {
+      bannerText.setFontSize(
+        Math.max(
+          8,
+          Math.round(
+            Math.max(9, Math.round(11 * s)) * (bannerRoom / bannerText.width)
+          )
+        )
+      );
+    }
 
     this.vermilionButton({
       x: cx + w / 2 - 46 * s,
@@ -1997,6 +2021,23 @@ export class ShopScene extends Phaser.Scene {
     const lineH = Math.max(1, label.height);
     const spacing = Number(label.lineSpacing) || 0;
     const room = lineH * maxLines + spacing * Math.max(0, maxLines - 1) + 1;
+    this.fitSoftRoom(label, text, room);
+  }
+
+  /// 软排版: the text first steps its own type down until it fits the room it
+  /// was given, and only a very long line is trimmed at the end — nothing
+  /// overflows its paper.
+  fitSoftRoom(label, text, room, baseSize = null) {
+    let base = baseSize;
+    if (!base) {
+      const style = label.style && label.style.fontSize;
+      base = style ? Math.round(parseFloat(style) || 12) : 12;
+    }
+    for (const factor of [1, 0.88, 0.78, 0.68, 0.58]) {
+      label.setFontSize(Math.max(8, Math.round(base * factor)));
+      label.setText(text);
+      if (label.height <= room) return;
+    }
     this.fitRoom(label, text, room);
   }
 
@@ -2260,7 +2301,7 @@ export class ShopScene extends Phaser.Scene {
       })
       .setOrigin(0, 0)
       .setDepth(22);
-    this.fitRoom(detailText, this.itemDetail(item), descRoom);
+    this.fitSoftRoom(detailText, this.itemDetail(item), descRoom, descSize);
 
     // 价格: the coin pile and the price, on the row above the keys.
     const priceText = this.add

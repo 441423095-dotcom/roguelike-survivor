@@ -6647,7 +6647,11 @@ export class GameScene extends Phaser.Scene {
     // ceremony so it is saved even if the app closes on the summary.
     if (this.state.wave === ENDLESS_FROM) {
       try {
-        recordClear(this.difficulty.key, this.character.key);
+        // 解锁提示: clearing a danger can open a hero whose condition is a
+        // clear, so the new face gets its own gold banner.
+        this.announceAchievements(
+          recordClear(this.difficulty.key, this.character.key)
+        );
       } catch (error) {
         console.warn('Saving the clear failed:', error);
       }
@@ -8741,7 +8745,7 @@ export class GameScene extends Phaser.Scene {
     bg.y = -16;
 
     const label = this.add
-      .text(cx, y, `成就达成：${def.name}`, {
+      .text(cx, y, `${def.skill ? '角色解锁' : '成就达成'}：${def.name}`, {
         fontFamily: FONT,
         fontSize: `${Math.round(14 * s)}px`,
         color: COLORS.goldHex,
@@ -8817,6 +8821,11 @@ export class GameScene extends Phaser.Scene {
         maxCoins: Math.floor(this.state.coins)
       })
     );
+    // 解锁提示: a run that ends can be the run that opens a hero — 500 kills,
+    // or a danger cleared — so the banner rings for the new face too.
+    if (result && result.newly && result.newly.length) {
+      this.announceAchievements(result.newly);
+    }
 
     // Star dust is the meta currency: earned at the end of a run, spent outside
     // it. In-run coins never leave the run.
@@ -8875,7 +8884,9 @@ export class GameScene extends Phaser.Scene {
     // 通关: clearing wave twenty banks the clear, opens the next danger and
     // marks how far this character has come.
     try {
-      recordClear(this.difficulty.key, this.character.key);
+      this.announceAchievements(
+        recordClear(this.difficulty.key, this.character.key)
+      );
     } catch (error) {
       console.warn('Saving the clear failed:', error);
     }
@@ -8902,7 +8913,9 @@ export class GameScene extends Phaser.Scene {
     this.victoryOpen = false;
     duckMusic(1);
     try {
-      recordClear(this.difficulty.key, this.character.key);
+      this.announceAchievements(
+        recordClear(this.difficulty.key, this.character.key)
+      );
     } catch (error) {
       console.warn('Saving the clear failed:', error);
     }
@@ -8953,6 +8966,9 @@ export class GameScene extends Phaser.Scene {
         maxCoins: Math.floor(this.state.coins)
       })
     );
+    if (result && result.newly && result.newly.length) {
+      this.announceAchievements(result.newly);
+    }
 
     try {
       addShards(shardsForRun(this.state.wave));

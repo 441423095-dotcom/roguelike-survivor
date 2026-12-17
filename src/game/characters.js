@@ -40,7 +40,7 @@ export const CHARACTERS = [
     fireInterval: 540,
     speed: 198,
     noActive: true,
-    unlock: null,
+    unlock: { type: 'wave', value: 10, text: '任意角色打到第 10 波解锁' },
     skill: {
       key: 'thorns',
       name: '反伤重甲',
@@ -61,7 +61,7 @@ export const CHARACTERS = [
     damage: 10,
     fireInterval: 315,
     speed: 245,
-    unlock: null,
+    unlock: { type: 'runKills', value: 500, text: '单局击杀 500 解锁' },
     skill: {
       key: 'phase',
       name: '极限闪避',
@@ -82,7 +82,7 @@ export const CHARACTERS = [
     damage: 12,
     fireInterval: 430,
     speed: 310,
-    unlock: { type: 'wave', value: 8, text: '活到第 8 波解锁' },
+    unlock: { type: 'clear', value: 'danger1', text: '通关危险 1 解锁' },
     skill: {
       key: 'kinetic',
       name: '动能转化',
@@ -103,7 +103,7 @@ export const CHARACTERS = [
     damage: 20,
     fireInterval: 640,
     speed: 215,
-    unlock: { type: 'kills', value: 250, text: '累计击杀 250 解锁' },
+    unlock: { type: 'clear', value: 'danger3', text: '通关危险 3 解锁' },
     skill: {
       key: 'barrage',
       name: '火力覆盖',

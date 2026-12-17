@@ -4,7 +4,7 @@
 // so it is still selected the next time the game opens.
 
 import { computeLayout } from '../ui/layout.js';
-import { FONT } from '../ui/style.js';
+import { COLORS, FONT } from '../ui/style.js';
 import { makeButton, vermilionButton } from '../ui/widgets.js';
 import { sharpenText } from '../ui/text.js';
 import { applyCameraZoom, viewSize } from '../ui/view.js';
@@ -130,20 +130,23 @@ export class CharacterScene extends Phaser.Scene {
     });
 
     const btnH = Math.round(46 * s);
-    const btnY = H - 44 * s;
-    const gap = Math.round(6 * s);
+    // 出发按钮: pinned inside the panel's bottom edge with real air under it,
+    // so no screen shape can push it off the panel.
+    const bottomAir = Math.max(10, Math.round(H * 0.03));
+    const btnY = H - bottomAir - btnH / 2;
+    const gap = Math.max(3, Math.round(6 * s));
     const top = titleY + 42 * s;
     // The cards stop above the 出发 button with a little air to spare.
     const bottom = btnY - btnH / 2 - 10 * s;
     const count = CHARACTERS.length;
-    const avail = Math.max(160, bottom - top);
-    // The height is shared out evenly between the five cards, so the last one
-    // can never slide under the button. On a tall panel the cards stop at the
-    // height their three lines actually need, and the group is centred in the
-    // room that is left instead of leaving a hole at the bottom of each card.
-    const cardH = Math.max(
-      64,
-      Math.min(84 * s, (avail - gap * (count - 1)) / count)
+    const avail = Math.max(120, bottom - top);
+    // The height is shared out evenly between the five cards, and the block is
+    // never allowed to run taller than the room between the title and the
+    // button — on a short panel every card compresses instead of the last one
+    // sliding under the button.
+    const cardH = Math.min(
+      Math.max(46, Math.round(84 * s)),
+      Math.max(40, (avail - gap * (count - 1)) / count)
     );
     const groupH = cardH * count + gap * (count - 1);
     const startY = top + Math.max(0, (avail - groupH) / 2);
@@ -151,7 +154,13 @@ export class CharacterScene extends Phaser.Scene {
 
     CHARACTERS.forEach((character, index) => {
       const cy = startY + index * (cardH + gap) + cardH / 2;
-      this.buildCard(character, W / 2, cy, cardW, cardH, s);
+      // 卡片容错: one bad card must never kill the screen and leave the player
+      // stranded without the 出发 button.
+      try {
+        this.buildCard(character, W / 2, cy, cardW, cardH, s);
+      } catch (error) {
+        console.warn('Character card failed:', character.key, error);
+      }
     });
 
     this.paintSubtitle();
@@ -219,16 +228,18 @@ export class CharacterScene extends Phaser.Scene {
     const textW = Math.max(80, cx + w / 2 - 44 * s - textX);
     const top = cy - h / 2;
 
-    // Three lines per card: the name, the numbers, the exclusive skill. The
-    // rows sit at fixed offsets from the top of the card instead of fractions
-    // of its height, so the skill can wrap to two lines without landing on
-    // anything below it.
-    const nameY = top + 16 * s;
+    // 缩排: a compressed card steps its rows and its type down together, so
+    // three lines of text always stay inside the paper even on a short panel.
+    const k = Math.max(0.72, Math.min(1, h / (84 * s)));
+    const nameY = top + h * 0.22;
+    const statsY = top + h * 0.47;
+    const skillY = top + h * 0.63;
+    const fs = (size) => Math.max(8, Math.round(size * s * k));
 
     const name = this.add
       .text(textX, nameY, character.name, {
         fontFamily: FONT,
-        fontSize: `${Math.round(15 * s)}px`,
+        fontSize: `${fs(15)}px`,
         color: INK,
         fontStyle: 'bold'
       })
@@ -240,34 +251,44 @@ export class CharacterScene extends Phaser.Scene {
     const tagline = this.add
       .text(name.x + name.width + 12 * s, nameY, character.tagline, {
         fontFamily: FONT,
-        fontSize: `${Math.round(9.5 * s)}px`,
+        fontSize: `${fs(9.5)}px`,
         color: TAG_INK,
         fontStyle: 'bold'
       })
       .setOrigin(0, 0.5)
       .setDepth(5);
     const tagW = tagline.width + 9 * s;
-    const tagH = Math.max(13, 14.5 * s);
+    const tagH = Math.max(13, 14.5 * s * k);
 
     // A locked card says how it is earned on the name's own row, just before
     // the lock, so the card keeps the same three lines as an unlocked one.
-    const unlock =
-      character.unlock && !this.characterUnlocked(character)
-        ? this.add
-            .text(cx + w / 2 - 36 * s, nameY, character.unlock.text, {
-              fontFamily: FONT,
-              fontSize: `${Math.round(10 * s)}px`,
-              color: '#8a4a10',
-              fontStyle: 'bold'
-            })
-            .setOrigin(1, 0.5)
-            .setDepth(3)
-        : null;
+    let unlock = null;
+    if (character.unlock && !this.characterUnlocked(character)) {
+      unlock = this.add
+        .text(cx + w / 2 - 36 * s, nameY, character.unlock.text, {
+          fontFamily: FONT,
+          fontSize: `${fs(10)}px`,
+          color: '#8a4a10',
+          fontStyle: 'bold'
+        })
+        .setOrigin(1, 0.5)
+        .setDepth(3);
+      // The condition never steps on the hero's own name.
+      const unlockRoom = Math.max(
+        30,
+        cx + w / 2 - 36 * s - (name.x + name.width) - 10 * s
+      );
+      if (unlock.width > unlockRoom) {
+        unlock.setFontSize(
+          Math.max(7, Math.round(fs(10) * (unlockRoom / unlock.width)))
+        );
+      }
+    }
 
     const stats = this.add
-      .text(textX, top + 32 * s, this.statLine(character), {
+      .text(textX, statsY, this.statLine(character), {
         fontFamily: FONT,
-        fontSize: `${Math.round(10 * s)}px`,
+        fontSize: `${fs(10)}px`,
         color: SUB_INK
       })
       .setOrigin(0, 0.5)
@@ -275,11 +296,10 @@ export class CharacterScene extends Phaser.Scene {
 
     // The exclusive skill, the reason to pick this character: a dark label
     // and its rule beside it, two lines at most.
-    const skillY = top + 43 * s;
     const skillLabel = this.add
       .text(textX, skillY, '专属', {
         fontFamily: FONT,
-        fontSize: `${Math.round(10 * s)}px`,
+        fontSize: `${fs(10)}px`,
         color: SKILL_LABEL,
         fontStyle: 'bold'
       })
@@ -293,7 +313,7 @@ export class CharacterScene extends Phaser.Scene {
         `${character.skill.name}：${character.skill.text}`,
         {
           fontFamily: FONT,
-          fontSize: `${Math.round(10 * s)}px`,
+          fontSize: `${fs(10)}px`,
           color: SUB_INK,
           fontStyle: 'bold',
           wordWrap: { width: textW - skillLabel.width - 6 * s },
@@ -302,7 +322,14 @@ export class CharacterScene extends Phaser.Scene {
       )
       .setOrigin(0, 0)
       .setDepth(3);
-    if (typeof skillText.setMaxLines === 'function') skillText.setMaxLines(2);
+    // A skill taller than the card's own room steps its type down first, and
+    // only a very small card lets it clip at the bottom edge.
+    const skillRoom = Math.max(14, h - (skillY - top) - 5 * s);
+    let skillSize = fs(10);
+    while (skillText.height > skillRoom && skillSize > 8) {
+      skillSize = Math.max(8, skillSize - 1);
+      skillText.setFontSize(skillSize);
+    }
 
     const lockIcon = this.add
       .image(cx + w / 2 - 20 * s, cy, 'icon-lock')
@@ -314,35 +341,37 @@ export class CharacterScene extends Phaser.Scene {
     const chosen = this.add
       .text(0, nameY, '已选', {
         fontFamily: FONT,
-        fontSize: `${Math.round(10.5 * s)}px`,
+        fontSize: `${fs(10.5)}px`,
         color: TAG_INK,
         fontStyle: 'bold'
       })
       .setOrigin(1, 0.5)
       .setDepth(5);
 
-    // 通关记录: each unlocked hero shows the hardest danger they have cleared
-    // on the free right-hand column, under the 已选 chip.
+    // 通关记录: each hero shows the hardest danger it has cleared, on the
+    // stats row's free right-hand end — pinned inside the card, never off it.
     const cleared = clearedDifficulty(this.progress, character.key);
+    const clearY = statsY;
     const clearHead = this.add
-      .text(0, 6 * s, cleared ? '已通关' : '未通关', {
+      .text(cx + w / 2 - 12 * s, clearY, cleared ? `已通关 ${cleared.name}` : '未通关', {
         fontFamily: FONT,
-        fontSize: `${Math.round(9 * s)}px`,
-        color: cleared ? COLORS.goldHex : SUB_INK
+        fontSize: `${fs(9)}px`,
+        color: cleared ? cleared.hex : SUB_INK,
+        fontStyle: 'bold'
       })
       .setOrigin(1, 0.5)
       .setDepth(3);
-    const clearName = cleared
-      ? this.add
-          .text(0, 19 * s, cleared.name, {
-            fontFamily: FONT,
-            fontSize: `${Math.round(10 * s)}px`,
-            color: cleared.hex,
-            fontStyle: 'bold'
-          })
-          .setOrigin(1, 0.5)
-          .setDepth(3)
-      : null;
+    // The record never steps on the numbers line.
+    const clearRoom = Math.max(
+      30,
+      cx + w / 2 - 12 * s - (textX + stats.width) - 8 * s
+    );
+    if (clearHead.width > clearRoom) {
+      clearHead.setFontSize(
+        Math.max(7, Math.round(fs(9) * (clearRoom / clearHead.width)))
+      );
+    }
+    const clearName = null;
 
     const chipG = this.add.graphics().setDepth(4);
     const chosenG = this.add.graphics().setDepth(4);
@@ -394,12 +423,7 @@ export class CharacterScene extends Phaser.Scene {
       stats.setColor(unlocked ? SUB_INK : '#8a7a5c');
       skillLabel.setColor(unlocked ? SKILL_LABEL : '#9a8a6a');
       skillText.setColor(unlocked ? SUB_INK : '#8a7a5c');
-      clearHead.setX(cx + w / 2 - 10 * s);
       clearHead.setVisible(unlocked);
-      if (clearName) {
-        clearName.setX(cx + w / 2 - 10 * s);
-        clearName.setVisible(unlocked);
-      }
 
       if (unlock) unlock.setVisible(!unlocked);
       lockIcon.setVisible(!unlocked);

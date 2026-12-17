@@ -83,19 +83,22 @@ export class StarterScene extends Phaser.Scene {
     });
 
     const btnH = Math.round(44 * s);
-    const btnY = H - 44 * s;
-    const gap = Math.round(8 * s);
+    // 出发按钮: pinned inside the bottom edge with real air under it.
+    const btnY = H - Math.max(10, Math.round(H * 0.03)) - btnH / 2;
+    const gap = Math.max(4, Math.round(8 * s));
     const top = titleY + 46 * s;
     const bottom = btnY - btnH / 2 - 10 * s;
-    const avail = Math.max(160, bottom - top);
+    const avail = Math.max(120, bottom - top);
 
     const cols = 2;
     const rows = Math.ceil(STARTER_WEAPONS.length / cols);
     const cardW = Math.min(W - 32, 430 * s);
     const colW = (cardW - gap) / cols;
-    const rowH = Math.max(
-      62,
-      Math.min(96 * s, (avail - gap * (rows - 1)) / rows)
+    // Three rows share the room evenly; on a short panel every row
+    // compresses instead of the last one sliding under the button.
+    const rowH = Math.min(
+      Math.max(46, Math.round(96 * s)),
+      Math.max(42, (avail - gap * (rows - 1)) / rows)
     );
     const left = (W - cardW) / 2;
     const blockH = rowH * rows + gap * (rows - 1);
@@ -177,6 +180,14 @@ export class StarterScene extends Phaser.Scene {
       })
       .setOrigin(0, 0.5)
       .setDepth(3);
+    // A long note steps its type down inside a compressed card instead of
+    // wrapping past the paper's bottom edge.
+    const infoRoom = Math.max(12, h * 0.6);
+    let infoSize = Math.round(9.5 * s);
+    while (info.height > infoRoom && infoSize > 8) {
+      infoSize = Math.max(8, infoSize - 1);
+      info.setFontSize(infoSize);
+    }
 
     const paint = () => {
       const selected = this.starterKey === key;

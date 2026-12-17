@@ -76,16 +76,20 @@ export class DifficultyScene extends Phaser.Scene {
       .setDepth(2);
 
     const cardW = Math.min(W - 32, 430 * s);
-    const gap = Math.max(6, Math.round(8 * s));
+    const gap = Math.max(4, Math.round(8 * s));
     const btnH = Math.round(40 * s);
-    const backY = H - 52 * s;
+    // 返回按钮: pinned inside the bottom edge with real air under it, so no
+    // screen shape can push it off the panel.
+    const backY = H - Math.max(10, Math.round(H * 0.03)) - btnH / 2;
     const top = titleY + 54 * s;
     const bottom = backY - btnH / 2 - 12 * s;
     const count = DIFFICULTIES.length;
-    const avail = Math.max(160, bottom - top);
-    const cardH = Math.max(
-      62,
-      Math.min(Math.round(108 * s), (avail - gap * (count - 1)) / count)
+    const avail = Math.max(120, bottom - top);
+    // Five cards share the room evenly; on a short panel every card
+    // compresses instead of the last one sliding under the button.
+    const cardH = Math.min(
+      Math.max(46, Math.round(108 * s)),
+      Math.max(42, (avail - gap * (count - 1)) / count)
     );
     const blockH = cardH * count + gap * (count - 1);
     const startY = top + Math.max(0, (avail - blockH) / 2);
