@@ -11,22 +11,42 @@ const A = {
   compressor: null,
   sfx: null,
   music: null,
+  reverb: null,
   drone: null,
   noise: null,
   pan: 0,
   shotAt: 0,
   hitAt: 0,
-  killAt: 0
+  killAt: 0,
+  // How far the music is ducked for a menu or a ceremony, and the wave the
+  // battle drums are climbing with.
+  duck: 1,
+  wave: 1
 };
 
 let track = null;
+let unlockHooked = false;
 
 // Kept deliberately low: the mix should sit under the player's ears, not shout
 // at them. The compressor below is what lets a wall of explosions stay soft on
 // the ears while still sounding big.
 const MASTER_VOLUME = 0.5;
 const SFX_VOLUME = 0.78;
-const MUSIC_VOLUME = 0.24;
+// 音量: the music sits at about half the effects' volume, so it never covers
+// a gunshot, a hit or a pickup.
+const MUSIC_VOLUME = SFX_VOLUME * 0.5;
+
+// 音乐开关: the setting is kept locally, on by default, and only the music is
+// switched — the effects keep their own volume.
+const MUSIC_KEY = 'meat-battle-music';
+let musicOn = true;
+try {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    musicOn = window.localStorage.getItem(MUSIC_KEY) !== 'off';
+  }
+} catch (error) {
+  musicOn = true;
+}
 
 export function initAudio(scene) {
   const sound = scene && scene.sound;
@@ -62,19 +82,86 @@ export function initAudio(scene) {
   A.sfx.connect(A.master);
 
   A.music = ctx.createGain();
-  A.music.gain.value = MUSIC_VOLUME;
+  A.music.gain.value = musicOn ? MUSIC_VOLUME * (A.duck || 1) : 0;
   A.music.connect(A.master);
 
+  // 余韵: a small plate of generated noise gives the plucked strings a room
+  // to ring in. If the browser refuses the convolver the dry mix still stands.
+  A.reverb = null;
+  if (ctx.createConvolver) {
+    try {
+      const reverb = ctx.createConvolver();
+      reverb.buffer = makeImpulse(ctx, 1.25, 2.8);
+      const send = ctx.createGain();
+      send.gain.value = 0.32;
+      const warm = ctx.createBiquadFilter();
+      warm.type = 'lowpass';
+      warm.frequency.value = 3200;
+      A.music.connect(send);
+      send.connect(reverb);
+      reverb.connect(warm);
+      warm.connect(A.master);
+      A.reverb = reverb;
+    } catch (error) {
+      A.reverb = null;
+    }
+  }
+
   A.noise = makeNoise(ctx, 0.5);
+  hookUnlock();
 }
 
-/// iOS keeps the context asleep until the player touches something.
+/// iOS keeps the context asleep until the player touches something. The
+/// gesture listeners wake it once, quietly, and never throw if it stays asleep.
 export function resumeAudio() {
   if (!A.ctx) return;
-  if (A.ctx.state === 'suspended') {
-    const pending = A.ctx.resume();
-    if (pending && pending.catch) pending.catch(() => {});
+  try {
+    if (A.ctx.state === 'suspended' || A.ctx.state === 'interrupted') {
+      const pending = A.ctx.resume();
+      if (pending && pending.catch) pending.catch(() => {});
+    }
+  } catch (error) {
+    // Still asleep: the next touch tries again.
   }
+}
+
+function hookUnlock() {
+  if (unlockHooked || typeof window === 'undefined') return;
+  unlockHooked = true;
+
+  const wake = () => {
+    resumeAudio();
+    if (track && A.ctx) {
+      // The clock starts now, so the loop picks up from this moment.
+      track.next = Math.max(track.next, A.ctx.currentTime + 0.08);
+    }
+  };
+
+  for (const name of ['pointerdown', 'touchstart', 'keydown']) {
+    window.addEventListener(name, wake, { passive: true });
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) wake();
+    });
+  }
+}
+
+/// 混响: a short stereo impulse response — noise falling away fast — for the
+/// convolver that sits behind the music bus.
+function makeImpulse(ctx, seconds, decay) {
+  const rate = ctx.sampleRate;
+  const length = Math.max(1, Math.floor(rate * seconds));
+  const buffer = ctx.createBuffer(2, length, rate);
+
+  for (let channel = 0; channel < 2; channel++) {
+    const data = buffer.getChannelData(channel);
+    for (let i = 0; i < length; i++) {
+      const t = i / length;
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, decay);
+    }
+  }
+  return buffer;
 }
 
 function makeNoise(ctx, seconds) {
@@ -490,84 +577,256 @@ export const Sfx = {
 
 // ---------------------------------------------------------------- music
 
-// Each track is a bar of sixteen steps: a bass pulse, a lead line, a quiet
-// arpeggio and a hat, plus a pad chord on the downbeat. `kick` lays the low
-// drum in (the menus have none, battle has a march, the boss a sprint), and
-// `drone` starts the ambient bed that sits under the menus.
+// 都节音阶: the Japanese miyako-bushi scale — root, minor second, fourth,
+// fifth and minor sixth (D, Eb, G, A, Bb on D). Every note in every track is
+// written as a degree, so the whole score stays in one mode.
+const MIYAKO = [0, 1, 5, 7, 8];
+
+function miyako(base, degree) {
+  const step = ((degree % MIYAKO.length) + MIYAKO.length) % MIYAKO.length;
+  const octave = Math.floor(degree / MIYAKO.length);
+  return base + MIYAKO[step] + octave * 12;
+}
+
+/// 拨弦: one plucked string — a triangle body that twangs a touch sharp at
+/// the attack, a sawtooth octave that carries the plectrum's bite and dies in
+/// a blink, and a lowpass that closes as the note rings out. The music bus
+/// carries the room's reverb, so the strings ring on after the finger leaves.
+function pluck(note, at, vol, dur, opts = {}) {
+  const ctx = A.ctx;
+  const bus = opts.bus || A.music;
+  if (!ctx || !bus || !note) return;
+
+  const freq = midi(note);
+  const start = ctx.currentTime + Math.max(0, at);
+  const stop = start + Math.max(0.09, dur);
+
+  const out = ctx.createGain();
+  out.gain.setValueAtTime(Math.max(0.0002, vol), start);
+  out.gain.exponentialRampToValueAtTime(0.0001, stop);
+  connectPan(out, bus, opts.pan || 0);
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.Q.value = 1.1;
+  filter.frequency.setValueAtTime(Math.min(6800, freq * 11), start);
+  filter.frequency.exponentialRampToValueAtTime(
+    Math.max(320, freq * 1.7),
+    stop
+  );
+  filter.connect(out);
+
+  const body = ctx.createOscillator();
+  body.type = 'triangle';
+  body.frequency.setValueAtTime(freq * 1.015, start);
+  body.frequency.exponentialRampToValueAtTime(Math.max(30, freq), start + 0.05);
+  body.connect(filter);
+
+  const top = ctx.createOscillator();
+  top.type = 'sawtooth';
+  top.frequency.setValueAtTime(freq * 2, start);
+  const topGain = ctx.createGain();
+  topGain.gain.setValueAtTime(
+    Math.max(0.0002, vol * 0.34 * (opts.bright || 1)),
+    start
+  );
+  topGain.gain.exponentialRampToValueAtTime(
+    0.0001,
+    start + Math.min(0.2, dur * 0.55)
+  );
+  top.connect(topGain);
+  topGain.connect(filter);
+
+  body.start(start);
+  body.stop(stop + 0.04);
+  top.start(start);
+  top.stop(start + Math.min(0.24, dur) + 0.04);
+
+  // 拨片: a breath of high air as the finger leaves the string.
+  noise({
+    dur: 0.02,
+    vol: Math.max(0.003, vol * 0.22),
+    filter: 3800,
+    type: 'highpass',
+    at,
+    pan: opts.pan || 0,
+    bus
+  });
+}
+
+/// 太鼓: the low drum that gives the battle its pulse — a sine dropping fast
+/// into the floor, with a skin slap from the noise on the front. The boss's
+/// big drum is lower, longer, and has a second sub thump underneath it.
+function taikoHit(at, vol = 0.1, heavy = false) {
+  const top = heavy ? 86 : 112;
+  const bottom = heavy ? 30 : 42;
+  tone({
+    freq: top,
+    to: bottom,
+    type: 'sine',
+    dur: heavy ? 0.34 : 0.22,
+    vol,
+    at,
+    bus: A.music
+  });
+  if (heavy) {
+    tone({
+      freq: top * 0.55,
+      to: 24,
+      type: 'sine',
+      dur: 0.46,
+      vol: vol * 0.7,
+      at,
+      bus: A.music
+    });
+  }
+  noise({
+    dur: heavy ? 0.06 : 0.045,
+    vol: vol * 0.34,
+    filter: heavy ? 1000 : 1500,
+    type: 'bandpass',
+    at,
+    bus: A.music
+  });
+}
+
+// Each track is one bar of sixteen steps, written in miyako-bushi degrees from
+// the track's own base midi note. `taiko` lays the low drum in; in battle
+// `extraTaiko` steps join one by one as the wave climbs, so the drums only
+// ever thicken. `drone` keeps the quiet ambient bed under the menus.
 const TRACKS = {
+  // 首页/选角: slow and unhurried — sparse plucks over the ambient bed.
   menu: {
-    bpm: 72,
+    bpm: 66,
+    bassBase: 38,
+    leadBase: 50,
+    arpBase: 62,
+    padBase: 50,
     bass: [
-      45, null, null, null, 43, null, null, null,
-      41, null, null, null, 43, null, null, null
+      0, null, null, null, null, null, null, null,
+      3, null, null, null, 2, null, null, null
     ],
+    bassVol: 0.085,
     lead: [
-      72, null, null, null, null, null, 76, null,
-      72, null, null, null, null, null, null, null
+      5, null, null, null, 6, null, 5, null,
+      4, null, null, null, 2, null, null, null
     ],
+    leadVol: 0.065,
     arp: [
-      69, null, null, null, 67, null, null, null,
-      65, null, null, null, 67, null, null, null
+      null, null, null, null, 7, null, null, null,
+      null, null, null, null, 8, null, 7, null
     ],
-    hat: [
-      0, 0, 0, 0, 0, 0, 0, 0,
-      0, 0, 0, 0, 0, 0, 0, 0
-    ],
-    kick: [
-      0, 0, 0, 0, 0, 0, 0, 0,
-      0, 0, 0, 0, 0, 0, 0, 0
-    ],
-    pad: [45, 48, 52],
+    arpVol: 0.026,
+    pad: [0, 2, 4],
+    padVol: 0.034,
+    taiko: null,
+    shaker: null,
     drone: true
   },
-  battle: {
-    bpm: 142,
+  // 商店: the slowest and lightest — a few soft plucks and a hush of brush.
+  shop: {
+    bpm: 54,
+    bassBase: 38,
+    leadBase: 50,
+    arpBase: 62,
+    padBase: 50,
     bass: [
-      40, 40, null, 40, null, 40, null, 40,
-      43, null, 43, null, 45, 45, null, null
+      0, null, null, null, null, null, null, null,
+      0, null, null, null, null, null, 2, null
     ],
+    bassVol: 0.06,
     lead: [
-      64, null, 67, null, 71, null, 67, 64,
-      62, null, 64, null, 71, null, 74, null
+      4, null, null, null, null, null, 5, null,
+      null, null, 3, null, null, null, 2, null
     ],
+    leadVol: 0.05,
     arp: [
-      76, 79, 83, 79, 76, 79, 83, 86,
-      74, 76, 79, 76, 74, 71, 67, 71
+      null, null, null, null, 6, null, null, null,
+      null, null, 5, null, null, null, null, null
     ],
-    hat: [
-      1, 0, 1, 0, 1, 0, 1, 0,
-      1, 0, 1, 0, 1, 0, 1, 1
+    arpVol: 0.02,
+    pad: [0, 2, 4],
+    padVol: 0.028,
+    taiko: null,
+    shaker: [
+      0, 0, 0, 0, 1, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 1, 0
     ],
-    // A marching kick, twice a beat at this tempo: urgent without flailing.
-    kick: [
-      1, 0, 0, 1, 0, 0, 1, 0,
-      1, 0, 0, 1, 0, 0, 1, 1
-    ],
-    pad: [40, 43, 47]
+    shakerVol: 0.006,
+    drone: false
   },
+  // 战斗: faster, with a taiko pulse that thickens as the waves climb.
+  battle: {
+    bpm: 140,
+    bassBase: 38,
+    leadBase: 50,
+    arpBase: 62,
+    padBase: 50,
+    bass: [
+      0, null, 0, null, 2, null, null, 3,
+      0, null, 0, null, 4, null, 3, null
+    ],
+    bassVol: 0.085,
+    lead: [
+      5, null, 7, 5, 6, null, 5, null,
+      4, 5, null, 7, 6, null, 5, null
+    ],
+    leadVol: 0.06,
+    arp: [
+      0, 2, 4, 2, 0, 2, 4, 5,
+      3, 4, 2, 4, 3, 2, 1, 2
+    ],
+    arpVol: 0.024,
+    pad: [0, 2, 4],
+    padVol: 0.03,
+    taiko: [
+      2, 0, 0, 0, 1, 0, 0, 0,
+      2, 0, 0, 0, 1, 0, 1, 0
+    ],
+    // 波次越往后鼓点越密: one more step joins every three waves.
+    extraTaiko: [6, 2, 10, 3, 7, 11, 15, 13],
+    taikoVol: 0.095,
+    shaker: [
+      0, 1, 0, 1, 0, 1, 0, 1,
+      0, 1, 0, 1, 0, 1, 0, 1
+    ],
+    shakerVol: 0.018
+  },
+  // Boss: a tighter, darker fight — heavier drums, tense lead, low pad.
   boss: {
     bpm: 152,
+    bassBase: 38,
+    leadBase: 50,
+    arpBase: 62,
+    padBase: 50,
+    heavy: true,
     bass: [
-      36, null, 36, null, 36, null, 39, null,
-      36, null, 36, null, 41, null, 39, null
+      0, 0, null, 0, 0, null, 1, null,
+      0, 0, null, 0, 0, null, 3, 2
     ],
+    bassVol: 0.09,
     lead: [
-      63, null, 66, null, 70, null, 66, 63,
-      61, null, 63, null, 70, null, 73, null
+      5, null, 5, 6, null, 5, null, 4,
+      3, null, 4, null, 5, 6, 7, null
     ],
+    leadVol: 0.065,
     arp: [
-      75, 78, 82, 78, 75, 78, 82, 85,
-      73, 75, 78, 75, 73, 70, 66, 70
+      0, 3, 1, 3, 0, 3, 2, 3,
+      0, 3, 1, 3, 2, 4, 3, 1
     ],
-    hat: [
-      1, 1, 1, 0, 1, 1, 1, 0,
-      1, 1, 1, 0, 1, 1, 1, 1
+    arpVol: 0.025,
+    pad: [0, 1, 3],
+    padVol: 0.036,
+    taiko: [
+      2, 0, 1, 0, 2, 0, 1, 1,
+      2, 0, 1, 0, 2, 1, 2, 1
     ],
-    kick: [
-      1, 0, 1, 0, 1, 0, 1, 0,
+    taikoVol: 0.13,
+    shaker: [
+      1, 0, 1, 0, 1, 0, 1, 1,
       1, 0, 1, 0, 1, 1, 1, 1
     ],
-    pad: [36, 39, 43]
+    shakerVol: 0.022
   }
 };
 
@@ -581,104 +840,108 @@ function pickNote(list, index) {
   return note === undefined ? null : note;
 }
 
-/// The low drum that gives the battle its pulse: a sine that drops fast into
-/// the floor, with a whisper of click on the front so it reads in a busy mix.
-function kick(at, vol = 0.1) {
-  tone({
-    freq: 118,
-    to: 42,
-    type: 'sine',
-    dur: 0.2,
-    vol,
-    at,
-    bus: A.music
-  });
-  noise({
-    dur: 0.03,
-    vol: vol * 0.22,
-    filter: 1900,
-    type: 'highpass',
-    at,
-    bus: A.music
-  });
-}
-
 function scheduleMusic() {
-  if (!A.ctx || !track) return;
+  const ctx = A.ctx;
+  if (!ctx || !track) return;
+
+  // 解锁: a phone keeps the audio asleep until the first touch; the clock
+  // stands still, so the loop waits instead of piling notes up.
+  if (ctx.state !== 'running') {
+    track.next = ctx.currentTime + 0.12;
+    return;
+  }
 
   const def = TRACKS[track.name] || TRACKS.battle;
   const stepLen = 60 / def.bpm / 4;
+  const wave = track.name === 'battle' ? A.wave || 1 : 1;
+  const dense = Math.min(
+    def.extraTaiko ? def.extraTaiko.length : 0,
+    Math.floor(wave / 3)
+  );
   let guard = 0;
 
-  while (track.next < A.ctx.currentTime + 0.6 && guard < 48) {
+  while (track.next < ctx.currentTime + 0.6 && guard < 48) {
     guard += 1;
 
-    const index = track.step % def.bass.length;
-    const at = Math.max(0, track.next - A.ctx.currentTime);
+    const step = track.step;
+    const index = step % 16;
+    const at = Math.max(0, track.next - ctx.currentTime);
 
-    const bassNote = pickNote(def.bass, index);
-    if (bassNote !== null) {
-      tone({
-        freq: midi(bassNote),
-        type: 'triangle',
-        dur: stepLen * 3.2,
-        vol: 0.12,
-        at,
-        bus: A.music
-      });
-    }
+    if (musicOn) {
+      const bassNote = pickNote(def.bass, step);
+      if (bassNote !== null) {
+        pluck(
+          miyako(def.bassBase, bassNote),
+          at,
+          def.bassVol,
+          stepLen * 4.4,
+          { bright: 0.45, pan: -0.16 }
+        );
+      }
 
-    const leadNote = pickNote(def.lead, index);
-    if (leadNote !== null) {
-      tone({
-        freq: midi(leadNote),
-        type: 'square',
-        dur: stepLen * 1.4,
-        vol: 0.035,
-        at,
-        bus: A.music
-      });
-    }
+      const leadNote = pickNote(def.lead, step);
+      if (leadNote !== null) {
+        pluck(
+          miyako(def.leadBase, leadNote),
+          at,
+          def.leadVol,
+          stepLen * 2.8,
+          { bright: 1, pan: 0.12 }
+        );
+      }
 
-    const arpNote = pickNote(def.arp, index);
-    if (arpNote !== null) {
-      tone({
-        freq: midi(arpNote),
-        type: 'sine',
-        dur: stepLen * 0.8,
-        vol: 0.02,
-        at,
-        bus: A.music
-      });
-    }
+      const arpNote = pickNote(def.arp, step);
+      if (arpNote !== null) {
+        pluck(
+          miyako(def.arpBase, arpNote),
+          at,
+          def.arpVol,
+          stepLen * 1.8,
+          { bright: 1.3, pan: -0.26 }
+        );
+      }
 
-    if (def.kick && def.kick[index % def.kick.length]) {
-      kick(at, 0.1);
-    }
+      // 太鼓: in battle every three waves adds one more drum step.
+      let hit = def.taiko ? pickNote(def.taiko, step) : 0;
+      if (
+        !hit &&
+        def.extraTaiko &&
+        dense > 0 &&
+        def.extraTaiko.indexOf(index) >= 0 &&
+        def.extraTaiko.indexOf(index) < dense
+      ) {
+        hit = 1;
+      }
+      if (hit) {
+        const vol = def.taikoVol || 0.09;
+        taikoHit(at, hit >= 2 ? vol : vol * 0.72, !!def.heavy);
+      }
 
-    if (def.hat && def.hat[index % def.hat.length]) {
-      noise({
-        dur: 0.03,
-        vol: 0.03,
-        at,
-        filter: 5200,
-        type: 'highpass',
-        bus: A.music
-      });
-    }
-
-    // One chord per bar, held under everything else.
-    if (track.step % 16 === 0 && def.pad) {
-      def.pad.forEach((note, i) =>
-        tone({
-          freq: midi(note),
-          type: 'triangle',
-          dur: stepLen * 14,
-          vol: 0.026,
-          at: at + i * 0.012,
+      if (def.shaker && pickNote(def.shaker, step)) {
+        noise({
+          dur: 0.04,
+          vol: def.shakerVol || 0.018,
+          filter: 6200,
+          type: 'bandpass',
+          at,
+          pan: 0.2,
           bus: A.music
-        })
-      );
+        });
+      }
+
+      // One chord per bar, held under everything else.
+      if (index === 0 && def.pad) {
+        def.pad.forEach((degree, i) =>
+          tone({
+            freq: midi(miyako(def.padBase, degree)),
+            type: 'triangle',
+            dur: stepLen * 15,
+            vol: def.padVol,
+            at: at + i * 0.014,
+            bus: A.music
+          })
+        );
+      }
     }
 
     track.step += 1;
@@ -691,11 +954,11 @@ function scheduleMusic() {
 /// breathes the filter and a whisper of air. No beat — the battle brings that.
 function startDrone() {
   const ctx = A.ctx;
-  if (!ctx || !A.music || A.drone) return;
+  if (!ctx || !A.music || A.drone || !musicOn) return;
 
   const gain = A.ctx.createGain();
   gain.gain.value = 0.0001;
-  gain.gain.setTargetAtTime(0.075, ctx.currentTime + 0.05, 1.6);
+  gain.gain.setTargetAtTime(0.058, ctx.currentTime + 0.05, 1.6);
   gain.connect(A.music);
 
   const filter = ctx.createBiquadFilter();
@@ -783,14 +1046,18 @@ function stopDrone() {
   }
 }
 
-/// The menu keeps its ambient bed; the run hands the low end to the kick drum.
+/// The menu keeps its ambient bed; the run hands the low end to the taiko.
 function syncAmbience() {
+  if (!musicOn) {
+    stopDrone();
+    return;
+  }
   if (track && track.name === 'menu') startDrone();
   else stopDrone();
 }
 
-/// Switches the running loop: 'menu', 'battle' or 'boss'. The scene that started
-/// the music keeps scheduling it.
+/// Switches the running loop: 'menu', 'shop', 'battle' or 'boss'. The scene
+/// that started the music keeps scheduling it.
 export function setMusicTrack(name) {
   if (!track || !name || track.name === name) return;
   track.name = name;
@@ -798,12 +1065,48 @@ export function setMusicTrack(name) {
   syncAmbience();
 }
 
+/// 波次越往后鼓点越密: the wave the battle drums are climbing with. Only the
+/// battle loop reads it; the menus, the shop and the boss keep their own pace.
+export function setMusicWave(wave) {
+  A.wave = Math.max(1, Math.floor(wave || 1));
+}
+
+/// 音乐开关: whether the background music plays; the effects are untouched.
+export function isMusicOn() {
+  return musicOn;
+}
+
+export function setMusicOn(on) {
+  musicOn = !!on;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(MUSIC_KEY, musicOn ? 'on' : 'off');
+    }
+  } catch (error) {
+    // No storage: the choice just will not survive a reload.
+  }
+  applyMusicGain();
+  syncAmbience();
+  return musicOn;
+}
+
+function applyMusicGain() {
+  if (!A.ctx || !A.music) return;
+  const target = musicOn ? MUSIC_VOLUME * (A.duck || 1) : 0;
+  const now = A.ctx.currentTime;
+  try {
+    A.music.gain.cancelScheduledValues(now);
+    A.music.gain.setTargetAtTime(target, now, 0.15);
+  } catch (error) {
+    A.music.gain.value = target;
+  }
+}
+
 /// Pulls the music back while a menu sits over the run, and puts it back after.
 export function duckMusic(scale) {
-  if (!A.ctx || !A.music) return;
-  const target = Math.max(0.12, Math.min(1, scale)) * MUSIC_VOLUME;
-  A.music.gain.cancelScheduledValues(A.ctx.currentTime);
-  A.music.gain.setTargetAtTime(target, A.ctx.currentTime, 0.2);
+  if (!Number.isFinite(scale)) return;
+  A.duck = Math.max(0.12, Math.min(1, scale));
+  applyMusicGain();
 }
 
 export function startMusic(scene, name) {

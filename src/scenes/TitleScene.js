@@ -9,7 +9,12 @@ import { makeButton, vermilionButton, paperButton } from '../ui/widgets.js';
 import { haptic } from '../haptics.js';
 import { loadProgress, formatDuration, clearProgress } from '../game/progress.js';
 import { loadMeta } from '../game/meta.js';
-import { initAudio, startMusic } from '../game/audio.js';
+import {
+  initAudio,
+  startMusic,
+  isMusicOn,
+  setMusicOn
+} from '../game/audio.js';
 import { sharpenText } from '../ui/text.js';
 import { applyCameraZoom, viewSize } from '../ui/view.js';
 import { preloadTitleArt } from '../art/textures.js';
@@ -370,6 +375,35 @@ export class TitleScene extends Phaser.Scene {
     ]);
   }
 
+  /// 设置: today just the music, kept apart from the effects and on by default.
+  openSettings() {
+    haptic('tick');
+    const on = isMusicOn();
+    this.buildSheet(
+      '设置',
+      [
+        `背景音乐：${on ? '开' : '关'}`,
+        '音乐与音效分开，音效始终保留。',
+        '手机浏览器在第一次点击后才出声。'
+      ],
+      [
+        {
+          label: on ? '关闭音乐' : '开启音乐',
+          accent: 0xe8b34b,
+          onPress: () => this.toggleMusic()
+        },
+        { label: '关闭', accent: 0xcbb489, onPress: () => this.rebuild() }
+      ]
+    );
+  }
+
+  toggleMusic() {
+    setMusicOn(!isMusicOn());
+    haptic('tick');
+    this.rebuild();
+    this.openSettings();
+  }
+
   openCompendium() {
     haptic('tick');
     this.buildSheet('图鉴 / 成就', [], [
@@ -445,6 +479,18 @@ export class TitleScene extends Phaser.Scene {
       .setInteractive();
 
     this.clearText.on('pointerdown', () => this.tapClear());
+
+    // 设置: tucked beside the wipe, the only place the music switch lives.
+    this.add
+      .text(W - 14 * s, H - 30 * s, '设置', {
+        fontFamily: FONT,
+        fontSize: `${Math.round(10 * s)}px`,
+        color: COLORS.dim
+      })
+      .setOrigin(1, 1)
+      .setDepth(3)
+      .setInteractive()
+      .on('pointerdown', () => this.openSettings());
   }
 
   buildVersion(W, H, s) {

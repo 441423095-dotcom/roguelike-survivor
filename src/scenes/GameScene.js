@@ -24,7 +24,13 @@ import {
   grassRegrowDelay,
   fruitDropChance
 } from '../game/passives.js';
-import { Sfx, setMusicTrack, duckMusic, panFor } from '../game/audio.js';
+import {
+  Sfx,
+  setMusicTrack,
+  setMusicWave,
+  duckMusic,
+  panFor
+} from '../game/audio.js';
 import {
   ELEMENTS,
   summonElement,
@@ -6208,8 +6214,10 @@ export class GameScene extends Phaser.Scene {
     // wave's price, so a cheap level cannot be saved up across waves.
     s.xpNext = Math.max(s.xpNext, xpForLevel(wave));
 
-    // The loops switch with the stakes: a boss wave gets its own tense track.
+    // The loops switch with the stakes: a boss wave gets its own tense track,
+    // and the battle drums climb as the wave goes deeper.
     setMusicTrack(isBossWave(wave) ? 'boss' : 'battle');
+    setMusicWave(wave);
 
     this.announceAchievements(
       recordAchievement(
@@ -7633,7 +7641,9 @@ export class GameScene extends Phaser.Scene {
   openShop() {
     this.shopOpen = true;
     this.shopRefreshes = 0;
-    duckMusic(0.45);
+    // 商店: the slowest, lightest loop plays while the shop stands open.
+    setMusicTrack('shop');
+    duckMusic(1);
     this.buildShopStock();
 
     const launch = () => {
@@ -7821,6 +7831,9 @@ export class GameScene extends Phaser.Scene {
   /// picked. With nothing banked the run simply rolls on.
   leaveShop() {
     this.shopOpen = false;
+    // The shop's slow loop gives way to the fight as soon as the shop closes;
+    // the next wave's start puts the boss loop in when it is a boss wave.
+    setMusicTrack('battle');
     duckMusic(1);
 
     if (!this.running) return;
