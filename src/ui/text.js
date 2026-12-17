@@ -12,7 +12,9 @@
 
 import { DPR } from './view.js';
 
-export const TEXT_RESOLUTION = Math.max(1, Math.min(2, Math.round(DPR)));
+// 清晰文字: match the phone's own density (up to three) so every glyph is
+// rasterised at the same pixels it is finally shown at.
+export const TEXT_RESOLUTION = Math.max(1, Math.min(3, Math.round(DPR)));
 
 export function sharpenText(scene) {
   const list = scene && scene.children && scene.children.list;

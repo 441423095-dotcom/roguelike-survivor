@@ -8,7 +8,7 @@
 import { computeLayout } from '../ui/layout.js';
 import { COLORS, FONT } from '../ui/style.js';
 import { addItemIcon } from '../ui/widgets.js';
-import { sharpenText } from '../ui/text.js';
+import { TEXT_RESOLUTION, sharpenText } from '../ui/text.js';
 import { haptic } from '../haptics.js';
 import { SCHOOL_BY_KEY, schoolCounts } from '../game/schools.js';
 import { Sfx } from '../game/audio.js';
@@ -84,6 +84,18 @@ export class ShopScene extends Phaser.Scene {
 
   create() {
     applyCameraZoom(this);
+
+    // 像素清晰: the room and cat pictures are drawn at the panel's device
+    // pixels; nearest filtering keeps their pixels crisp instead of smearing
+    // them across a larger screen.
+    for (const key of ['shop-bg2', 'shop-bg', 'shop-cat2']) {
+      if (!this.textures.exists(key) || !Phaser.Textures.FilterMode) continue;
+      const texture = this.textures.get(key);
+      if (texture && texture.setFilter) {
+        texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      }
+    }
+
     this.build();
 
     this.scale.on('resize', this.onResize, this);
@@ -337,12 +349,12 @@ export class ShopScene extends Phaser.Scene {
     // 底部: the hint, the continue key and the owned strip are measured from
     // the bottom up, so the cards above them can never slide under them.
     const hintSize = Math.max(9, Math.round(11 * s));
-    const hintY = H - Math.max(4, Math.round(8 * s)) - hintSize * 0.5;
+    const hintY = H - Math.max(10, Math.round(20 * s)) - hintSize * 0.5;
 
     const contW = Math.min(contentW, 250 * s);
-    const contH = Math.max(26, Math.round(40 * s));
+    const contH = Math.max(28, Math.round(42 * s));
     const contY =
-      hintY - hintSize * 0.5 - Math.max(4, Math.round(8 * s)) - contH / 2;
+      hintY - hintSize * 0.5 - Math.max(6, Math.round(12 * s)) - contH / 2;
 
     const replacing = !!this.replaceItem;
     // 流派行: the owned strip keeps a row under each icon for its school and
@@ -427,6 +439,8 @@ export class ShopScene extends Phaser.Scene {
     // What the run already carries, right where the thumb already is.
     this.buildOwnedBar(W, H, s, contentW, barTop, barH);
 
+    // 继续战斗: always on top of the shop, at a fixed spot at the foot of the
+    // panel, so neither the cards nor the owned strip can ever hide it.
     this.vermilionButton({
       x: W / 2,
       y: contY,
@@ -435,7 +449,7 @@ export class ShopScene extends Phaser.Scene {
       icon: 'play',
       label: '继续战斗',
       fontSize: Math.max(12, Math.round(16 * s)),
-      depth: 10,
+      depth: 30,
       primary: true,
       onPress: () => this.leave()
     });
@@ -717,6 +731,7 @@ export class ShopScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(12);
+    label.setResolution(TEXT_RESOLUTION);
 
     const padX = Math.max(5, Math.round(8 * s));
     const padY = Math.max(3, Math.round(5 * s));
@@ -994,6 +1009,7 @@ export class ShopScene extends Phaser.Scene {
     weapons.forEach((slot, index) => {
       const cx = x + 14 * s + chipR + index * step;
       const rarity = rarityFor(slot.rarity || 'common');
+      const def = weaponDef(slot);
 
       chipG.fillStyle(0x33241f, 0.96);
       chipG.fillCircle(cx, chipY, chipR);
@@ -2118,6 +2134,7 @@ export class ShopScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(31);
+    label.setResolution(TEXT_RESOLUTION);
 
     const padX = Math.max(8, Math.round(14 * ds));
     const padY = Math.max(5, Math.round(9 * ds));

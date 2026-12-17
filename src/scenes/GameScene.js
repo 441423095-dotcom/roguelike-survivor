@@ -1702,30 +1702,43 @@ export class GameScene extends Phaser.Scene {
       const dy = py - this.joyOriginY;
       const distSq = dx * dx + dy * dy;
 
-      // 4px dead zone: the old 8px felt like the character was waiting for you.
-      if (distSq > 16) {
-        const dist = Math.sqrt(distSq);
+      // 死区: only a thumb's nudge is ignored; the direction is a full 360°
+      // heading from where the finger landed to where it is now, never snapped
+      // to the four screen axes.
+      const dead = 3;
+      const dist = Math.sqrt(distSq);
+      if (dist > dead) {
         const inv = 1 / dist;
-        this.joyDir.set(dx * inv, dy * inv);
+        const tx = dx * inv;
+        const ty = dy * inv;
+
+        // 转向平滑: the heading eases round to the finger's direction at a
+        // quick turn rate, so the hero turns through every angle without
+        // jumping a quadrant.
+        if (this.joyDir.lengthSq() < 0.01) {
+          this.joyDir.set(tx, ty);
+        } else {
+          const current = Math.atan2(this.joyDir.y, this.joyDir.x);
+          const target = Math.atan2(ty, tx);
+          let diff = target - current;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          const heading = current + diff * Math.min(1, dt * 22);
+          this.joyDir.set(Math.cos(heading), Math.sin(heading));
+        }
         this.lastDir.copy(this.joyDir);
 
-        const reach = Math.min(1, dist / 140);
+        // 模拟摇杆: a slow walk at the dead zone's edge grows to a full run
+        // once the finger passes the stick's ring — drag further, move faster.
+        const radius = 96;
+        const reach = Phaser.Math.Clamp((dist - dead) / (radius - dead), 0, 1);
+        const pace = 0.3 + 1.0 * reach;
         // 章鱼墨汁: ink on the floor slows the hero's feet for a moment.
         const ink = this.time.now < (this.inkUntil || 0) ? 0.65 : 1;
         // 冰霜巨人: an ice shard or a patch of ice slows the feet as well.
         const frost = this.time.now < (this.frostSlowUntil || 0) ? 0.6 : 1;
-        const speed =
-          this.state.speed * Math.min(ink, frost) * (0.9 + 0.35 * reach);
+        const speed = this.state.speed * Math.min(ink, frost) * pace;
         this.player.setVelocity(this.joyDir.x * speed, this.joyDir.y * speed);
-
-        // Keep the stick under a comfortable radius: past it the origin trails
-        // the finger, so a long drag keeps the same direction and speed instead
-        // of demanding ever-longer swipes.
-        const maxDrag = 120;
-        if (dist > maxDrag) {
-          this.joyOriginX = px - dx * inv * maxDrag;
-          this.joyOriginY = py - dy * inv * maxDrag;
-        }
       } else {
         this.joyDir.set(0, 0);
         this.player.setVelocity(0, 0);

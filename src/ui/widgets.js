@@ -352,9 +352,18 @@ export function paperButton(scene, opt) {
 /// Pack sprite icon for a weapon/passive key, sized to fit a square box.
 export function addItemIcon(scene, x, y, key, size, depth = 3) {
   const tex = `item-${key}`;
-  const img = scene.add
-    .image(x, y, scene.textures.exists(tex) ? tex : 'item-blaster')
-    .setDepth(depth);
+  const use = scene.textures.exists(tex) ? tex : 'item-blaster';
+
+  // 像素清晰: the library icons are small pixel pictures shown large on a
+  // card; nearest filtering keeps their pixels crisp instead of blurring them.
+  if (scene.textures.exists(use) && Phaser.Textures.FilterMode) {
+    const texture = scene.textures.get(use);
+    if (texture && texture.setFilter) {
+      texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    }
+  }
+
+  const img = scene.add.image(x, y, use).setDepth(depth);
   const scale = size / Math.max(img.width, img.height);
   img.setScale(scale);
   return img;

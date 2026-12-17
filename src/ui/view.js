@@ -11,9 +11,9 @@
 // Which is why scenes ask viewSize() instead of reading this.scale.gameSize:
 // that one is in device pixels.
 
-// Two is the compromise: a 3x phone still gains most of the sharpness, without
-// three times the fill rate the GPU has to push every frame.
-export const DPR = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+// 设备像素: draw at the screen's real devicePixelRatio (up to three) so text
+// and icons stay sharp at the phone's own density instead of being stretched.
+export const DPR = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
 
 /// The size a scene draws in: the canvas in device pixels, back in CSS pixels.
 export function viewSize(source) {
