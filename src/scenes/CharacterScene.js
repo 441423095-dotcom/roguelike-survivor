@@ -383,11 +383,10 @@ export class CharacterScene extends Phaser.Scene {
 
       g.clear();
       // 纸面与木框: cream paper, a thin dark wood frame; the chosen card
-      // wears a vermilion frame instead.
+      // wears a vermilion frame instead. Clean paper — no highlight band
+      // ghosting above the name.
       g.fillStyle(unlocked ? (selected ? PAPER_CHOSEN : PAPER) : PAPER_LOCK, 0.98);
       g.fillRoundedRect(cx - w / 2, top, w, h, 12);
-      g.fillStyle(0xfff0d0, 0.5);
-      g.fillRoundedRect(cx - w / 2 + 3, top + 2, w - 6, Math.max(2, h * 0.14), 10);
       g.lineStyle(selected ? 2.6 : 2, selected ? CHOSEN : FRAME, 1);
       g.strokeRoundedRect(cx - w / 2 + 1, top + 1, w - 2, h - 2, 12);
 

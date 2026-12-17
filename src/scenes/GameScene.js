@@ -97,6 +97,8 @@ import { DPR, applyCameraZoom, viewSize } from '../ui/view.js';
 
 const BLINK_COOLDOWN = 4000;
 const BLINK_INVULN = 900;
+// 虚拟摇杆: the ring the thumb steers across, in CSS pixels.
+const JOY_RADIUS = 52;
 // 连杀赏金: a chain closes after three seconds without a kill.
 const COMBO_WINDOW = 3000;
 // 体型: every sprite on the field is drawn at this share of its 48px frame, so
@@ -1146,6 +1148,9 @@ export class GameScene extends Phaser.Scene {
       .setDepth(20)
       .setTint(0xf5dfae);
 
+    // 虚拟摇杆: its own overlay layer, above the fight and below the keys.
+    this.joyGfx = this.add.graphics().setDepth(21).setScrollFactor(0);
+
     this.dashGfx.setScrollFactor(1);
     this.dashRing.setScrollFactor(1);
     this.dashIcon.setScrollFactor(1);
@@ -1155,16 +1160,54 @@ export class GameScene extends Phaser.Scene {
     this.slotPositions = [];
 
     this.drawFlashButton();
+    this.drawJoystick();
 
     this.input.on('pointerdown', this.onPointerDown, this);
     this.input.on('pointerup', this.onPointerUp, this);
     this.input.on('pointerupoutside', this.onPointerUp, this);
   }
 
-  /// The stick is deliberately invisible: you steer by dragging anywhere on the
-  /// screen, and the character moving is the only feedback needed.
+  /// 虚拟摇杆: a translucent disc appears where the thumb lands, the knob
+  /// rides the finger while it steers, and both fade away on release. The
+  /// heading itself is still the full 360° drag from updateMovement — this
+  /// only paints what the thumb is doing.
   drawJoystick() {
-    // Intentionally draws nothing.
+    const g = this.joyGfx;
+    if (!g) return;
+    g.clear();
+
+    const p = this.joyPointer;
+    if (!p) return;
+
+    const ox = this.joyOriginX;
+    const oy = this.joyOriginY;
+    const px = p.x / DPR;
+    const py = p.y / DPR;
+    const radius = JOY_RADIUS;
+
+    // 底盘: two quiet fills and a hairline ring, never loud enough to hide
+    // the fight underneath.
+    g.fillStyle(0x0d1420, 0.3);
+    g.fillCircle(ox, oy, radius);
+    g.fillStyle(0x0d1420, 0.16);
+    g.fillCircle(ox, oy, radius * 0.55);
+    g.lineStyle(2, 0xf5dfae, 0.4);
+    g.strokeCircle(ox, oy, radius);
+
+    // 摇杆头: rides the finger, clamped to the ring's edge.
+    const dx = px - ox;
+    const dy = py - oy;
+    const dist = Math.hypot(dx, dy) || 1;
+    const reach = Math.min(dist, radius);
+    const kx = ox + (dx / dist) * reach;
+    const ky = oy + (dy / dist) * reach;
+
+    g.fillStyle(0xf5dfae, 0.5);
+    g.fillCircle(kx, ky, 21);
+    g.fillStyle(0xffffff, 0.22);
+    g.fillCircle(kx - 4, ky - 5, 8);
+    g.lineStyle(2, 0xffffff, 0.75);
+    g.strokeCircle(kx, ky, 21);
   }
 
 
@@ -1272,6 +1315,7 @@ export class GameScene extends Phaser.Scene {
     this.joyOriginX = 0;
     this.joyOriginY = 0;
     this.joyDir.set(0, 0);
+    if (this.joyGfx) this.joyGfx.clear();
     if (this.player && this.player.body) this.player.body.velocity.set(0, 0);
   }
 
@@ -1597,6 +1641,7 @@ export class GameScene extends Phaser.Scene {
     if (this.hitStopUntil > 0) {
       if (this.time.now < this.hitStopUntil) {
         this.drawFlashButton();
+        this.drawJoystick();
         this.updateTopBar();
         return;
       }
@@ -1666,6 +1711,7 @@ export class GameScene extends Phaser.Scene {
     this.updateBlackholes(delta);
 
     this.drawFlashButton();
+    this.drawJoystick();
     this.updateTopBar();
     // 掉落箭头 and 小地图 only need a handful of redraws a second: they draw the
     // same few dots, and a tenth of a second behind a moving hero is invisible.
@@ -1730,7 +1776,7 @@ export class GameScene extends Phaser.Scene {
 
         // 模拟摇杆: a slow walk at the dead zone's edge grows to a full run
         // once the finger passes the stick's ring — drag further, move faster.
-        const radius = 96;
+        const radius = JOY_RADIUS;
         const reach = Phaser.Math.Clamp((dist - dead) / (radius - dead), 0, 1);
         const pace = 0.3 + 1.0 * reach;
         // 章鱼墨汁: ink on the floor slows the hero's feet for a moment.
@@ -6780,17 +6826,12 @@ export class GameScene extends Phaser.Scene {
       if (shot.active) this.kill(shot);
     }
 
-    // 首领宝箱: set down beside the hero wherever the fight ended.
-    const W = this.world;
-    this.spawnChest(
-      Phaser.Math.Clamp(this.player.x + 90, 60, W.width - 60),
-      Phaser.Math.Clamp(this.player.y, 60, W.height - 60)
-    );
-
-    // 石灯笼神龛: a lantern lights up at the top of the arena with the chest.
+    // 石灯笼神龛: the lantern at the top of the arena is the boss's whole
+    // reward now — no chest, only its two blessings.
     this.spawnShrine();
+    this.showChestContinue();
 
-    this.banner('首领已击败', '踩开宝箱领奖励，或去顶部石灯笼祈福');
+    this.banner('首领已击败', '顶上的石灯笼还亮着，踩上去祈福');
     haptic('wave_clear');
   }
 
@@ -6842,7 +6883,7 @@ export class GameScene extends Phaser.Scene {
   /// 石灯笼神龛: after every boss falls a small stone lantern lights up near
   /// the top of the arena. Stepping on it lets the hero pick one of two
   /// blessings — a quarter of max health back, or a purse of coins that grows
-  /// with the wave. It burns out after one pick or ten seconds.
+  /// with the wave. It stays lit until the hero picks or the wave moves on.
   spawnShrine() {
     this.clearShrine();
 
@@ -6909,8 +6950,7 @@ export class GameScene extends Phaser.Scene {
     this.shrine = {
       container,
       x,
-      y,
-      until: this.time.now + 10000
+      y
     };
   }
 
@@ -6923,12 +6963,8 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    if (this.time.now >= shrine.until) {
-      // 神龛消散: ten seconds without a pick and the lamp burns out.
-      this.closeShrineChoice();
-      this.dissolveShrine();
-      return;
-    }
+    // 不限时: the lantern and its blessing wait for the player's own pick —
+    // no countdown can burn the offer out any more.
 
     if (this.shrineChoice) return;
     if (

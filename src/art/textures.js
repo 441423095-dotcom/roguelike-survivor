@@ -191,6 +191,26 @@ ITEM_ICON_SHEETS['pick-key'] = 'Items-Treasure-GoldKey';
 // 水果: a breakable's healing drop — the whole orange picture.
 ITEM_ICON_SHEETS['pick-fruit'] = 'Items-Food-SeedLarge';
 
+// 升级卡素材: the level-up cards wear the item-library picture of their stat,
+// not the line-drawn symbol — the picker shares the shop's material language.
+const UPGRADE_ICONS = {
+  heart: 'Items-Potion-Heart',
+  shield: 'Items-Equipment-Armor-ArmorNinja',
+  sparkles: 'Items-Symbol-Heal',
+  footprints: 'Items-Equipment-Shoes-BootsWinged',
+  zap: 'Items-Symbol-Upgrade',
+  swords: 'Items-Equipment-Tool-Axe',
+  target: 'Items-Symbol-Vision',
+  crosshair: 'Items-Projectile-Arrow',
+  magnet: 'Items-Treasure-SilverCoin',
+  coins: 'Items-Treasure-GoldCoin',
+  gauge: 'Items-Equipment-Shoes-GetaWood',
+  flame: 'Items-Object-ScrollFire'
+};
+for (const [key, name] of Object.entries(UPGRADE_ICONS)) {
+  ITEM_ICON_SHEETS[`up-${key}`] = name;
+}
+
 // 货架与可破坏物: whole library pictures, never a sliced tileset — the scroll
 // card's wood frame, the wooden rollers, plus the tree and the clay pot that
 // stand on the clean village ground and break on the hero's shots.

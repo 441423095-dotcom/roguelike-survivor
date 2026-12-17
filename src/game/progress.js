@@ -137,6 +137,28 @@ export function loadProgress() {
       if (bests[def.key].wave > CLEAR_WAVE) clears[def.key] = true;
     }
 
+    // 解锁迁移: a save from before the achievement conditions may list a hero
+    // it never really earned. A locked hero stays locked unless the saved
+    // numbers already satisfy its own condition.
+    let bestRunKills = 0;
+    for (const def of DIFFICULTIES) {
+      if (bests[def.key].kills > bestRunKills) bestRunKills = bests[def.key].kills;
+    }
+    const unlocked = (Array.isArray(data.unlocked) ? data.unlocked : []).filter(
+      (key) => {
+        const def = CHARACTERS.find((entry) => entry.key === key);
+        if (!def || !def.unlock) return true;
+        const rule = def.unlock;
+        return rule.type === 'wave'
+          ? DIFFICULTIES.some((d) => bests[d.key].wave >= rule.value)
+          : rule.type === 'runKills'
+            ? bestRunKills >= rule.value
+            : rule.type === 'clear'
+              ? !!clears[rule.value]
+              : true;
+      }
+    );
+
     return withTotals({
       character:
         typeof data.character === 'string' ? data.character : DEFAULT_CHARACTER,
@@ -145,7 +167,7 @@ export function loadProgress() {
       clears,
       characterClears: normaliseCharacterClears(data.characterClears),
       totalKills: Number(data.totalKills) || 0,
-      unlocked: Array.isArray(data.unlocked) ? data.unlocked : []
+      unlocked
     });
   } catch (error) {
     return withTotals(blank());
