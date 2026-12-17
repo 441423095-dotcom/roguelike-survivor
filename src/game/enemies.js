@@ -647,15 +647,17 @@ export function waveDuration(wave) {
 export function waveScaling(wave) {
   const w = Math.max(1, wave);
   const endless = Math.max(0, w - ENDLESS_FROM);
-  const armsRace = 1 + 0.5 * Math.min(1, (w - 1) / 6);
+  const armsRace = 1 + 0.55 * Math.min(1, (w - 1) / 6);
 
   return {
+    // 成长: blood and bite climb hard enough that wave four already demands
+    // real footwork, and standing still in the late run is death.
     hp:
       armsRace *
-      Math.pow(1.13, Math.min(w - 1, ENDLESS_FROM - 1)) *
-      Math.pow(1.05, endless),
-    speed: Math.min(2.05, 1 + (w - 1) * 0.035),
-    damage: Math.min(2.4, 1 + (w - 1) * 0.075),
+      Math.pow(1.16, Math.min(w - 1, ENDLESS_FROM - 1)) *
+      Math.pow(1.06, endless),
+    speed: Math.min(2.2, 1 + (w - 1) * 0.042),
+    damage: Math.min(2.8, 1 + (w - 1) * 0.105),
     count: Math.min(90, Math.round(24 * Math.pow(1.12, w - 1)))
   };
 }

@@ -18,7 +18,7 @@ import { nextRarity, rarityFor, weaponName } from '../game/rarities.js';
 import { ITEM_BY_KEY } from '../game/passives.js';
 import { ELEMENTS } from '../game/elements.js';
 import { openStatsPanel } from '../ui/statsPanel.js';
-import { applyCameraZoom, viewSize } from '../ui/view.js';
+import { DPR, applyCameraZoom, viewSize } from '../ui/view.js';
 import { preloadShopArt } from '../art/textures.js';
 
 // 配色: sampled from the shop kit's card and button pictures — cream paper,
@@ -71,6 +71,7 @@ export class ShopScene extends Phaser.Scene {
     this.wave = (data && data.wave) || 1;
     this.items = (data && data.items) || [];
     this.refs = [];
+    this.ownedRefs = [];
     this.replaceItem = null;
     this.pickedSlot = null;
     this.busy = false;
@@ -80,6 +81,8 @@ export class ShopScene extends Phaser.Scene {
     this.sayUntil = 0;
     this.sayTimer = null;
     this.keeperPos = null;
+    this.dragArmed = null;
+    this.dragTarget = null;
   }
 
   create() {
@@ -96,11 +99,20 @@ export class ShopScene extends Phaser.Scene {
       }
     }
 
+    // 拖动合成: a carried gun can be dragged onto its twin to fuse them, so
+    // the strip listens to the pointer even after a chip was pressed.
+    this.input.on('pointermove', this.onOwnedDragMove, this);
+    this.input.on('pointerup', this.onOwnedDragUp, this);
+    this.input.on('pointerupoutside', this.onOwnedDragUp, this);
+
     this.build();
 
     this.scale.on('resize', this.onResize, this);
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.onResize, this);
+      this.input.off('pointermove', this.onOwnedDragMove, this);
+      this.input.off('pointerup', this.onOwnedDragUp, this);
+      this.input.off('pointerupoutside', this.onOwnedDragUp, this);
     });
   }
 
@@ -357,9 +369,10 @@ export class ShopScene extends Phaser.Scene {
       hintY - hintSize * 0.5 - Math.max(6, Math.round(12 * s)) - contH / 2;
 
     const replacing = !!this.replaceItem;
-    // 流派行: the owned strip keeps a row under each icon for its school and
-    // a line at the bottom for the school progress, so it is taller.
-    const barH = Math.round((replacing ? 92 : 108) * s);
+    // 流派行: the owned strip keeps a row under each icon for its name and
+    // school, and a line at the bottom for the school progress, so it is tall;
+    // the cards above give up the room for it.
+    const barH = Math.round((replacing ? 92 : 118) * s);
     const barTop =
       contY - contH / 2 - Math.max(4, Math.round(8 * s)) - barH;
 
@@ -400,8 +413,8 @@ export class ShopScene extends Phaser.Scene {
     // 卡高: a card only carries the icon, the name, the school tag, the price
     // and one brief line — so the floor is lower than the old full-text card,
     // and the wider gaps let the grid breathe on the room picture.
-    const minCell = Math.ceil(78 * s);
-    const maxCell = Math.round(108 * s);
+    const minCell = Math.ceil(70 * s);
+    const maxCell = Math.round(96 * s);
     const rawH = (avail - labelTotal - gapTotal) / Math.max(1, totalRows);
     const cellH = Math.max(minCell, Math.min(maxCell, Math.round(rawH)));
 
@@ -894,6 +907,7 @@ export class ShopScene extends Phaser.Scene {
       .on('pointerdown', () => {
         this.replaceItem = null;
         this.pickedSlot = null;
+        Sfx.cancel();
         haptic('tick');
         this.scheduleRebuild();
       });
@@ -921,10 +935,11 @@ export class ShopScene extends Phaser.Scene {
     });
   }
 
-  /// 已拥有栏: a cream paper strip with the cards' dark frame. The carried
-  /// guns sit on the left and the trinkets on the right, each a dark slate
-  /// circle with its icon and level; in replace mode the whole strip becomes
-  /// the three guns to give up.
+  /// 已拥有栏: a cream paper strip with the cards' dark frame. Every carried
+  /// gun and trinket is a big square tile — icon large enough to read, the
+  /// name under it in the quality's own colour, the school's small word under
+  /// that, and the tile rimmed in the quality colour. Two identical guns at
+  /// one rarity breathe together, and dragging one onto the other fuses them.
   buildOwnedBar(W, H, s, barW, barTop, barH) {
     const run = this.run();
     if (!run || !run.state) return;
@@ -940,13 +955,7 @@ export class ShopScene extends Phaser.Scene {
     });
     if (replacing) {
       g.lineStyle(2.5, BUTTON_FILL, 0.9);
-      g.strokeRoundedRect(
-        x + 1,
-        barTop + 1,
-        barW - 2,
-        barH - 2,
-        12
-      );
+      g.strokeRoundedRect(x + 1, barTop + 1, barW - 2, barH - 2, 12);
     }
 
     if (replacing) {
@@ -963,13 +972,19 @@ export class ShopScene extends Phaser.Scene {
       barTop + barH - 6 * s
     );
 
-    // 两行: the captions own the top row and the chips the row under it.
+    // 三行: the captions own the top row, the tiles the middle, and the names
+    // and school words the rows under each tile.
     const labelSize = Math.max(8, Math.round(10 * s));
     const labelY = barTop + 4 * s + labelSize * 0.55;
-    const chipsTop = barTop + 4 * s + labelSize * 1.15 + 3 * s;
-    const chipY = chipsTop + (barTop + barH - 5 * s - chipsTop) / 2;
+    const tileTop = barTop + 4 * s + labelSize * 1.15 + 3 * s;
+    const nameSize = Math.max(8, Math.round(9.5 * s));
+    const schoolSize = Math.max(7, Math.round(8 * s));
+    const nameRow = tileTop + Math.round(34 * s) + 7 * s;
+    const schoolRow = nameRow + nameSize + 1 * s;
 
     const chipG = this.add.graphics().setDepth(7);
+    this.dragGfx = this.add.graphics().setDepth(12);
+    this.ownedRefs = [];
 
     this.add
       .text(x + 10 * s, labelY, '武器', {
@@ -992,52 +1007,43 @@ export class ShopScene extends Phaser.Scene {
       .setDepth(8);
 
     const weapons = run.state.weapons.slice(0, WEAPON_SLOTS);
-    const chipR = Math.min(
-      Math.round(14 * s),
-      Math.max(6, Math.round((barTop + barH - 5 * s - chipsTop) / 2))
-    );
     const halfW = barW / 2;
+    const tileSide = Math.round(34 * s);
+    const glowRects = [];
 
     const step = Math.min(
-      chipR * 2 + 10 * s,
+      tileSide + 10 * s,
       Math.max(
-        chipR * 2 + 2 * s,
+        tileSide + 2 * s,
         (halfW - 22 * s) / Math.max(1, weapons.length)
       )
     );
 
+    const pairs = this.mergePairs();
+    const paired = new Set();
+    for (const pair of pairs) {
+      paired.add(pair.a);
+      paired.add(pair.b);
+    }
+
     weapons.forEach((slot, index) => {
-      const cx = x + 14 * s + chipR + index * step;
+      const cx = x + 14 * s + tileSide / 2 + index * step;
+      const cy = tileTop + tileSide / 2;
       const rarity = rarityFor(slot.rarity || 'common');
       const def = weaponDef(slot);
 
+      // 品质框: the tile wears the quality's own colour, so a carried gun's
+      // tier reads at a glance.
       chipG.fillStyle(0x33241f, 0.96);
-      chipG.fillCircle(cx, chipY, chipR);
-      chipG.lineStyle(2, rarity.color, 0.95);
-      chipG.strokeCircle(cx, chipY, chipR);
+      chipG.fillRoundedRect(cx - tileSide / 2, cy - tileSide / 2, tileSide, tileSide, 9);
+      chipG.lineStyle(2.5, rarity.color, 0.95);
+      chipG.strokeRoundedRect(cx - tileSide / 2, cy - tileSide / 2, tileSide, tileSide, 9);
 
-      addItemIcon(this, cx, chipY, slot.key, chipR * 1.4, 8);
+      addItemIcon(this, cx, cy, slot.key, tileSide * 0.78, 8);
 
-      // 流派小字: the gun's school under its icon, in the same colour as the
-      // school tag on the shelf cards; a gun with no school reads 通用.
-      const wSchool = def && def.school ? SCHOOL_BY_KEY[def.school] : null;
+      // 等级角标: a small gold level pinned to the tile's corner.
       this.add
-        .text(
-          cx,
-          chipY + chipR + 7 * s,
-          wSchool ? wSchool.name.replace('流', '') : '通用',
-          {
-            fontFamily: FONT,
-            fontSize: `${Math.max(7, Math.round(8.5 * s))}px`,
-            color: wSchool ? wSchool.hex : COLORS.dim,
-            fontStyle: 'bold'
-          }
-        )
-        .setOrigin(0.5, 0)
-        .setDepth(9);
-
-      this.add
-        .text(cx + chipR * 0.66, chipY + chipR * 0.66, `${slot.level || 1}`, {
+        .text(cx + tileSide * 0.4, cy + tileSide * 0.4, `${slot.level || 1}`, {
           fontFamily: FONT,
           fontSize: `${Math.max(8, Math.round(9 * s))}px`,
           color: COLORS.goldHex,
@@ -1046,43 +1052,132 @@ export class ShopScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setDepth(9);
 
+      // 名字与流派: the name in the quality's colour, the school's short word
+      // under it in the school's own.
+      const nameText = this.add
+        .text(cx, nameRow, weaponName(def, slot.rarity), {
+          fontFamily: FONT,
+          fontSize: `${nameSize}px`,
+          color: rarity.hex,
+          fontStyle: 'bold'
+        })
+        .setOrigin(0.5, 0)
+        .setDepth(9);
+      const nameRoom = Math.max(30, step - 4 * s);
+      if (nameText.width > nameRoom) {
+        nameText.setFontSize(
+          Math.max(7, Math.round(nameSize * (nameRoom / nameText.width)))
+        );
+      }
+
+      const wSchool = def && def.school ? SCHOOL_BY_KEY[def.school] : null;
+      this.add
+        .text(
+          cx,
+          schoolRow,
+          wSchool ? wSchool.name.replace('流', '') : '通用',
+          {
+            fontFamily: FONT,
+            fontSize: `${schoolSize}px`,
+            color: wSchool ? wSchool.hex : COLORS.dim,
+            fontStyle: 'bold'
+          }
+        )
+        .setOrigin(0.5, 0)
+        .setDepth(9);
+
+      this.ownedRefs.push({
+        kind: 'weapon',
+        index,
+        cx,
+        cy,
+        r: tileSide / 2
+      });
+
+      if (paired.has(index)) {
+        glowRects.push({ cx, cy, side: tileSide });
+      }
+
+      // 短点看详情或出售，拖着不放则可与孪生武器合成。
       const zone = this.add
-        .zone(cx, chipY, Math.max(20, chipR * 2 + 4), Math.max(20, chipR * 2 + 4))
+        .zone(cx, cy, tileSide + 6 * s, tileSide + 6 * s)
         .setDepth(10)
         .setInteractive();
-      zone.on('pointerdown', () => this.tapWeapon(index));
+      zone.on('pointerdown', (pointer) => this.beginOwnedDrag(index, pointer));
+      zone.on('pointerup', (pointer) => this.finishOwnedDrag(index, pointer));
     });
 
-    // Items, right half: the same dark slate circle with its own ring.
-    const r = chipR;
+    // 合成提示: every fusable tile breathes in the next tier's colour, so a
+    // pair announces itself before a finger ever touches it.
+    for (const glow of glowRects) {
+      const ring = this.add.graphics().setDepth(8);
+      const paintGlow = (strength) => {
+        ring.clear();
+        ring.lineStyle(3, BUTTON_FILL, 0.35 + 0.5 * strength);
+        ring.strokeRoundedRect(
+          glow.cx - glow.side / 2 - 4 * s,
+          glow.cy - glow.side / 2 - 4 * s,
+          glow.side + 8 * s,
+          glow.side + 8 * s,
+          12
+        );
+      };
+      paintGlow(0.5);
+      this.tweens.add({
+        targets: ring,
+        alpha: { from: 1, to: 0.25 },
+        duration: 760,
+        yoyo: true,
+        repeat: -1,
+        onUpdate: () => paintGlow(0.5)
+      });
+    }
+
+    // Items, right half: the same big tile, rimmed in the trinket's own colour.
     const keys = Object.keys(run.items).filter((key) => run.items[key] > 0);
-    const shown = keys.slice(0, 5);
-    const itemStep = r * 2 + 5 * s;
+    const itemStep = tileSide + 6 * s;
+    const maxShown = Math.max(2, Math.floor((halfW - 24 * s) / itemStep));
+    const shown = keys.slice(0, maxShown);
 
     shown.forEach((key, index) => {
       const def = ITEM_BY_KEY[key];
       if (!def) return;
 
-      const cx = x + halfW + 14 * s + r + index * itemStep;
+      const cx = x + halfW + 14 * s + tileSide / 2 + index * itemStep;
+      const cy = tileTop + tileSide / 2;
 
       chipG.fillStyle(0x33241f, 0.96);
-      chipG.fillCircle(cx, chipY, r);
-      chipG.lineStyle(2, def.color, 0.85);
-      chipG.strokeCircle(cx, chipY, r);
+      chipG.fillRoundedRect(cx - tileSide / 2, cy - tileSide / 2, tileSide, tileSide, 9);
+      chipG.lineStyle(2.5, def.color, 0.95);
+      chipG.strokeRoundedRect(cx - tileSide / 2, cy - tileSide / 2, tileSide, tileSide, 9);
 
-      addItemIcon(this, cx, chipY, key, r * 1.4, 8);
+      addItemIcon(this, cx, cy, key, tileSide * 0.78, 8);
 
-      // 流派小字: the trinket's school under its icon, in the school's colour;
-      // a trinket without a school reads 通用.
+      const nameText = this.add
+        .text(cx, nameRow, def.name, {
+          fontFamily: FONT,
+          fontSize: `${nameSize}px`,
+          color: def.hex,
+          fontStyle: 'bold'
+        })
+        .setOrigin(0.5, 0)
+        .setDepth(9);
+      const nameRoom = Math.max(30, itemStep - 2 * s);
+      if (nameText.width > nameRoom) {
+        nameText.setFontSize(
+          Math.max(7, Math.round(nameSize * (nameRoom / nameText.width)))
+        );
+      }
+
       const tSchool = def.school ? SCHOOL_BY_KEY[def.school] : null;
       this.add
         .text(
           cx,
-          chipY + r + 7 * s,
+          schoolRow,
           tSchool ? tSchool.name.replace('流', '') : '通用',
           {
             fontFamily: FONT,
-            fontSize: `${Math.max(7, Math.round(8.5 * s))}px`,
+            fontSize: `${schoolSize}px`,
             color: tSchool ? tSchool.hex : COLORS.dim,
             fontStyle: 'bold'
           }
@@ -1090,8 +1185,16 @@ export class ShopScene extends Phaser.Scene {
         .setOrigin(0.5, 0)
         .setDepth(9);
 
+      this.ownedRefs.push({
+        kind: 'item',
+        key,
+        cx,
+        cy,
+        r: tileSide / 2
+      });
+
       const zone = this.add
-        .zone(cx, chipY, Math.max(20, r * 2 + 4), Math.max(20, r * 2 + 4))
+        .zone(cx, cy, tileSide + 4 * s, tileSide + 4 * s)
         .setDepth(10)
         .setInteractive();
       zone.on('pointerdown', () => this.tapItem(key));
@@ -1101,7 +1204,7 @@ export class ShopScene extends Phaser.Scene {
       this.add
         .text(
           x + barW - 8 * s,
-          chipY,
+          tileTop + tileSide / 2,
           `+${keys.length - shown.length}`,
           {
             fontFamily: FONT,
@@ -1145,6 +1248,149 @@ export class ShopScene extends Phaser.Scene {
     const room = Math.max(80, barW - 24 * s);
     if (progress.width > room) {
       progress.setFontSize(Math.max(6, Math.floor((lineSize * room) / progress.width)));
+    }
+  }
+
+  // ------------------------------------------------------- 拖动合成
+
+  /// A press on a carried gun arms a drag; a gun with a twin on the strip can
+  /// be dragged onto it, and a plain tap still falls through to the sell sheet.
+  beginOwnedDrag(index, pointer) {
+    if (!pointer || !this.ownedRefs) return;
+
+    this.dragArmed = {
+      id: pointer.id,
+      index,
+      x: pointer.x / DPR,
+      y: pointer.y / DPR,
+      moved: false
+    };
+    this.dragTarget = null;
+  }
+
+  /// Follows an armed drag: past a short distance it becomes a drag, and the
+  /// twin the finger currently hovers over lights up.
+  onOwnedDragMove(pointer) {
+    const drag = this.dragArmed;
+    if (!drag || pointer.id !== drag.id) return;
+
+    const px = pointer.x / DPR;
+    const py = pointer.y / DPR;
+    const dist = Phaser.Math.Distance.Between(drag.x, drag.y, px, py);
+    if (!drag.moved && dist < 12) return;
+    drag.moved = true;
+
+    let target = null;
+    for (const ref of this.ownedRefs) {
+      if (ref.kind !== 'weapon' || ref.index === drag.index) continue;
+      if (
+        Math.abs(ref.cx - px) <= ref.r * 1.15 &&
+        Math.abs(ref.cy - py) <= ref.r * 1.6
+      ) {
+        target = ref.index;
+        break;
+      }
+    }
+
+    const pairs = this.mergePairs();
+    const valid = target != null &&
+      pairs.some(
+        (pair) =>
+          (pair.a === drag.index && pair.b === target) ||
+          (pair.a === target && pair.b === drag.index)
+      );
+
+    this.dragTarget = valid ? target : null;
+
+    const gfx = this.dragGfx;
+    if (!gfx || !gfx.active) return;
+    gfx.clear();
+    if (valid) {
+      const ref = this.ownedRefs.find((entry) => entry.index === target);
+      if (ref) {
+        gfx.lineStyle(3.5, 0xffd166, 1);
+        gfx.strokeRoundedRect(
+          ref.cx - ref.r - 3,
+          ref.cy - ref.r - 3,
+          ref.r * 2 + 6,
+          ref.r * 2 + 6,
+          11
+        );
+      }
+    }
+  }
+
+  /// A drag released anywhere else on the panel melts away: the glow ring
+  /// goes out and nothing is fused.
+  onOwnedDragUp(pointer) {
+    const drag = this.dragArmed;
+    if (!drag || !pointer || pointer.id !== drag.id) return;
+    if (!drag.moved) return;
+
+    this.dragArmed = null;
+    this.dragTarget = null;
+    if (this.dragGfx && this.dragGfx.active) this.dragGfx.clear();
+  }
+
+  /// The drag ends: over the twin it fuses them, short of it a plain tap opens
+  /// the gun's own sheet.
+  finishOwnedDrag(index, pointer) {
+    const drag = this.dragArmed;
+    if (!drag || drag.index !== index) return;
+    if (pointer && pointer.id !== drag.id) return;
+
+    const moved = drag.moved;
+    const target = this.dragTarget;
+    this.dragArmed = null;
+    this.dragTarget = null;
+
+    if (this.dragGfx && this.dragGfx.active) this.dragGfx.clear();
+
+    if (moved && target != null) {
+      const pair = this.mergePairs().find(
+        (entry) =>
+          (entry.a === index && entry.b === target) ||
+          (entry.a === target && entry.b === index)
+      );
+      if (pair) {
+        const ref = this.ownedRefs.find((entry) => entry.index === target);
+        this.merge(pair, ref ? { x: ref.cx, y: ref.cy } : null);
+      }
+      return;
+    }
+
+    if (!moved) this.tapWeapon(index);
+  }
+
+  /// 合成礼花: a ring of light where the two guns welded together, before the
+  /// strip re-renders without the pair.
+  mergeFx(x, y, color = 0xffd166) {
+    const ring = this.add.circle(x, y, 12, color, 0.45).setDepth(14);
+    this.tweens.add({
+      targets: ring,
+      radius: 46,
+      alpha: 0,
+      duration: 340,
+      ease: 'Cubic.out',
+      onComplete: () => ring.destroy()
+    });
+
+    for (let i = 0; i < 6; i++) {
+      const spark = this.add
+        .star(x, y, 4, 3, 6, color)
+        .setDepth(14)
+        .setAlpha(0.95);
+      const angle = (i / 6) * Math.PI * 2;
+      this.tweens.add({
+        targets: spark,
+        x: x + Math.cos(angle) * 34,
+        y: y + Math.sin(angle) * 34,
+        alpha: 0,
+        scale: 0.4,
+        duration: 380,
+        ease: 'Cubic.out',
+        onComplete: () => spark.destroy()
+      });
     }
   }
 
@@ -1321,9 +1567,11 @@ export class ShopScene extends Phaser.Scene {
     priceText.setX(priceLeft + coinSize + Math.round(5 * ds));
 
     // The full detail line, so an owned gun can be inspected as well as sold.
+    // It hangs from the panel's centre line, so a long line can never spill
+    // over the paper's left edge.
     if (target.desc) {
       const sellDesc = this.add
-        .text(left + pad, top + 104 * ds, '', {
+        .text(cx, top + 104 * ds, '', {
           fontFamily: FONT,
           fontSize: `${Math.max(10, Math.round(12 * ds))}px`,
           color: SUB_INK,
@@ -1335,6 +1583,9 @@ export class ShopScene extends Phaser.Scene {
         .setDepth(22);
 
       this.fitLines(sellDesc, target.desc, 3);
+      if (sellDesc.y + sellDesc.height > buttonY - buttonH / 2 - 4) {
+        sellDesc.y = buttonY - buttonH / 2 - 4 - sellDesc.height;
+      }
     }
 
     // Sell it or keep it — the choice is always the player's.
@@ -1371,6 +1622,7 @@ export class ShopScene extends Phaser.Scene {
 
   closeSell() {
     this.sellTarget = null;
+    Sfx.cancel();
     this.scheduleRebuild();
   }
 
@@ -1394,7 +1646,7 @@ export class ShopScene extends Phaser.Scene {
     }
 
     haptic('impact');
-    Sfx.buy();
+    Sfx.sell();
     this.sellTarget = null;
     this.keeperSay(KEEPER_SELL);
   }
@@ -1452,7 +1704,7 @@ export class ShopScene extends Phaser.Scene {
     });
   }
 
-  merge(pair) {
+  merge(pair, at = null) {
     const run = this.run();
     if (!run || !run.mergeWeaponPair) return;
 
@@ -1462,6 +1714,9 @@ export class ShopScene extends Phaser.Scene {
     }
 
     haptic('impact');
+    // 合成礼花: the weld is celebrated where the finger let go, and the run's
+    // own level-up chime rings underneath.
+    if (at) this.mergeFx(at.x, at.y, nextRarity(pair.rarity)?.color || 0xffd166);
     this.scheduleRebuild();
   }
 
@@ -1690,7 +1945,26 @@ export class ShopScene extends Phaser.Scene {
       this.openDetail(index);
     });
 
-    this.refs.push({ item, paint, priceObjs: [priceText, coinIcon] });
+    this.refs.push({
+      item,
+      paint,
+      priceObjs: [priceText, coinIcon],
+      // 翻动: everything the card paints, so a refresh can flip the shelf over.
+      flipObjs: [
+        g,
+        tileG,
+        iconImg,
+        nameText,
+        briefText,
+        priceText,
+        coinIcon,
+        soldText,
+        tag.g,
+        tag.text,
+        help.g,
+        help.text
+      ]
+    });
   }
 
   /// 一行: trims a one-line label with an ellipsis until it fits the width.
@@ -2054,6 +2328,7 @@ export class ShopScene extends Phaser.Scene {
 
   closeDetail() {
     this.detailIndex = null;
+    Sfx.cancel();
     this.scheduleRebuild();
   }
 
@@ -2263,11 +2538,32 @@ export class ShopScene extends Phaser.Scene {
       return;
     }
 
+    // 明确反馈: the key's own riffle rings out, the shelf flips over card by
+    // card, and the new stock renders once the old one is flat.
+    Sfx.refresh();
     haptic('impact');
-    this.scheduleRebuild();
+
+    const refs = this.refs.filter((ref) => ref.flipObjs && ref.flipObjs.length);
+    refs.forEach((ref, i) => {
+      this.tweens.add({
+        targets: ref.flipObjs,
+        scaleY: 0.04,
+        duration: 130,
+        delay: i * 26,
+        ease: 'Cubic.in'
+      });
+    });
+
+    this.time.delayedCall(
+      150 + refs.length * 26,
+      () => {
+        if (this.scene && this.scene.isActive() && this.children) this.rebuild();
+      }
+    );
   }
 
   leave() {
+    Sfx.confirm();
     haptic('tick');
     const run = this.run();
     this.scene.stop();

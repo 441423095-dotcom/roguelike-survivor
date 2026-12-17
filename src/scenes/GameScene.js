@@ -1815,7 +1815,12 @@ export class GameScene extends Phaser.Scene {
       else if (behaviour === 'cactus') this.placeCactusWeapon(stats);
       else if (behaviour === 'boomerang') this.throwBoomerang(stats, target);
       else if (behaviour === 'plane') this.launchPlane(stats);
-      else this.fireWeapon(stats, target);
+      else if (this.fireWeapon(stats, target) === false) {
+        // 弹幕上限: the screen is full — try again shortly instead of waiting
+        // out the gun's whole interval.
+        this.cooldowns[i] = 120;
+        continue;
+      }
 
       // 狂躁症药丸: every attack costs a sliver of health.
       if (this.items.mania) this.drainHp(1);
@@ -1862,6 +1867,9 @@ export class GameScene extends Phaser.Scene {
     // 投射物: the shot wears its gun's own fx-library projectile sheet.
     const projectile = stats.def.projectile || 'proj-shuriken';
     const count = stats.count;
+    // 弹幕上限: five guns and a full pierce build can fill the screen, so a
+    // volley past the ceiling is held back a tick — the screen stays readable.
+    if (this.bullets.countActive(true) >= 90) return false;
     for (let i = 0; i < count; i++) {
       const angle = base + (i - (count - 1) / 2) * stats.spread;
       const bullet = this.bullets.create(
@@ -1877,9 +1885,11 @@ export class GameScene extends Phaser.Scene {
       if (this.anims && this.anims.exists(`${projectile}-anim`)) {
         bullet.play(`${projectile}-anim`);
       }
-      // 巨大化核心: twice the picture and twice the hitbox.
-      const grow = this.state.giantShots ? 2 : 1;
-      if (grow > 1) bullet.setScale(grow);
+      // 巨大化核心: twice the picture and twice the hitbox. Plain shots read
+      // smaller and a touch translucent, so a wall of them stays readable.
+      const grow = this.state.giantShots ? 2 : 0.82;
+      bullet.setScale(grow);
+      bullet.setAlpha(0.88);
       const bw = bullet.width;
       const bh = bullet.height;
       const r = Math.max(3, Math.round(Math.min(bw, bh) * 0.34));
@@ -1982,7 +1992,7 @@ export class GameScene extends Phaser.Scene {
 
     Sfx.mine(panFor(x, this.layout.width));
     this.hapticOnce('impact', 120);
-    this.cameras.main.shake(80, 0.003);
+    this.cameras.main.shake(80, 0.0015);
   }
 
   updateEnemies(delta) {
@@ -2186,7 +2196,7 @@ export class GameScene extends Phaser.Scene {
       onComplete: () => ring.destroy()
     });
     playFx(this, enemy.x, enemy.y + 8, 'fx-rock', 1.5);
-    this.cameras.main.shake(170, 0.006);
+    this.cameras.main.shake(170, 0.0025);
     haptic('impact');
 
     if (dist < 108 && this.running) {
@@ -3040,7 +3050,7 @@ export class GameScene extends Phaser.Scene {
     this.slimeAdds = spawned;
     this.spawnBurst(x, y, color, 22);
     playFx(this, x, y, 'fx-water', 2.4);
-    this.cameras.main.shake(200, 0.007);
+    this.cameras.main.shake(200, 0.004);
     haptic('impact');
     this.notify('分裂！', x, y - 30);
 
@@ -3835,7 +3845,8 @@ export class GameScene extends Phaser.Scene {
       this.damageEnemy(enemy, damage);
     }
 
-    this.cameras.main.shake(120, 0.004);
+    // 尖叫: the scream itself is the ring of air around the hero — no whole
+    // screen shake or flash, which fired every few seconds and wore thin.
     haptic('squeak');
     Sfx.zap();
   }
@@ -5214,7 +5225,7 @@ export class GameScene extends Phaser.Scene {
     const scale = Math.max(1.1, Math.min(2.4, radius / 45));
     playFx(this, x, y, 'fx-explosion', scale);
     playFx(this, x, y + 4, 'fx-smoke-circle', scale * 1.2);
-    this.cameras.main.shake(70, 0.0026);
+    this.cameras.main.shake(70, 0.001);
     this.hitStop(22);
   }
 
@@ -5310,7 +5321,8 @@ export class GameScene extends Phaser.Scene {
     playFx(this, x, y - 20, 'fx-thunder', 2.4);
     playFx(this, x, y, 'fx-circle', 1.8);
     this.spawnBurst(x, y, 0xffee88, 8);
-    this.cameras.main.shake(140, 0.005);
+    // 落雷: the bolt and its burst carry the hit; the periodic full-screen
+    // shake is gone, so every five seconds does not rattle the panel.
     Sfx.zap();
 
     for (const enemy of enemies) {
@@ -6162,7 +6174,7 @@ export class GameScene extends Phaser.Scene {
     // 幻影 pays for its crits with twice the sting. Damage always bites: even a
     // nearly full armour bar leaves a fifth of the hit, so nobody can sit at one
     // health forever.
-    const armour = Math.min(0.8, Math.max(0, s.armor || 0));
+    const armour = Math.min(0.6, Math.max(0, s.armor || 0));
     const taken =
       Math.max(0.01, amount) * (1 - armour) * (this.damageTakenMult || 1);
 
@@ -6476,10 +6488,10 @@ export class GameScene extends Phaser.Scene {
       this.chestToast(`获得 ${coins} 金币！`, '#ffe66d');
     }
 
-    // A purple or gold drop gets a second, cyber-coloured pop on top.
+    // A purple or red drop gets a second, rarity-coloured pop on top.
     if (best && best.rank >= 3) {
       this.time.delayedCall(120, () => {
-        this.lootRings(x, y, 0xe8b34b);
+        this.lootRings(x, y, best.color);
         Sfx.lootBurst(panFor(x, this.layout.width));
         this.cameras.main.flash(110, 150, 235, 255);
       });
@@ -7460,6 +7472,23 @@ export class GameScene extends Phaser.Scene {
     return true;
   }
 
+  /// The price of rerolling the upgrade cards on screen, paid from the purse.
+  choiceRerollCost() {
+    return 12;
+  }
+
+  /// 升级三选一刷新: pays the reroll and hands back a fresh set of cards, or
+  /// null when the purse cannot cover it — the choice screen keeps its cards.
+  rerollChoice() {
+    if (!this.choiceOpen || !this.running) return null;
+
+    const cost = this.choiceRerollCost();
+    if ((this.state.coins || 0) < cost) return null;
+
+    this.state.coins -= cost;
+    return rollCards(this.stacks, 4, this.state.wave, this.state.luck || 0);
+  }
+
   /// Presents one banked level-up card, if any is waiting. Returns true when a
   /// card was opened, in which case the caller must leave the run frozen. The
   /// level is only taken out of the bank once a card is really on screen, so a
@@ -7667,6 +7696,10 @@ export class GameScene extends Phaser.Scene {
     s.speed = Math.min(base.speed * 2.2, s.speed);
     s.critChance = Math.min(0.75, s.critChance);
     s.armor = Math.min(0.6, s.armor);
+    // 回血上限: self-healing tops out, so a tanky build cannot simply out-heal
+    // the horde — walking out of trouble stays the real answer.
+    s.regen = Math.min(8, s.regen);
+    s.outRegen = Math.min(10, s.outRegen);
     s.dodge = Math.min(0.5, s.dodge || 0);
     s.lifesteal = Math.min(0.2, s.lifesteal);
     s.projectiles = Math.min(5, s.projectiles);

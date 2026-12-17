@@ -445,6 +445,37 @@ export const Sfx = {
     tone({ freq: 720, type: 'square', dur: 0.035, vol: 0.045 });
   },
 
+  /// 换一批: a quick riffle of short notes rising, like cards being shuffled
+  /// and dealt — the refresh key's own sound, distinct from a purchase.
+  refresh() {
+    if (!A.ctx || clock() - (A.refreshAt || 0) < 0.25) return;
+    A.refreshAt = clock();
+
+    const notes = [523, 587, 659, 740, 880];
+    notes.forEach((freq, i) =>
+      tone({ freq, type: 'triangle', dur: 0.05, vol: 0.05, at: i * 0.045 })
+    );
+    noise({ dur: 0.12, vol: 0.03, filter: 3400, type: 'highpass', at: 0.02 });
+  },
+
+  /// 出售: two coins dropping down a scale, the mirror of a purchase.
+  sell() {
+    tone({ freq: 990, type: 'square', dur: 0.06, vol: 0.05 });
+    tone({ freq: 660, type: 'square', dur: 0.08, vol: 0.045, at: 0.08 });
+    tone({ freq: 440, type: 'square', dur: 0.1, vol: 0.035, at: 0.16 });
+  },
+
+  /// 取消: a soft low blip that closes a sheet without a fuss.
+  cancel() {
+    tone({ freq: 420, to: 300, type: 'sine', dur: 0.09, vol: 0.045 });
+  },
+
+  /// 继续战斗: a firm two-note rise, the run's own "onwards".
+  confirm() {
+    tone({ freq: 520, type: 'triangle', dur: 0.08, vol: 0.06 });
+    tone({ freq: 780, type: 'triangle', dur: 0.12, vol: 0.06, at: 0.09 });
+  },
+
   /// A boss arriving: a sub-bass swell that is felt more than heard, then a
   /// two-tone alarm over it. Dark and slow, never loud and sharp.
   boss() {

@@ -60,10 +60,12 @@ export const WEAPON_RARITIES = [
   {
     key: 'legendary',
     name: '传说',
-    word: '金色',
+    word: '红色',
     rank: 4,
-    color: 0xffd166,
-    hex: '#ffd166',
+    // 品质五色: 白→绿→蓝→紫→红 — red is the top of the ladder, so a
+    // legendary card reads as the rarest thing on the shelf at a glance.
+    color: 0xff4d4d,
+    hex: '#ff4d4d',
     damage: 1.5,
     pierce: 1,
     projectiles: 1,

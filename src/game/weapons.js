@@ -103,7 +103,7 @@ export const WEAPONS = {
   sniper: {
     key: 'sniper',
     name: '重型苦无',
-    icon: 'Items-Equipment-Weapon-Sword2',
+    icon: 'Items-Projectile-Arrow',
     style: 'energy',
     school: 'blade',
     projectile: 'proj-bigkunai',
@@ -179,7 +179,7 @@ export const WEAPONS = {
   venom: {
     key: 'venom',
     name: '毒千本',
-    icon: 'Items-Projectile-Kunai',
+    icon: 'Items-Object-ScrollPlant',
     projectile: 'proj-plant',
     color: 0x7fe36b,
     style: 'bullet',
@@ -199,7 +199,7 @@ export const WEAPONS = {
   disc: {
     key: 'disc',
     name: '回旋手里剑',
-    icon: 'Items-Projectile-Shuriken',
+    icon: 'Items-Equipment-Ring-RingShurikenDark',
     projectile: 'proj-bigshuriken',
     color: 0xd9a8ff,
     style: 'blade',
@@ -276,7 +276,7 @@ export const WEAPONS = {
   staff: {
     key: 'staff',
     name: '雷遁杖',
-    icon: 'Items-Equipment-Book-BookThunder',
+    icon: 'Items-Object-ScrollThunder',
     projectile: null,
     color: 0xffe066,
     style: 'energy',
@@ -295,7 +295,7 @@ export const WEAPONS = {
   mushroom: {
     key: 'mushroom',
     name: '毒蘑菇',
-    icon: 'Items-Food-SeedLarge',
+    icon: 'Items-Food-Nut',
     projectile: null,
     color: 0x9be564,
     style: 'bullet',
@@ -356,7 +356,7 @@ export const WEAPONS = {
   rail: {
     key: 'rail',
     name: '贯穿苦无',
-    icon: 'Items-Projectile-Kunai',
+    icon: 'Items-Equipment-Weapon-Sword2',
     projectile: 'proj-bigkunai',
     style: 'energy',
     school: 'blade',
@@ -375,7 +375,7 @@ export const WEAPONS = {
   storm: {
     key: 'storm',
     name: '雷火弹',
-    icon: 'Items-Projectile-Dynamite',
+    icon: 'Items-Magic-Explosion',
     projectile: 'proj-fireball',
     style: 'explosive',
     school: 'fire',
@@ -428,21 +428,21 @@ export const STARTER_WEAPONS = ['blaster', 'rocket', 'frost', 'staff', 'venom', 
 const EVOLUTIONS = {
   'blaster+shotgun': {
     name: '万花手里剑',
-    icon: 'Items-Projectile-Shuriken',
+    icon: 'Items-Equipment-Ring-RingShurikenCopper',
     projectile: 'proj-bigshuriken',
     style: 'bullet',
     school: 'blade'
   },
   'piercer+shotgun': {
     name: '裂空千本',
-    icon: 'Items-Projectile-Caltrop',
+    icon: 'Items-Equipment-Tool-Hook',
     projectile: 'proj-arrow',
     style: 'energy',
     school: 'blade'
   },
   'laser+smg': {
     name: '雷遁·千鸟流',
-    icon: 'Items-Object-ScrollThunder',
+    icon: 'Items-Equipment-Book-BookThunder',
     projectile: 'proj-energyball',
     style: 'energy',
     school: 'thunder'
@@ -456,7 +456,7 @@ const EVOLUTIONS = {
   },
   'frost+rocket': {
     name: '冰爆起爆符',
-    icon: 'Items-Object-ScrollIce',
+    icon: 'Items-Equipment-Book-BookIce',
     projectile: 'proj-icespike',
     style: 'explosive',
     school: 'ice'
@@ -470,7 +470,7 @@ const EVOLUTIONS = {
   },
   'disc+laser': {
     name: '回旋风魔刃',
-    icon: 'Items-Equipment-Ring-RingShurikenGold',
+    icon: 'Items-Equipment-Ring-RingSpikeGold',
     projectile: 'proj-shuriken-magic',
     style: 'blade',
     school: 'blade'

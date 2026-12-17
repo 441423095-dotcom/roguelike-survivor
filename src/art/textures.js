@@ -464,7 +464,9 @@ export function playFx(scene, x, y, key, scale = 1, rotation = 0) {
 
   const fx = scene.add
     .sprite(x, y, key)
-    .setDepth(9)
+    // 特效贴地: a one-shot effect plays just above the enemies and under the
+    // hero, so a busy blast never paints over the fight itself.
+    .setDepth(5)
     .setScale(scale)
     .setRotation(rotation);
 

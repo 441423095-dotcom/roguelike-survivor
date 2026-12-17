@@ -9,6 +9,11 @@ import { addCardFrame } from '../ui/cardFrame.js';
 import { sharpenText } from '../ui/text.js';
 import { applyCameraZoom, viewSize } from '../ui/view.js';
 import { haptic } from '../haptics.js';
+import { paperButton } from '../ui/widgets.js';
+import { Sfx } from '../game/audio.js';
+
+// 换一批: a reroll of the cards costs a flat slice of the purse.
+const REROLL_COST = 12;
 
 export class ChoiceScene extends Phaser.Scene {
   constructor() {
@@ -20,6 +25,7 @@ export class ChoiceScene extends Phaser.Scene {
     this.heading = (data && data.title) || '选择强化';
     this.cards = (data && data.cards) || [];
     this.picked = false;
+    this.rerollNote = null;
   }
 
   create() {
@@ -75,9 +81,17 @@ export class ChoiceScene extends Phaser.Scene {
     const gap = Math.round(10 * s);
     const topY = titleY + 54 * s;
     const count = Math.max(1, this.cards.length);
-    const availH = H - topY - 22;
+
+    // 换一批: the reroll key keeps a fixed strip at the foot of the panel, so
+    // the cards give up the room for it and never slide underneath.
+    const rerollH = Math.max(24, Math.round(34 * s));
+    const rerollY = H - Math.max(12, Math.round(18 * s)) - rerollH / 2;
+    const availH = Math.max(
+      40,
+      H - topY - rerollH - Math.max(34, Math.round(52 * s))
+    );
     const cardH = Math.max(
-      74,
+      58,
       Math.min(112 * s, (availH - gap * (count - 1)) / count)
     );
 
@@ -86,7 +100,59 @@ export class ChoiceScene extends Phaser.Scene {
       this.buildCard(card, W / 2, cy, cardW, cardH, s);
     });
 
+    const noteSize = Math.max(9, Math.round(11 * s));
+    this.rerollNote = this.add
+      .text(W / 2, rerollY - rerollH / 2 - Math.max(4, Math.round(7 * s)), '', {
+        fontFamily: FONT,
+        fontSize: `${noteSize}px`,
+        color: COLORS.dim
+      })
+      .setOrigin(0.5)
+      .setDepth(4);
+
+    paperButton(this, {
+      x: W / 2,
+      y: rerollY,
+      width: Math.min(W - 32, 250 * s),
+      height: rerollH,
+      icon: 'rotate-ccw',
+      label: `换一批 ${REROLL_COST} 金币`,
+      fontSize: Math.max(10, Math.round(13 * s)),
+      depth: 5,
+      onPress: () => this.reroll()
+    });
+
     sharpenText(this);
+  }
+
+  /// 换一批: pays the run for a fresh set of cards and re-renders the picker;
+  /// a purse that cannot cover it says so instead of sitting still.
+  reroll() {
+    if (this.picked) return;
+
+    const run = this.scene.get('Game');
+    if (!run || !run.rerollChoice) return;
+
+    const cards = run.rerollChoice();
+    if (!cards || cards.length === 0) {
+      haptic('tick');
+      if (this.rerollNote && this.rerollNote.active) {
+        this.rerollNote.setText('金币不够，换一批要 ' + REROLL_COST + ' 金币');
+        this.time.delayedCall(1100, () => {
+          if (this.rerollNote && this.rerollNote.active) this.rerollNote.setText('');
+        });
+      }
+      return;
+    }
+
+    Sfx.refresh();
+    haptic('tick');
+    this.cards = cards;
+
+    this.tweens.killAll();
+    this.children.removeAll(true);
+    this.rerollNote = null;
+    this.build();
   }
 
   /// 轴杆: the two wooden rollers the scroll is wound on, each the whole

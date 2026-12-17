@@ -231,7 +231,7 @@ export const PASSIVE_POOL = [
   {
     key: 'chain',
     name: '引雷针',
-    icon: 'Items-Projectile-Shuriken',
+    icon: 'Items-Equipment-Belt-BeltPouchDark',
     color: 0xff9a3f,
     hex: '#ff9a3f',
     school: 'thunder',
@@ -281,7 +281,7 @@ export const PASSIVE_POOL = [
   {
     key: 'drone',
     name: '守卫纸鹤',
-    icon: 'Items-Object-Paper',
+    icon: 'Items-Object-Book',
     color: 0x63ffe0,
     hex: '#63ffe0',
     school: 'summon',
@@ -742,7 +742,7 @@ export const ACTIVE_POOL = [
   {
     key: 'emp',
     name: '雷遁符',
-    icon: 'Items-Equipment-Book-BookThunder',
+    icon: 'Items-Equipment-Book-BookLight',
     color: 0x8fd8ff,
     hex: '#8fd8ff',
     school: 'thunder',
