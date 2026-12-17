@@ -1,6 +1,15 @@
 // Entry point: the Phaser game configuration and nothing else. Gameplay lives
 // in scenes under src/scenes/.
 
+// 启动标记: stepping the boot panel's text through each stage, so a hang can
+// be told apart from outside — modules loaded, game created, assets loading.
+if (!window.bootDone) {
+  const label = document.getElementById('boot-msg');
+  if (label && label.className !== 'boot-error') {
+    label.textContent = '脚本已载入，正在创建游戏…';
+  }
+}
+
 import { DPR, applyCameraZoom } from './ui/view.js';
 import { BootScene } from './scenes/BootScene.js';
 import { TitleScene } from './scenes/TitleScene.js';
