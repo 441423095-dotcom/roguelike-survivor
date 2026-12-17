@@ -191,16 +191,14 @@ ITEM_ICON_SHEETS['pick-key'] = 'Items-Treasure-GoldKey';
 // 水果: a breakable's healing drop — the whole orange picture.
 ITEM_ICON_SHEETS['pick-fruit'] = 'Items-Food-SeedLarge';
 
-// 货架与地图道具: whole library pictures, never a sliced tileset — the scroll
-// card's wood frame, the wooden rollers, plus the grass, bush, clay pot and
-// wooden tub that break on the village map.
+// 货架与可破坏物: whole library pictures, never a sliced tileset — the scroll
+// card's wood frame, the wooden rollers, plus the tree and the clay pot that
+// stand on the clean village ground and break on the hero's shots.
 const SHOP_IMAGES = {
   'shop-wood': ['ui', 'Ui-Theme-Theme Wood-button_normal'],
   'shop-frame': ['ui', 'Ui-Receptacle-Receptacle Rectangle-BackgroundWood'],
-  'prop-grass': ['item', 'Items-Resource-Grass'],
-  'prop-bush': ['item', 'Items-Resource-Bush'],
-  'prop-pot': ['item', 'Items-Object-Pot'],
-  'prop-tub': ['item', 'Items-Object-CrateEmpty']
+  'prop-tree': ['item', 'Items-Resource-Plant'],
+  'prop-pot': ['item', 'Items-Object-Pot']
 };
 
 const ITEM_BY_NAME = {};

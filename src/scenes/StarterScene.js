@@ -19,7 +19,8 @@ export class StarterScene extends Phaser.Scene {
 
   init(data) {
     this.dailyDate = data && data.daily ? data.daily : null;
-    this.starterKey = STARTER_WEAPONS[0];
+    this.starterKey =
+      data && WEAPONS[data.starterKey] ? data.starterKey : STARTER_WEAPONS[0];
   }
 
   create() {
@@ -219,8 +220,17 @@ export class StarterScene extends Phaser.Scene {
 
   start() {
     haptic('level_up');
-    this.scene.start('Game', {
-      daily: this.dailyDate,
+    // 开局顺序: a daily run keeps its own short road (the daily has no danger
+    // picker), while an ordinary run goes on to pick its character next.
+    if (this.dailyDate) {
+      this.scene.start('Game', {
+        daily: this.dailyDate,
+        starterKey: this.starterKey
+      });
+      return;
+    }
+    this.scene.start('Character', {
+      daily: null,
       starterKey: this.starterKey
     });
   }
@@ -228,6 +238,6 @@ export class StarterScene extends Phaser.Scene {
   back() {
     haptic('tick');
     if (this.dailyDate) this.scene.start('Daily');
-    else this.scene.start('Character');
+    else this.scene.start('Difficulty');
   }
 }

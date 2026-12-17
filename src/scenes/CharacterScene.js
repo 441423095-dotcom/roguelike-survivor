@@ -10,7 +10,12 @@ import { sharpenText } from '../ui/text.js';
 import { applyCameraZoom, viewSize } from '../ui/view.js';
 import { haptic } from '../haptics.js';
 import { CHARACTERS, getCharacter } from '../game/characters.js';
-import { loadProgress, isUnlocked, selectCharacter } from '../game/progress.js';
+import {
+  loadProgress,
+  isUnlocked,
+  selectCharacter,
+  clearedDifficulty
+} from '../game/progress.js';
 import { metaCharacterUnlocked } from '../game/meta.js';
 import { startMusic } from '../game/audio.js';
 import { preloadCharacterArt } from '../art/textures.js';
@@ -43,6 +48,11 @@ export class CharacterScene extends Phaser.Scene {
   preload() {
     // The select room and the five portraits load here, not at boot.
     preloadCharacterArt(this);
+  }
+
+  init(data) {
+    this.dailyDate = data && data.daily ? data.daily : null;
+    this.starterKey = data && data.starterKey ? data.starterKey : null;
   }
 
   create() {
@@ -311,6 +321,29 @@ export class CharacterScene extends Phaser.Scene {
       .setOrigin(1, 0.5)
       .setDepth(5);
 
+    // 通关记录: each unlocked hero shows the hardest danger they have cleared
+    // on the free right-hand column, under the 已选 chip.
+    const cleared = clearedDifficulty(this.progress, character.key);
+    const clearHead = this.add
+      .text(0, 6 * s, cleared ? '已通关' : '未通关', {
+        fontFamily: FONT,
+        fontSize: `${Math.round(9 * s)}px`,
+        color: cleared ? COLORS.goldHex : SUB_INK
+      })
+      .setOrigin(1, 0.5)
+      .setDepth(3);
+    const clearName = cleared
+      ? this.add
+          .text(0, 19 * s, cleared.name, {
+            fontFamily: FONT,
+            fontSize: `${Math.round(10 * s)}px`,
+            color: cleared.hex,
+            fontStyle: 'bold'
+          })
+          .setOrigin(1, 0.5)
+          .setDepth(3)
+      : null;
+
     const chipG = this.add.graphics().setDepth(4);
     const chosenG = this.add.graphics().setDepth(4);
 
@@ -361,6 +394,13 @@ export class CharacterScene extends Phaser.Scene {
       stats.setColor(unlocked ? SUB_INK : '#8a7a5c');
       skillLabel.setColor(unlocked ? SKILL_LABEL : '#9a8a6a');
       skillText.setColor(unlocked ? SUB_INK : '#8a7a5c');
+      clearHead.setX(cx + w / 2 - 10 * s);
+      clearHead.setVisible(unlocked);
+      if (clearName) {
+        clearName.setX(cx + w / 2 - 10 * s);
+        clearName.setVisible(unlocked);
+      }
+
       if (unlock) unlock.setVisible(!unlocked);
       lockIcon.setVisible(!unlocked);
       chosen.setVisible(selected);
@@ -403,12 +443,18 @@ export class CharacterScene extends Phaser.Scene {
 
   startRun() {
     haptic('tick');
-    // An ordinary run, never a daily one: the daily's data is cleared here.
-    this.scene.start('Starter', { daily: null });
+    // 进入游戏: the starter gun and the chosen character go in together.
+    this.scene.start('Game', {
+      daily: this.dailyDate,
+      starterKey: this.starterKey
+    });
   }
 
   back() {
     haptic('tick');
-    this.scene.start('Title');
+    this.scene.start('Starter', {
+      daily: this.dailyDate,
+      starterKey: this.starterKey
+    });
   }
 }

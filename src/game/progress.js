@@ -1,10 +1,18 @@
-// What a run leaves behind between sessions: which character and difficulty
-// were picked, the best results for each difficulty, the banked kill count and
-// the characters those numbers have unlocked. Storage can be unavailable, so
-// every access is guarded.
+// What a run leaves behind between sessions: which character and danger were
+// picked, the best results for each danger, the dangers cleared through wave
+// twenty, which danger each character has cleared, the banked kill count and the
+// characters those numbers have unlocked. Storage can be unavailable, so every
+// access is guarded.
 
 import { CHARACTERS, DEFAULT_CHARACTER } from './characters.js';
-import { DEFAULT_DIFFICULTY, difficultyFor } from './difficulty.js';
+import {
+  DIFFICULTIES,
+  CLEAR_WAVE,
+  DEFAULT_DIFFICULTY,
+  difficultyFor,
+  knownDifficulty,
+  normaliseDifficulty
+} from './difficulty.js';
 
 const KEY = 'meat-battle-progress';
 
@@ -13,7 +21,9 @@ function blankBest() {
 }
 
 function blankBests() {
-  return { normal: blankBest(), hard: blankBest() };
+  const bests = {};
+  for (const def of DIFFICULTIES) bests[def.key] = blankBest();
+  return bests;
 }
 
 function blank() {
@@ -21,6 +31,8 @@ function blank() {
     character: DEFAULT_CHARACTER,
     difficulty: DEFAULT_DIFFICULTY,
     bests: blankBests(),
+    clears: {},
+    characterClears: {},
     totalKills: 0,
     unlocked: []
   };
@@ -34,19 +46,56 @@ function normaliseBest(value) {
   };
 }
 
-/// Adds the convenience figures for whichever difficulty is selected.
+function normaliseClears(value) {
+  const clears = {};
+  if (!value || typeof value !== 'object') return clears;
+  for (const def of DIFFICULTIES) {
+    if (value[def.key]) clears[def.key] = true;
+  }
+  if (value.normal) clears.danger1 = true;
+  if (value.hard) clears.danger2 = true;
+  return clears;
+}
+
+/// Per-character clears: the hardest danger each character has cleared.
+function normaliseCharacterClears(value) {
+  const clears = {};
+  if (!value || typeof value !== 'object') return clears;
+  for (const key of Object.keys(value)) {
+    const danger = knownDifficulty(value[key]);
+    if (danger) clears[key] = danger;
+  }
+  return clears;
+}
+
+/// Adds the convenience figures for whichever danger is selected. A saved pick
+/// that is still locked — an old 困难 save with no clears behind it — steps
+/// down to the hardest danger that is actually open.
 function withTotals(progress) {
-  const key = progress.difficulty === 'hard' ? 'hard' : DEFAULT_DIFFICULTY;
+  let key = normaliseDifficulty(progress.difficulty);
+  if (!isDifficultyUnlocked(progress, key)) {
+    for (let i = DIFFICULTIES.length - 1; i >= 0; i--) {
+      if (isDifficultyUnlocked(progress, DIFFICULTIES[i].key)) {
+        key = DIFFICULTIES[i].key;
+        break;
+      }
+    }
+  }
   progress.difficulty = key;
 
-  const best = progress.bests[key];
+  const best = progress.bests[key] || blankBest();
+  let highestWave = 0;
+  for (const def of DIFFICULTIES) {
+    const entry = progress.bests[def.key];
+    if (entry && entry.wave > highestWave) highestWave = entry.wave;
+  }
 
   return {
     ...progress,
     bestWave: best.wave,
     bestKills: best.kills,
     bestTime: best.time,
-    highestWave: Math.max(progress.bests.normal.wave, progress.bests.hard.wave),
+    highestWave,
     difficultyName: difficultyFor(key).name
   };
 }
@@ -58,37 +107,43 @@ export function loadProgress() {
 
     const data = JSON.parse(raw);
     const stored = data.bests && typeof data.bests === 'object' ? data.bests : null;
+    const bests = blankBests();
 
     if (stored) {
-      return withTotals({
-        character:
-          typeof data.character === 'string' ? data.character : DEFAULT_CHARACTER,
-        difficulty: data.difficulty === 'hard' ? 'hard' : DEFAULT_DIFFICULTY,
-        bests: {
-          normal: normaliseBest(stored.normal),
-          hard: normaliseBest(stored.hard)
-        },
-        totalKills: Number(data.totalKills) || 0,
-        unlocked: Array.isArray(data.unlocked) ? data.unlocked : []
-      });
+      for (const def of DIFFICULTIES) {
+        if (stored[def.key]) bests[def.key] = normaliseBest(stored[def.key]);
+      }
+      // The old two-tier saves: 普通 was 危险1 and 困难 was 危险2. 噩梦, if an
+      // older save still carries it, reads as 危险3.
+      if (stored.normal) bests.danger1 = normaliseBest(stored.normal);
+      if (stored.hard) bests.danger2 = normaliseBest(stored.hard);
+      if (stored.nightmare) bests.danger3 = normaliseBest(stored.nightmare);
+    } else {
+      // Older saves kept a single set of bests, and an even older one called
+      // the best wave "highestWave": both become the 危险1 record.
+      const legacyWave =
+        data.bestWave !== undefined ? data.bestWave : data.highestWave;
+      bests.danger1 = {
+        wave: Math.max(0, Number(legacyWave) || 0),
+        kills: Math.max(0, Number(data.bestKills) || 0),
+        time: Math.max(0, Number(data.bestTime) || 0)
+      };
     }
 
-    // Older saves kept a single set of bests, and an even older one called the
-    // best wave "highestWave": both become the normal-difficulty record.
-    const legacyWave = data.bestWave !== undefined ? data.bestWave : data.highestWave;
+    const clears = normaliseClears(data.clears);
+    // A best wave past the clear line counts as cleared too, so an old save
+    // that reached wave twenty-one is not locked out of the next danger.
+    for (const def of DIFFICULTIES) {
+      if (bests[def.key].wave > CLEAR_WAVE) clears[def.key] = true;
+    }
 
     return withTotals({
       character:
         typeof data.character === 'string' ? data.character : DEFAULT_CHARACTER,
-      difficulty: DEFAULT_DIFFICULTY,
-      bests: {
-        normal: {
-          wave: Math.max(0, Number(legacyWave) || 0),
-          kills: Math.max(0, Number(data.bestKills) || 0),
-          time: Math.max(0, Number(data.bestTime) || 0)
-        },
-        hard: blankBest()
-      },
+      difficulty: normaliseDifficulty(data.difficulty),
+      bests,
+      clears,
+      characterClears: normaliseCharacterClears(data.characterClears),
       totalKills: Number(data.totalKills) || 0,
       unlocked: Array.isArray(data.unlocked) ? data.unlocked : []
     });
@@ -105,6 +160,8 @@ function save(progress) {
         character: progress.character,
         difficulty: progress.difficulty,
         bests: progress.bests,
+        clears: progress.clears,
+        characterClears: progress.characterClears,
         totalKills: progress.totalKills,
         unlocked: progress.unlocked
       })
@@ -127,22 +184,45 @@ export function selectCharacter(key) {
   return loadProgress();
 }
 
-/// Remembers the difficulty for the next run; its records are kept apart from
-/// the other tier's.
+/// 解锁危险: 危险1 is open to everyone; each later danger opens once the one
+/// before it has been cleared through wave twenty.
+export function isDifficultyUnlocked(progress, key) {
+  const index = DIFFICULTIES.findIndex(
+    (def) => def.key === normaliseDifficulty(key)
+  );
+  if (index <= 0) return true;
+  const previous = DIFFICULTIES[index - 1].key;
+  return !!(progress && progress.clears && progress.clears[previous]);
+}
+
+/// Remembers the danger for the next run; a locked one is never remembered.
 export function selectDifficulty(key) {
   const progress = loadProgress();
-  progress.difficulty = key === 'hard' ? 'hard' : DEFAULT_DIFFICULTY;
+  const target = normaliseDifficulty(key);
+  if (isDifficultyUnlocked(progress, target)) {
+    progress.difficulty = target;
+  }
   save(progress);
   return loadProgress();
+}
+
+/// 通关到哪个危险: the hardest danger this character has cleared, or null.
+export function clearedDifficulty(progress, characterKey) {
+  const key =
+    progress && progress.characterClears
+      ? progress.characterClears[characterKey]
+      : null;
+  return key ? difficultyFor(key) : null;
 }
 
 // Adds every character whose condition is now met, and reports the new ones.
 function applyUnlocks(progress) {
   const newly = [];
-  const highestWave = Math.max(
-    progress.bests.normal.wave,
-    progress.bests.hard.wave
-  );
+  let highestWave = 0;
+  for (const def of DIFFICULTIES) {
+    const entry = progress.bests[def.key];
+    if (entry && entry.wave > highestWave) highestWave = entry.wave;
+  }
 
   for (const character of CHARACTERS) {
     const unlock = character.unlock;
@@ -163,14 +243,12 @@ function applyUnlocks(progress) {
   return newly;
 }
 
-/// Which record book a run writes into. The difficulty the run says it is on
-/// wins outright; only a call that omits it falls back to the saved choice.
-/// Reading the save instead used to file a normal run's wave under 困难
-/// whenever 困难 was the last difficulty picked.
+/// Which record book a run writes into. The danger the run says it is on wins
+/// outright; only a call that omits it falls back to the saved choice.
 function bestKeyFor(progress, difficulty) {
-  if (difficulty === 'hard') return 'hard';
-  if (difficulty === 'normal') return 'normal';
-  return progress.difficulty === 'hard' ? 'hard' : DEFAULT_DIFFICULTY;
+  const known = knownDifficulty(difficulty);
+  if (known) return known;
+  return normaliseDifficulty(progress.difficulty);
 }
 
 /// Called whenever a wave begins, so reaching a deep enough wave unlocks.
@@ -180,14 +258,36 @@ export function recordWave(wave, difficulty) {
   const best = progress.bests[key];
 
   if (wave > best.wave) best.wave = wave;
+  // A run already past the clear line has cleared this danger too.
+  if (wave > CLEAR_WAVE) progress.clears[key] = true;
 
   const newly = applyUnlocks(progress);
   save(progress);
   return newly;
 }
 
+/// 通关: called when wave twenty is cleared on a danger — on the victory
+/// summary, and again if the run goes on into the endless waves. It opens the
+/// next danger and marks the character's own record.
+export function recordClear(difficulty, characterKey) {
+  const progress = loadProgress();
+  const key = bestKeyFor(progress, difficulty);
+  progress.clears[key] = true;
+
+  if (characterKey && progress.characterClears) {
+    const rankOf = (value) =>
+      DIFFICULTIES.findIndex((def) => def.key === value);
+    const before = rankOf(progress.characterClears[characterKey]);
+    const now = rankOf(key);
+    if (now > before) progress.characterClears[characterKey] = key;
+  }
+
+  save(progress);
+  return loadProgress();
+}
+
 /// Called once when a run ends. Banks the kills, updates whichever bests were
-/// beaten for this difficulty and reports them so the summary can call them out.
+/// beaten for this danger and reports them so the summary can call them out.
 export function recordRun({ wave, kills, time, difficulty }) {
   const progress = loadProgress();
   const key = bestKeyFor(progress, difficulty);
@@ -215,7 +315,8 @@ export function recordRun({ wave, kills, time, difficulty }) {
   return { records, newly, best: loadProgress() };
 }
 
-/// Wipes every saved number, including unlocks — the archive starts over.
+/// Wipes every saved number, including clears and unlocks — the archive starts
+/// over.
 export function clearProgress() {
   const cleared = blank();
   save(cleared);

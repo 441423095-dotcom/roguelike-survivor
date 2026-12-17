@@ -345,7 +345,9 @@ export class ShopScene extends Phaser.Scene {
       hintY - hintSize * 0.5 - Math.max(4, Math.round(8 * s)) - contH / 2;
 
     const replacing = !!this.replaceItem;
-    const barH = Math.round((replacing ? 92 : 48) * s);
+    // 流派行: the owned strip keeps a row under each icon for its school and
+    // a line at the bottom for the school progress, so it is taller.
+    const barH = Math.round((replacing ? 92 : 108) * s);
     const barTop =
       contY - contH / 2 - Math.max(4, Math.round(8 * s)) - barH;
 
@@ -1000,6 +1002,24 @@ export class ShopScene extends Phaser.Scene {
 
       addItemIcon(this, cx, chipY, slot.key, chipR * 1.4, 8);
 
+      // 流派小字: the gun's school under its icon, in the same colour as the
+      // school tag on the shelf cards; a gun with no school reads 通用.
+      const wSchool = def && def.school ? SCHOOL_BY_KEY[def.school] : null;
+      this.add
+        .text(
+          cx,
+          chipY + chipR + 7 * s,
+          wSchool ? wSchool.name.replace('流', '') : '通用',
+          {
+            fontFamily: FONT,
+            fontSize: `${Math.max(7, Math.round(8.5 * s))}px`,
+            color: wSchool ? wSchool.hex : COLORS.dim,
+            fontStyle: 'bold'
+          }
+        )
+        .setOrigin(0.5, 0)
+        .setDepth(9);
+
       this.add
         .text(cx + chipR * 0.66, chipY + chipR * 0.66, `${slot.level || 1}`, {
           fontFamily: FONT,
@@ -1036,6 +1056,24 @@ export class ShopScene extends Phaser.Scene {
 
       addItemIcon(this, cx, chipY, key, r * 1.4, 8);
 
+      // 流派小字: the trinket's school under its icon, in the school's colour;
+      // a trinket without a school reads 通用.
+      const tSchool = def.school ? SCHOOL_BY_KEY[def.school] : null;
+      this.add
+        .text(
+          cx,
+          chipY + r + 7 * s,
+          tSchool ? tSchool.name.replace('流', '') : '通用',
+          {
+            fontFamily: FONT,
+            fontSize: `${Math.max(7, Math.round(8.5 * s))}px`,
+            color: tSchool ? tSchool.hex : COLORS.dim,
+            fontStyle: 'bold'
+          }
+        )
+        .setOrigin(0.5, 0)
+        .setDepth(9);
+
       const zone = this.add
         .zone(cx, chipY, Math.max(20, r * 2 + 4), Math.max(20, r * 2 + 4))
         .setDepth(10)
@@ -1058,6 +1096,39 @@ export class ShopScene extends Phaser.Scene {
         )
         .setOrigin(1, 0.5)
         .setDepth(8);
+    }
+
+    // 流派进度: one line at the foot of the strip — each school the run
+    // already carries, how many pieces it has, and how many a full bond takes.
+    const counts = schoolCounts(run.items || {}, run.state.weapons || [], weaponDef);
+    const picked = [];
+    for (const school of Object.keys(counts)) {
+      if (counts[school] <= 0) continue;
+      const def = SCHOOL_BY_KEY[school];
+      if (!def) continue;
+      picked.push({
+        name: def.name.replace('流', ''),
+        count: Math.min(4, counts[school])
+      });
+    }
+    picked.sort((a, b) => b.count - a.count);
+
+    const line = picked.length
+      ? `流派：${picked.map((entry) => `${entry.name} ${entry.count}/4`).join(' · ')}`
+      : '流派：还没有同流派的两件';
+    const lineSize = Math.max(8, Math.round(9.5 * s));
+    const progress = this.add
+      .text(W / 2, barTop + barH - 8 * s, line, {
+        fontFamily: FONT,
+        fontSize: `${lineSize}px`,
+        color: picked.length ? COLORS.goldHex : SUB_INK,
+        fontStyle: 'bold'
+      })
+      .setOrigin(0.5, 0.5)
+      .setDepth(8);
+    const room = Math.max(80, barW - 24 * s);
+    if (progress.width > room) {
+      progress.setFontSize(Math.max(6, Math.floor((lineSize * room) / progress.width)));
     }
   }
 

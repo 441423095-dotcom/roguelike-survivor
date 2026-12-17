@@ -20,8 +20,8 @@ import {
   teapotInterval,
   refreshDiscount,
   shopDiscount,
-  grassRegrowChance,
-  grassRegrowDelay,
+  propRegrowChance,
+  propRegrowDelay,
   fruitDropChance
 } from '../game/passives.js';
 import {
@@ -65,6 +65,7 @@ import {
   loadProgress,
   recordWave,
   recordRun,
+  recordClear,
   isUnlocked
 } from '../game/progress.js';
 import { difficultyFor } from '../game/difficulty.js';
@@ -83,7 +84,13 @@ import {
   ENDLESS_FROM
 } from '../game/enemies.js';
 import { schoolTiers } from '../game/schools.js';
-import { worldSize, buildVillage, paintVillage, buildDestructibles } from '../game/village.js';
+import {
+  worldSize,
+  buildVillage,
+  paintVillage,
+  buildDestructibles,
+  BREAKABLE_TYPES
+} from '../game/village.js';
 import { haptic } from '../haptics.js';
 import { playWalk, playFx } from '../art/textures.js';
 import { DPR, applyCameraZoom, viewSize } from '../ui/view.js';
@@ -445,22 +452,14 @@ export class GameScene extends Phaser.Scene {
     this.hudPadY = hudPadY;
     this.hudLayer = null;
     this.hudObjects = [];
-    this.slotGfx = this.add.graphics().setDepth(21);
-    this.itemGfx = this.add.graphics().setDepth(21);
-    this.mergeGfx = this.add.graphics().setDepth(21);
+    // 左栏与右上角去掉: the weapon and trinket chips and the minimap are no
+    // longer drawn on the battle screen; only the off-screen drop arrows stay.
     this.slotIcons = [];
     this.itemIcons = [];
     this.slotPositions = [];
     this.itemPositions = {};
     this.arrowGfx = this.add.graphics().setDepth(24);
-    this.minimapGfx = this.add.graphics().setDepth(25);
-    this.adoptHud([
-      this.slotGfx,
-      this.itemGfx,
-      this.mergeGfx,
-      this.arrowGfx,
-      this.minimapGfx
-    ]);
+    this.adoptHud([this.arrowGfx]);
 
     this.buildWorld();
     this.buildPlayer();
@@ -651,10 +650,10 @@ export class GameScene extends Phaser.Scene {
 
   // ------------------------------------------------------------ breakables
 
-  /// 可破坏物: grass, bushes, clay pots and wooden tubs are set out afresh for
-  /// every wave, off the middle of the fight and clear of every path. They have
-  /// no body the hero or the horde collides with — only the hero's shots hit
-  /// them, and a broken one leaves coins, a fruit or, rarely, a small chest.
+  /// 可破坏物: a tree or a clay pot is set out now and then for the wave, off
+  /// the middle of the fight, never more than three on the map. They have no
+  /// body the hero or the horde collides with — only the hero's shots hit
+  /// them, and a broken one leaves coins or, often, a healing fruit.
   refillDestructibles(wave = 1) {
     if (!this.breakableShadows) this.breakableShadows = [];
     for (const shadow of this.breakableShadows) {
@@ -682,31 +681,37 @@ export class GameScene extends Phaser.Scene {
       W.height,
       this.worldSeed,
       wave,
-      this.village.obstacles
+      this.village.obstacles,
+      this.state.gardenManual || 0
     );
 
-    for (const def of list) {
-      if (!this.textures.exists(def.key)) continue;
-      const prop = this.breakables.create(def.x, def.y, def.key);
-      prop.setDepth(3);
-      prop.setScale(def.scale);
-      prop.refreshBody();
-      prop.setData('btype', def.type);
-      // The soft shadow under it lifts the picture off the dirt; it is kept in
-      // its own list so a refill takes the old shadows away with the props.
-      const shadow = this.add
-        .ellipse(
-          def.x,
-          def.y + def.radius * 0.55,
-          def.radius * 2.4,
-          def.radius * 0.85,
-          0x000000,
-          0.24
-        )
-        .setDepth(1);
-      prop.setData('shadow', shadow);
-      this.breakableShadows.push(shadow);
-    }
+    for (const def of list) this.addBreakable(def);
+  }
+
+  /// One breakable on the ground: its picture, its static body and the soft
+  /// shadow that lifts the picture off the dirt. The shadow is kept in its own
+  /// list so a refill takes the old shadows away with the props.
+  addBreakable(def) {
+    if (!this.breakables || !this.textures.exists(def.key)) return null;
+
+    const prop = this.breakables.create(def.x, def.y, def.key);
+    prop.setDepth(3);
+    prop.setScale(def.scale);
+    prop.refreshBody();
+    prop.setData('btype', def.type);
+    const shadow = this.add
+      .ellipse(
+        def.x,
+        def.y + def.radius * 0.55,
+        def.radius * 2.4,
+        def.radius * 0.85,
+        0x000000,
+        0.24
+      )
+      .setDepth(1);
+    prop.setData('shadow', shadow);
+    this.breakableShadows.push(shadow);
+    return prop;
   }
 
   onBulletBreakable(bullet, prop) {
@@ -718,24 +723,19 @@ export class GameScene extends Phaser.Scene {
     this.breakDestructible(prop);
   }
 
-  /// Breaking one: a puff of dust, a coin or two, often a healing fruit and,
-  /// now and then, a small chest. The shot flies on through the debris.
+  /// Breaking one: a puff of dust, a coin or two and, often, a healing fruit.
+  /// A broken tree or pot may grow back where it stood while the wave runs —
+  /// more often and sooner with each 园艺手册 — but the map never holds more
+  /// than three. The shot flies on through the debris.
   breakDestructible(prop) {
     const x = prop.x;
     const y = prop.y;
-    const type = prop.getData('btype') || 'grass';
+    const type = prop.getData('btype') || 'pot';
     const shadow = prop.getData('shadow');
     if (shadow && shadow.destroy) shadow.destroy();
     prop.setData('shadow', null);
 
-    const dust =
-      type === 'grass'
-        ? 0x9fd070
-        : type === 'bush'
-          ? 0x6fae56
-          : type === 'pot'
-            ? 0xc9a086
-            : 0xb98252;
+    const dust = type === 'tree' ? 0x8fae6a : 0xc9a086;
     this.spawnBurst(x, y, dust, 5);
     playFx(this, x, y, 'fx-smoke', 0.55);
     haptic('tick');
@@ -748,18 +748,16 @@ export class GameScene extends Phaser.Scene {
     const manual = this.state.gardenManual || 0;
     // 水果: often a healing fruit; 园艺手册 lifts the odds.
     if (Math.random() < fruitDropChance(manual)) this.dropFruit(x, y);
-    // 小宝箱: a small chance at a little chest of its own.
-    if (Math.random() < 0.08) this.dropSmallChest(x, y);
 
-    // 草丛刷新: a broken grass tuft grows back where it stood after a few
-    // seconds, more often and sooner with each 园艺手册 — but never past the
-    // two tufts a wave keeps on the map, so it stays clean.
+    // 刷新: a broken tree or pot can come back where it stood after a few
+    // seconds, more often and sooner with each 园艺手册 — never past the
+    // three the map keeps.
     const wave = this.state.wave;
-    if (type === 'grass' && Math.random() < grassRegrowChance(manual)) {
-      this.time.delayedCall(grassRegrowDelay(manual), () => {
+    if (Math.random() < propRegrowChance(manual)) {
+      this.time.delayedCall(propRegrowDelay(manual), () => {
         if (!this.running || !this.state || this.state.wave !== wave) return;
-        if (this.grassCount() >= 2) return;
-        this.regrowGrass(x, y);
+        if (this.breakableCount() >= 3) return;
+        this.regrowProp(type, x, y);
       });
     }
 
@@ -767,32 +765,31 @@ export class GameScene extends Phaser.Scene {
     else if (prop.destroy) prop.destroy();
   }
 
-  /// How many grass tufts stand on the map right now.
-  grassCount() {
+  /// How many breakables stand on the map right now.
+  breakableCount() {
     if (!this.breakables) return 0;
     let count = 0;
     for (const prop of this.breakables.getChildren()) {
-      if (prop && prop.active && prop.getData('btype') === 'grass') count += 1;
+      if (prop && prop.active) count += 1;
     }
     return count;
   }
 
-  /// 草丛长回: a fresh grass tuft, its shadow and its hit box, at the spot
-  /// the old one was cut down.
-  regrowGrass(x, y) {
-    if (!this.breakables || !this.textures.exists('prop-grass')) return;
-    if (this.isBlocked(x, y, 8)) return;
+  /// 可破坏物长回: a fresh tree or pot, its shadow and its hit box, at the
+  /// spot the old one was broken on.
+  regrowProp(type, x, y) {
+    const def = BREAKABLE_TYPES[type];
+    if (!def || !this.breakables || !this.textures.exists(def.key)) return;
+    if (this.isBlocked(x, y, def.radius)) return;
 
-    const prop = this.breakables.create(x, y, 'prop-grass');
-    prop.setDepth(3);
-    prop.setScale(1.5);
-    prop.refreshBody();
-    prop.setData('btype', 'grass');
-    const shadow = this.add
-      .ellipse(x, y + 4.4, 19, 6.8, 0x000000, 0.24)
-      .setDepth(1);
-    prop.setData('shadow', shadow);
-    this.breakableShadows.push(shadow);
+    this.addBreakable({
+      type,
+      key: def.key,
+      x,
+      y,
+      scale: def.scale,
+      radius: def.radius
+    });
     playFx(this, x, y, 'fx-particle-leaf', 1.1);
   }
 
@@ -2532,6 +2529,13 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /// 难度攻击: a boss's volleys hit harder in a higher danger, by the same
+  /// share as its body does. At 危险1 the base number is left untouched.
+  bossShotDamage(boss, fallback) {
+    const base = boss.getData('shotDamage') || fallback;
+    return Math.round(base * (this.difficulty.damage || 1));
+  }
+
   bossBarrage(boss, count = 16, speed = 185, second = false) {
     const angle = Phaser.Math.Angle.Between(
       boss.x,
@@ -2548,7 +2552,7 @@ export class GameScene extends Phaser.Scene {
         boss.y,
         angle + (i / count) * Math.PI * 2,
         speed,
-        boss.getData('shotDamage') || 12
+        this.bossShotDamage(boss, 12)
       );
     }
 
@@ -2633,7 +2637,7 @@ export class GameScene extends Phaser.Scene {
         boss.y,
         a,
         speed,
-        boss.getData('shotDamage') || 7,
+        this.bossShotDamage(boss, 7),
         2.1
       );
     }
@@ -2688,7 +2692,7 @@ export class GameScene extends Phaser.Scene {
       spin: 1.15,
       until: this.time.now + 2000,
       nextHitAt: 0,
-      damage: boss.getData('shotDamage') || 7
+      damage: this.bossShotDamage(boss, 7)
     });
 
     haptic('charge');
@@ -2803,7 +2807,7 @@ export class GameScene extends Phaser.Scene {
   /// Calls a couple of this wave's monsters around the summoner, never past the
   /// wave's own live ceiling.
   bossSummon(boss) {
-    const plan = waveSpawnPlan(this.state.wave);
+    const plan = this.scalePlan(waveSpawnPlan(this.state.wave));
     // 狂暴: a raging summoner calls three in at once instead of two.
     const want = boss.getData('enraged') ? 3 : 2;
     const room = Math.max(
@@ -3099,7 +3103,7 @@ export class GameScene extends Phaser.Scene {
 
     const angle = Math.atan2(this.player.y - boss.y, this.player.x - boss.x);
     const color = boss.getData('bossColor') || 0xff9a3f;
-    const damage = boss.getData('shotDamage') || 8;
+    const damage = this.bossShotDamage(boss, 8);
     const step = count > 1 ? spread / (count - 1) : 0;
 
     for (let i = 0; i < count; i++) {
@@ -3262,7 +3266,7 @@ export class GameScene extends Phaser.Scene {
     const angle =
       Math.atan2(this.player.y - boss.y, this.player.x - boss.x) + offset;
     const color = boss.getData('bossColor') || 0x9fe8ff;
-    const damage = boss.getData('shotDamage') || 6;
+    const damage = this.bossShotDamage(boss, 6);
     const step = count > 1 ? spread / (count - 1) : 0;
 
     for (let i = 0; i < count; i++) {
@@ -6248,8 +6252,8 @@ export class GameScene extends Phaser.Scene {
     this.coinBudget = coinBudgetForWave(wave);
     this.coinsDropped = 0;
 
-    // 可破坏物: the grass, bushes, pots and tubs come back fresh for every
-    // wave, scattered somewhere new and never on the middle of the fight.
+    // 可破坏物: a tree or a pot is set out now and then for the wave — three
+    // at most — scattered somewhere new and never on the middle of the fight.
     this.refillDestructibles(wave);
 
     this.waveEnding = false;
@@ -6290,7 +6294,7 @@ export class GameScene extends Phaser.Scene {
       // stays the fight and the minions stay pressure.
       this.bossFight = true;
       s.waveLeft = 0;
-      this.wavePlan = bossSpawnPlan(wave);
+      this.wavePlan = this.scalePlan(bossSpawnPlan(wave));
       this.spawnTimer = this.time.addEvent({
         delay: this.wavePlan.delay,
         loop: true,
@@ -6309,7 +6313,7 @@ export class GameScene extends Phaser.Scene {
     this.bossFight = false;
     s.waveLeft = waveDuration(wave);
 
-    this.wavePlan = waveSpawnPlan(wave);
+    this.wavePlan = this.scalePlan(waveSpawnPlan(wave));
     this.spawnTimer = this.time.addEvent({
       delay: this.wavePlan.delay,
       loop: true,
@@ -6613,6 +6617,16 @@ export class GameScene extends Phaser.Scene {
   endWave() {
     if (this.waveEnding) return;
     this.waveEnding = true;
+
+    // 通关: the twentieth wave ending is the clear, banked before the chest
+    // ceremony so it is saved even if the app closes on the summary.
+    if (this.state.wave === ENDLESS_FROM) {
+      try {
+        recordClear(this.difficulty.key, this.character.key);
+      } catch (error) {
+        console.warn('Saving the clear failed:', error);
+      }
+    }
 
     this.clearRecalledBoss();
     this.clearBossLasers();
@@ -7098,6 +7112,17 @@ export class GameScene extends Phaser.Scene {
     if (container.active) container.destroy();
   }
 
+  /// 难度数量: the danger multiplies how many enemies may stand on the field
+  /// and how many arrive per tick, so a higher danger is a thicker horde.
+  scalePlan(plan) {
+    const count = this.difficulty.count || 1;
+    return {
+      delay: plan.delay,
+      count: Math.max(1, Math.round(plan.count * (1 + (count - 1) * 0.5))),
+      cap: Math.max(4, Math.round(plan.cap * count))
+    };
+  }
+
   startNextWave() {
     this.startWave(this.state.wave + 1);
   }
@@ -7115,7 +7140,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (mice < 2 && rand() < 0.04) this.spawnExtra('mouse');
 
-    const plan = this.wavePlan || waveSpawnPlan(this.state.wave);
+    const plan = this.wavePlan || this.scalePlan(waveSpawnPlan(this.state.wave));
     if (this.enemies.countActive(true) >= plan.cap) return;
 
     for (let i = 0; i < plan.count; i++) this.spawnEnemy();
@@ -7321,7 +7346,7 @@ export class GameScene extends Phaser.Scene {
       def.weave !== undefined ? def.weave : Phaser.Math.FloatBetween(0, 0.22)
     );
     enemy.setData('phase', Math.random() * Math.PI * 2);
-    enemy.setData('xp', def.xp);
+    enemy.setData('xp', Math.max(1, Math.round((def.xp || 1) * this.difficulty.xp)));
     enemy.setData('gems', def.gems || 1);
     enemy.setData('coins', def.coins || 1);
     enemy.setData('coinChance', def.coinChance === undefined ? 1 : def.coinChance);
@@ -8801,6 +8826,13 @@ export class GameScene extends Phaser.Scene {
   openVictory() {
     this.victoryOpen = true;
     duckMusic(0.3);
+    // 通关: clearing wave twenty banks the clear, opens the next danger and
+    // marks how far this character has come.
+    try {
+      recordClear(this.difficulty.key, this.character.key);
+    } catch (error) {
+      console.warn('Saving the clear failed:', error);
+    }
 
     const launch = () => {
       if (!this.victoryOpen) return;
@@ -8823,6 +8855,11 @@ export class GameScene extends Phaser.Scene {
     this.scene.stop('Victory');
     this.victoryOpen = false;
     duckMusic(1);
+    try {
+      recordClear(this.difficulty.key, this.character.key);
+    } catch (error) {
+      console.warn('Saving the clear failed:', error);
+    }
     if (!this.running) return;
 
     if (this.scene.isPaused()) this.scene.resume();

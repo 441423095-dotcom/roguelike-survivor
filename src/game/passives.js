@@ -677,23 +677,24 @@ export const PASSIVE_POOL = [
     color: 0x8fd06a,
     hex: '#8fd06a',
     school: 'poison',
-    max: 2,
+    max: 3,
     basePrice: 26,
-    desc: () => '翻翻手册，侍弄草木更顺手。草丛刷新率提高，打碎草丛或灌木掉果子的概率提高',
+    desc: () => '翻翻手册，侍弄草木更顺手。可破坏的树和罐子刷新更勤，打碎它们掉果子的概率提高，可以叠加买',
     apply(state) {
       state.gardenManual = (state.gardenManual || 0) + 1;
     }
   }
 ];
 
-// 园艺手册: how a broken grass tuft grows back while its wave still runs, and
-// how often a broken prop leaves a healing fruit. Every copy lifts both, so a
-// gardener's shelf keeps giving without ever flooding the map.
-export function grassRegrowChance(manual) {
+// 园艺手册: how a broken tree or pot grows back while its wave still runs,
+// how often a wave refreshes its breakables, and how often a broken one
+// leaves a healing fruit. Every copy lifts all three, so a gardener's shelf
+// keeps giving without ever flooding the map.
+export function propRegrowChance(manual) {
   return Math.min(0.9, 0.15 + 0.3 * Math.max(0, manual || 0));
 }
 
-export function grassRegrowDelay(manual) {
+export function propRegrowDelay(manual) {
   return Math.max(2000, Math.round((5 - 1.25 * Math.max(0, manual || 0)) * 1000));
 }
 
@@ -841,7 +842,7 @@ const ITEM_BRIEFS = {
   moneybag: '金币获取 +15%',
   skullhead: '中毒伤害 +30%',
   waterbottle: '毒系与植物特效范围 +20%',
-  gardenbook: '草丛刷新更快，更易掉果子',
+  gardenbook: '可破坏的树和罐子刷新更勤，更易掉果子',
   flamer: '定时喷火，灼烧身边敌人',
   mine: '定时埋符，踩到就爆炸',
   totem: '定时回复 12 点生命',

@@ -9,6 +9,8 @@ const KEY = 'ninja-village-daily';
 
 // The rules the day can hand out, picked by the date itself. Each one names
 // the concrete thing it does, never a vague mood.
+import { normaliseDifficulty } from './difficulty.js';
+
 export const DAILY_RULES = [
   {
     key: 'speed',
@@ -159,7 +161,7 @@ export function todayRecord(key = dayKey()) {
     wave: Math.max(1, Math.floor(Number(record.wave) || 1)),
     kills: Math.max(0, Math.floor(Number(record.kills) || 0)),
     time: Math.max(0, Number(record.time) || 0),
-    difficulty: record.difficulty === 'hard' ? 'hard' : 'normal'
+    difficulty: normaliseDifficulty(record.difficulty)
   };
 }
 
@@ -181,7 +183,7 @@ export function recordDaily({
     wave: Math.max(1, Math.floor(Number(wave) || 1)),
     kills: Math.max(0, Math.floor(Number(kills) || 0)),
     time: Math.max(0, Number(time) || 0),
-    difficulty: difficulty === 'hard' ? 'hard' : 'normal'
+    difficulty: normaliseDifficulty(difficulty)
   };
   saveDaily(state);
 

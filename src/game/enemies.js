@@ -627,12 +627,14 @@ export function isEndlessWave(wave) {
   return wave > ENDLESS_FROM;
 }
 
-/// How long a wave lasts, in seconds, on Brotato's clock: twenty seconds at the
-/// start and five more every wave, up to two minutes. Early waves are a quick
-/// scrap; the late ones turn into a long hold.
+/// How long a wave lasts, in seconds: about thirty at the start, forty-five
+/// through the middle and sixty in the late run. A boss wave has no clock —
+/// it ends when the boss falls.
 export function waveDuration(wave) {
   const w = Math.max(1, wave);
-  return Math.min(120, 20 + (w - 1) * 5);
+  if (w <= 5) return 30;
+  if (w <= 10) return 45;
+  return 60;
 }
 
 /// The whole curve in one place, so the late run cannot drift out of control:
@@ -668,12 +670,15 @@ export function waveSpawnPlan(wave) {
 
   const growth = Math.pow(1.12, w - 1);
   const endless = Math.max(0, w - ENDLESS_FROM);
-  // The ceiling compounds early on, holds at seventy-two for the last stretch
-  // of the normal run, then creeps up one body a wave in endless mode.
-  const cap = Math.min(96, Math.min(72, Math.round(10 * growth)) + endless);
+  // 时长: the wave lasts one and a half to three times as long as the old
+  // twenty-second clock, so the horde grows by the same share and the longer
+  // fight never turns into a poorer one.
+  const timeScale = waveDuration(w) / 20;
+  const baseCap = Math.min(72, Math.round(10 * growth)) + endless;
+  const cap = Math.min(150, Math.round(baseCap * timeScale));
 
-  // One body a tick at first, then two, three and four as the ceiling rises.
-  const count = Math.max(1, Math.min(4, Math.ceil(cap / 20)));
+  // One body a tick at first, then two, three and more as the ceiling rises.
+  const count = Math.max(1, Math.min(8, Math.ceil(cap / 20)));
 
   // The gap between ticks shortens a little each wave, so the ceiling is
   // actually reached instead of the wave ending half full.

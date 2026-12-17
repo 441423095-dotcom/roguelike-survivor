@@ -342,5 +342,48 @@ export function rollShopItems(
     profile
   );
 
+  // 园艺手册: now and then the shelf sets out one gardener's manual — never
+  // more than one on a shelf, and only while copies are still left to buy.
+  const garden = ITEM_BY_KEY.gardenbook;
+  const onShelf = items.some((item) => item.key === 'gardenbook');
+  const haveGarden = stacks.gardenbook || 0;
+  if (
+    garden &&
+    !onShelf &&
+    haveGarden < (garden.max || 1) &&
+    items.length > 0 &&
+    rand() < 0.15
+  ) {
+    const rarity = rollWeaponRarity(quality, garden.minRank || 0);
+    const level = Math.min(garden.max || 1, haveGarden + 1);
+    const basePrice = roundPrice(
+      itemPrice(garden, haveGarden, wave) * (1 + 0.1 * rarity.rank)
+    );
+    items[items.length - 1] = {
+      kind: 'item',
+      key: garden.key,
+      name: garden.name,
+      brief: garden.brief || garden.name,
+      desc: garden.desc(level),
+      icon: garden.icon,
+      color: garden.color,
+      hex: garden.hex,
+      school: garden.school || null,
+      bond: garden.school
+        ? `${garden.school}:${profile.tags[garden.school] || 0}`
+        : null,
+      active: !!garden.active,
+      rarity: rarity.key,
+      rarityName: rarity.name,
+      rank: rarity.rank,
+      stacks: 1,
+      level,
+      basePrice,
+      price: roundPrice(basePrice * discount),
+      locked: false,
+      sold: false
+    };
+  }
+
   return items.concat(weapons);
 }
