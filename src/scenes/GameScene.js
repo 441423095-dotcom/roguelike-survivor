@@ -40,6 +40,7 @@ import {
   poisonAmp
 } from '../game/elements.js';
 import { beginDaily, endDaily, recordDaily, rand } from '../game/daily.js';
+import { equippedCharacterSkinSheet } from '../game/meta.js';
 import { xpForLevel, coinBudgetForWave } from '../game/loot.js';
 import { rarityColor, rarityFor } from '../game/rarities.js';
 import { nextRarity, mergeCost, rollChestRarity, weaponLevel, weaponName } from '../game/rarities.js';
@@ -217,6 +218,10 @@ export class GameScene extends Phaser.Scene {
     // 初始武器: the starter's school is the one the shop shelf leans towards.
     if (!WEAPONS[this.starterKey]) this.starterKey = 'blaster';
     this.starterSchool = WEAPONS[this.starterKey].school || null;
+
+    // 装扮: the hero's body wears the outfit equipped in the character screen,
+    // walk cycle included; the classic look when nothing is equipped.
+    this.bodyTexture = equippedCharacterSkinSheet(this.character.key) || this.character.texture;
 
     this.difficulty = difficultyFor(saved.difficulty);
 
@@ -1007,7 +1012,7 @@ export class GameScene extends Phaser.Scene {
     this.player = this.physics.add.sprite(
       cx,
       cy,
-      this.character.texture
+      this.bodyTexture
     );
     this.player.setDepth(12);
     // 体型: the hero is drawn at the shared cast scale, so the outfit drawn
@@ -1349,7 +1354,7 @@ export class GameScene extends Phaser.Scene {
     this.invulnLeft = Math.max(this.invulnLeft, BLINK_INVULN / 1000);
 
     const ghost = this.add
-      .image(fromX, fromY, this.character.texture)
+      .image(fromX, fromY, this.bodyTexture)
       .setDepth(12)
       .setAlpha(0.55)
       .setTint(0xf5dfae);
@@ -1380,7 +1385,7 @@ export class GameScene extends Phaser.Scene {
         .image(
           fromX + (toX - fromX) * t,
           fromY + (toY - fromY) * t,
-          this.character.texture
+          this.bodyTexture
         )
         .setDepth(11)
         .setAlpha(0.5 * (1 - t))
@@ -1829,7 +1834,7 @@ export class GameScene extends Phaser.Scene {
     if (this.player.body) {
       playWalk(
         this.player,
-        this.character.texture,
+        this.bodyTexture,
         this.player.body.velocity.x,
         this.player.body.velocity.y
       );

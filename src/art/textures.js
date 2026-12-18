@@ -132,6 +132,28 @@ const ACTOR_BOSS_KEYS = [
 const ACTOR_BY_NAME = {};
 for (const entry of ACTOR_LIBRARY) ACTOR_BY_NAME[entry.name] = entry;
 
+// 角色装扮: the hero outfits, straight from the actor library. They ride the
+// same 16px four-row walk layout, so the walk cycle and the battle body come
+// free once the sheet is loaded under its skin key.
+const SKIN_SHEETS = {
+  'skin-spud-leaf': 'Actor-Character-NinjaLeaf-SpriteSheet',
+  'skin-spud-green': 'Actor-Character-NinjaGreen-SpriteSheet',
+  'skin-spud-animated': 'Actor-CharacterAnimated-NinjaGreen-SpriteSheet',
+  'skin-iron-samurai': 'Actor-Character-Samurai-SpriteSheet',
+  'skin-iron-samuraiblue': 'Actor-Character-SamuraiBlue-SpriteSheet',
+  'skin-iron-knight': 'Actor-Character-KnightGold-SpriteSheet',
+  'skin-spark-dark': 'Actor-Character-NinjaDark-SpriteSheet',
+  'skin-spark-masked': 'Actor-Character-NinjaMasked-SpriteSheet',
+  'skin-spark-sorcerer': 'Actor-Character-SorcererBlack-SpriteSheet',
+  'skin-gale-yellow': 'Actor-Character-NinjaYellow-SpriteSheet',
+  'skin-gale-thunder': 'Actor-Character-NinjaThunder-SpriteSheet',
+  'skin-gale-animated': 'Actor-CharacterAnimated-NinjaYellow-SpriteSheet',
+  'skin-ember-fire': 'Actor-Character-NinjaFire-SpriteSheet',
+  'skin-ember-red': 'Actor-Character-NinjaRed2-SpriteSheet',
+  'skin-ember-red3': 'Actor-Character-RedNinja3-SpriteSheet'
+};
+Object.assign(ACTOR_SHEETS, SKIN_SHEETS);
+
 // 特效表: key -> sheet name in fx-library, frame width, frame count, playback
 // rate. Frame width times frames is the sheet's own width and the frame height
 // is the sheet's height (see docs/design-20-waves.md, section 3). Only the

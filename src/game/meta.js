@@ -46,6 +46,30 @@ export const META_CHARACTER_COSTS = {
   ember: 400
 };
 
+// 角色装扮: three outfits per hero, straight from the actor library — same
+// series variants, each with its own four-direction walk. Purely cosmetic.
+export const CHARACTER_SKINS = [
+  { key: 'spud-leaf', character: 'spud', name: '落叶忍', sheet: 'skin-spud-leaf', cost: 120 },
+  { key: 'spud-green', character: 'spud', name: '翠青忍', sheet: 'skin-spud-green', cost: 120 },
+  { key: 'spud-animated', character: 'spud', name: '跃动绿忍', sheet: 'skin-spud-animated', cost: 180 },
+  { key: 'iron-samurai', character: 'iron', name: '赤甲武士', sheet: 'skin-iron-samurai', cost: 120 },
+  { key: 'iron-samuraiblue', character: 'iron', name: '青甲武士', sheet: 'skin-iron-samuraiblue', cost: 120 },
+  { key: 'iron-knight', character: 'iron', name: '黄金骑士', sheet: 'skin-iron-knight', cost: 200 },
+  { key: 'spark-dark', character: 'spark', name: '漆黑影忍', sheet: 'skin-spark-dark', cost: 120 },
+  { key: 'spark-masked', character: 'spark', name: '覆面影忍', sheet: 'skin-spark-masked', cost: 120 },
+  { key: 'spark-sorcerer', character: 'spark', name: '黑袍术士', sheet: 'skin-spark-sorcerer', cost: 180 },
+  { key: 'gale-yellow', character: 'gale', name: '黄风忍', sheet: 'skin-gale-yellow', cost: 120 },
+  { key: 'gale-thunder', character: 'gale', name: '雷光忍', sheet: 'skin-gale-thunder', cost: 180 },
+  { key: 'gale-animated', character: 'gale', name: '跃动黄忍', sheet: 'skin-gale-animated', cost: 180 },
+  { key: 'ember-fire', character: 'ember', name: '火遁忍', sheet: 'skin-ember-fire', cost: 120 },
+  { key: 'ember-red', character: 'ember', name: '绯红忍', sheet: 'skin-ember-red', cost: 120 },
+  { key: 'ember-red3', character: 'ember', name: '朱炎忍', sheet: 'skin-ember-red3', cost: 200 }
+];
+
+export function characterSkin(key) {
+  return CHARACTER_SKINS.find((skin) => skin.key === key) || null;
+}
+
 // The silly bits: faces and body decorations worn on top of the hero's sprite.
 // Owned ones can be worn and taken off freely, and several can be worn at once.
 export const META_ACCESSORIES = [
@@ -101,7 +125,10 @@ function blank() {
     skins: ['default'],
     skin: 'default',
     accessories: [],
-    worn: []
+    worn: [],
+    // 角色装扮: the outfits owned outright and the one each hero is wearing.
+    skinOwned: [],
+    characterSkins: {}
   };
 }
 
@@ -123,7 +150,16 @@ export function loadMeta() {
           : base.skins,
       skin: typeof data.skin === 'string' ? data.skin : base.skin,
       accessories: Array.isArray(data.accessories) ? data.accessories : [],
-      worn: Array.isArray(data.worn) ? data.worn : []
+      worn: Array.isArray(data.worn) ? data.worn : [],
+      skinOwned: Array.isArray(data.skinOwned) ? data.skinOwned : [],
+      characterSkins:
+        data.characterSkins && typeof data.characterSkins === 'object'
+          ? Object.fromEntries(
+              Object.entries(data.characterSkins).filter(
+                ([, value]) => typeof value === 'string'
+              )
+            )
+          : {}
     };
   } catch (error) {
     return blank();
@@ -206,6 +242,44 @@ export function buyCharacter(key) {
 
 export function metaCharacterUnlocked(key) {
   return loadMeta().characters.indexOf(key) !== -1;
+}
+
+/// 买装扮: pays the outfit's price once; the hero wears it after the buy.
+export function buyCharacterSkin(key) {
+  const def = characterSkin(key);
+  if (!def) return 0;
+
+  const meta = loadMeta();
+  if (meta.skinOwned.indexOf(key) !== -1) return 0;
+  if (meta.shards < def.cost) return 0;
+
+  meta.shards -= def.cost;
+  meta.skinOwned.push(key);
+  meta.characterSkins[def.character] = key;
+  saveMeta(meta);
+  return def.cost;
+}
+
+/// 换装: equips an owned outfit on its hero, or takes it off with null.
+export function equipCharacterSkin(characterKey, key) {
+  const meta = loadMeta();
+  if (key && meta.skinOwned.indexOf(key) === -1) return false;
+  const def = key ? characterSkin(key) : null;
+  if (def && def.character !== characterKey) return false;
+
+  if (key) meta.characterSkins[characterKey] = key;
+  else delete meta.characterSkins[characterKey];
+  saveMeta(meta);
+  return true;
+}
+
+/// The sheet this hero's body wears in battle, or null for the classic look.
+export function equippedCharacterSkinSheet(characterKey) {
+  const meta = loadMeta();
+  const key = meta.characterSkins[characterKey];
+  if (!key || meta.skinOwned.indexOf(key) === -1) return null;
+  const def = characterSkin(key);
+  return def ? def.sheet : null;
 }
 
 /// Buys a tint and equips it straight away. Returns the price paid, or 0.

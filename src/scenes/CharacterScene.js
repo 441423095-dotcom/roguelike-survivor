@@ -10,6 +10,7 @@ import { sharpenText } from '../ui/text.js';
 import { applyCameraZoom, viewSize } from '../ui/view.js';
 import { haptic } from '../haptics.js';
 import { CHARACTERS, getCharacter } from '../game/characters.js';
+import { CHARACTER_SKINS, loadMeta, equipCharacterSkin } from '../game/meta.js';
 import {
   loadProgress,
   isUnlocked,
@@ -135,7 +136,10 @@ export class CharacterScene extends Phaser.Scene {
     const bottomAir = Math.max(10, Math.round(H * 0.03));
     const btnY = H - bottomAir - btnH / 2;
     const gap = Math.max(3, Math.round(6 * s));
-    const top = titleY + 42 * s;
+    // 换装行: the owned outfits of the chosen hero sit under the subtitle, so
+    // a swap never leaves the character screen.
+    const wardrobeH = this.wardrobeCount() > 0 ? Math.round(54 * s) : 0;
+    const top = titleY + 42 * s + wardrobeH;
     // The cards stop above the 出发 button with a little air to spare.
     const bottom = btnY - btnH / 2 - 10 * s;
     const count = CHARACTERS.length;
@@ -164,6 +168,7 @@ export class CharacterScene extends Phaser.Scene {
     });
 
     this.paintSubtitle();
+    this.paintWardrobe(W, titleY, s);
 
     vermilionButton(this, {
       x: W / 2,
@@ -198,6 +203,106 @@ export class CharacterScene extends Phaser.Scene {
     if (!this.subtitle) return;
     const selected = getCharacter(this.progress.character);
     this.subtitle.setText(selected.desc || '');
+  }
+
+  /// How many outfits the chosen hero owns: the wardrobe row only exists when
+  /// there is something to swap into.
+  wardrobeCount() {
+    const meta = loadMeta();
+    return CHARACTER_SKINS.filter(
+      (skin) =>
+        skin.character === this.progress.character &&
+        meta.skinOwned.indexOf(skin.key) !== -1
+    ).length;
+  }
+
+  /// 换装行: the chosen hero's owned outfits plus the classic look, each a
+  /// small sprite of the character art itself. A tap equips it at once.
+  paintWardrobe(W, titleY, s) {
+    const count = this.wardrobeCount();
+    if (count === 0) return;
+
+    const character = getCharacter(this.progress.character);
+    const meta = loadMeta();
+    const equipped = meta.characterSkins[character.key] || null;
+    const skins = CHARACTER_SKINS.filter(
+      (skin) =>
+        skin.character === character.key &&
+        meta.skinOwned.indexOf(skin.key) !== -1
+    );
+
+    const size = Math.round(34 * s);
+    const step = size + Math.round(12 * s);
+    const labelSize = Math.max(9, Math.round(10 * s));
+    const label = this.add
+      .text(0, 0, '装扮', {
+        fontFamily: FONT,
+        fontSize: `${labelSize}px`,
+        color: '#ffd9a0',
+        fontStyle: 'bold'
+      })
+      .setOrigin(1, 0.5)
+      .setDepth(3)
+      .setStroke('#221208', Math.max(1.5, Math.round(labelSize * 0.18)));
+
+    const options = [{ key: null, name: '经典', sheet: character.texture }].concat(
+      skins.map((skin) => ({ key: skin.key, name: skin.name, sheet: skin.sheet }))
+    );
+
+    const totalW = label.width + Math.round(10 * s) + options.length * step - Math.round(12 * s);
+    let x = W / 2 - totalW / 2 + label.width + Math.round(10 * s);
+    const y = titleY + 42 * s + Math.round(22 * s);
+
+    label.setX(x - Math.round(10 * s));
+
+    for (const option of options) {
+      const cx = x + size / 2;
+      x += step;
+
+      const active = option.key === equipped;
+      const g = this.add.graphics().setDepth(3);
+      g.fillStyle(0xfbf1da, active ? 1 : 0.85);
+      g.fillCircle(cx, y, size / 2);
+      g.lineStyle(active ? 2.5 : 1.5, active ? 0xd03616 : 0x5d3521, 0.95);
+      g.strokeCircle(cx, y, size / 2);
+
+      if (this.textures.exists(option.sheet)) {
+        if (Phaser.Textures.FilterMode) {
+          const texture = this.textures.get(option.sheet);
+          if (texture && texture.setFilter) {
+            texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+          }
+        }
+        const body = this.add.sprite(cx, y, option.sheet, 0).setDepth(4);
+        body.setScale((size * 0.78) / Math.max(body.height, 1));
+      }
+
+      const name = this.add
+        .text(cx, y + size / 2 + Math.round(7 * s), option.name, {
+          fontFamily: FONT,
+          fontSize: `${Math.max(7, Math.round(8 * s))}px`,
+          color: active ? '#ffd9a0' : '#e8dcc0',
+          fontStyle: 'bold'
+        })
+        .setOrigin(0.5, 0)
+        .setDepth(3)
+        .setStroke('#221208', Math.max(1, Math.round(8 * s * 0.18)));
+
+      const zone = this.add
+        .zone(cx, y, size + 8 * s, size + 8 * s)
+        .setDepth(5)
+        .setInteractive();
+      zone.on('pointerdown', () => this.wardrobePick(option.key));
+    }
+  }
+
+  wardrobePick(key) {
+    if (!equipCharacterSkin(this.progress.character, key)) return;
+    haptic('tick');
+    this.tweens.killAll();
+    this.children.removeAll(true);
+    this.refs = [];
+    this.build();
   }
 
   buildCard(character, cx, cy, w, h, s) {
@@ -462,6 +567,11 @@ export class CharacterScene extends Phaser.Scene {
     haptic('tick');
     for (const ref of this.refs) ref.paint();
     this.paintSubtitle();
+    // 换装行 follows the chosen hero, so it re-renders with the pick.
+    this.tweens.killAll();
+    this.children.removeAll(true);
+    this.refs = [];
+    this.build();
   }
 
   startRun() {

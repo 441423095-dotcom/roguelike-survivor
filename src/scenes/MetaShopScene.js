@@ -21,8 +21,13 @@ import {
   buyAccessory,
   toggleAccessory
 } from '../game/meta.js';
-import { CHARACTERS } from '../game/characters.js';
+import { CHARACTERS, getCharacter } from '../game/characters.js';
 import { loadProgress, isUnlocked } from '../game/progress.js';
+import {
+  CHARACTER_SKINS,
+  buyCharacterSkin,
+  equipCharacterSkin
+} from '../game/meta.js';
 import { preloadHomeBackdrop } from '../art/textures.js';
 import {
   paintNightBackdrop,
@@ -125,6 +130,28 @@ export class MetaShopScene extends Phaser.Scene {
         cost: META_CHARACTER_COSTS[character.key] || 0,
         owned: unlocked,
         status: unlocked ? '已解锁' : character.unlock.text
+      });
+    }
+
+    list.push({ type: 'header', text: '角色装扮', sub: '只换造型，不影响任何属性' });
+    for (const skin of CHARACTER_SKINS) {
+      const owned = meta.skinOwned.indexOf(skin.key) !== -1;
+      const equipped = meta.characterSkins[skin.character] === skin.key;
+      const hero = getCharacter(skin.character);
+
+      list.push({
+        type: 'item',
+        kind: 'outfit',
+        key: skin.key,
+        name: `${hero ? hero.name : ''} · ${skin.name}`,
+        desc: '同系列的新装束，四向走路动画齐全',
+        icon: 'users',
+        cost: skin.cost,
+        owned,
+        equipped,
+        sheet: skin.sheet,
+        character: skin.character,
+        status: equipped ? '使用中' : owned ? '已拥有' : ''
       });
     }
 
@@ -242,6 +269,7 @@ export class MetaShopScene extends Phaser.Scene {
         entry.type === 'item' &&
         ((entry.kind === 'perk' && entry.level < entry.max) ||
           (entry.kind === 'character' && !entry.owned) ||
+          entry.kind === 'outfit' ||
           (entry.kind === 'skin' && (!entry.owned || !entry.equipped)));
 
       if (actionable) {
@@ -336,7 +364,15 @@ export class MetaShopScene extends Phaser.Scene {
     const disc = this.add.circle(iconX, 0, iconR, 0xfbf1da);
     disc.setStrokeStyle(1.5, 0x5d3521, 0.9);
 
-    const icon = artIcon(this, entry.icon, iconX, 0, iconR * 1.35);
+    // 装扮预览: outfits show the hero sheet's own first frame — the character
+    // art itself, never a line-drawn symbol.
+    let icon = null;
+    if (entry.kind === 'outfit' && this.textures.exists(entry.sheet)) {
+      icon = this.add.sprite(iconX, 0, entry.sheet, 0);
+      icon.setScale((iconR * 1.5) / Math.max(icon.height, 1));
+    } else {
+      icon = artIcon(this, entry.icon, iconX, 0, iconR * 1.35);
+    }
 
     const textX = iconX + iconR + 14 * s;
     const wrapWidth = Math.max(80, cardW - (textX + half) - 96 * s);
@@ -379,7 +415,12 @@ export class MetaShopScene extends Phaser.Scene {
     const price = entry.cost || 0;
     const showPrice =
       price > 0 &&
-      !((entry.kind === 'skin' || entry.kind === 'accessory') && entry.owned);
+      !(
+        (entry.kind === 'skin' ||
+          entry.kind === 'accessory' ||
+          entry.kind === 'outfit') &&
+        entry.owned
+      );
 
     if (showPrice) {
       const coin = this.add
@@ -396,12 +437,14 @@ export class MetaShopScene extends Phaser.Scene {
       amount.setResolution(TEXT_RESOLUTION);
       parts.push(coin, amount);
     } else if (
-      (entry.kind === 'skin' || entry.kind === 'accessory') &&
+      (entry.kind === 'skin' ||
+        entry.kind === 'accessory' ||
+        entry.kind === 'outfit') &&
       entry.owned &&
       !entry.equipped
     ) {
       const hint = this.add
-        .text(half - 16 * s, height * 0.2, '点击使用', {
+        .text(half - 16 * s, height * 0.2, '点击换上', {
           fontFamily: FONT,
           fontSize: `${Math.round(10 * s)}px`,
           color: SUB_INK
@@ -452,6 +495,21 @@ export class MetaShopScene extends Phaser.Scene {
       } else {
         paid = buySkin(entry.key);
         if (paid > 0) message = `已换上 ${entry.name}`;
+      }
+    } else if (entry.kind === 'outfit') {
+      if (entry.owned) {
+        if (entry.equipped) {
+          if (equipCharacterSkin(entry.character, null)) {
+            message = '已换回经典造型';
+            paid = -1;
+          }
+        } else if (equipCharacterSkin(entry.character, entry.key)) {
+          message = `已换上 ${entry.name}`;
+          paid = -1;
+        }
+      } else {
+        paid = buyCharacterSkin(entry.key);
+        if (paid > 0) message = `买下并换上 ${entry.name}`;
       }
     } else if (entry.kind === 'accessory') {
       if (entry.owned) {
