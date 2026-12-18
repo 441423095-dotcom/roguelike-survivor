@@ -52,6 +52,12 @@ export function preloadCharacterArt(scene) {
   loadKitImage(scene, 'hero-portrait-ember', HERO_KIT, 'hero-baoyan.png');
 }
 
+/// 局外夜景: the home room picture alone, for the archive, the meta shop, the
+/// daily screen and the bestiary — loaded only if the title has not already.
+export function preloadHomeBackdrop(scene) {
+  loadKitImage(scene, 'home-bg', HOME_KIT, 'home-bg.jpg');
+}
+
 /// 商店整图: the shop room and the shopkeeper cat, loaded by ShopScene. Kit
 /// v2's room and the standalone cat are the only ones loaded; without them
 /// the scene falls back to a plain dark room.
@@ -209,6 +215,38 @@ const UPGRADE_ICONS = {
 };
 for (const [key, name] of Object.entries(UPGRADE_ICONS)) {
   ITEM_ICON_SHEETS[`up-${key}`] = name;
+}
+
+// 局外界面素材: the archive, the meta shop, the daily screen and the bestiary
+// wear the item-library picture of each goal, not the line-drawn symbols.
+const META_ICONS = {
+  flag: 'Items-Other-Clover',
+  target: 'Items-Symbol-Vision',
+  skull: 'Items-Object-Skull',
+  swords: 'Items-Equipment-Tool-Axe',
+  users: 'Items-Food-Sushi',
+  layers: 'Items-Object-Dice 4',
+  crown: 'Items-Treasure-BigTreasureChest',
+  sparkles: 'Items-Symbol-Heal',
+  coins: 'Items-Treasure-GoldCoin',
+  infinity: 'Items-Equipment-Ring-RingJewelGold',
+  heart: 'Items-Potion-Heart',
+  shield: 'Items-Equipment-Weapon-Shield',
+  footprints: 'Items-Equipment-Shoes-BootsWinged',
+  flame: 'Items-Object-ScrollFire',
+  medal: 'Items-Treasure-GoldCup',
+  'book-open': 'Items-Object-Book',
+  calendar: 'Items-Other-Letter',
+  magnet: 'Items-Treasure-SilverCoin',
+  gem: 'Items-Resource-GemPurple',
+  gauge: 'Items-Equipment-Shoes-GetaWood',
+  crosshair: 'Items-Projectile-Arrow',
+  zap: 'Items-Symbol-Upgrade',
+  wind: 'Items-Equipment-Book-BookWind',
+  bomb: 'Items-Projectile-Bomb'
+};
+for (const [key, name] of Object.entries(META_ICONS)) {
+  ITEM_ICON_SHEETS[`art-${key}`] = name;
 }
 
 // 货架与可破坏物: whole library pictures, never a sliced tileset — the scroll

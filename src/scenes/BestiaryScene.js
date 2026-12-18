@@ -4,17 +4,32 @@
 // The ones not met yet stay a black silhouette. The list scrolls by dragging.
 
 import { computeLayout } from '../ui/layout.js';
-import { COLORS, FONT } from '../ui/style.js';
-import { makeButton } from '../ui/widgets.js';
+import { FONT } from '../ui/style.js';
 import { TEXT_RESOLUTION, sharpenText } from '../ui/text.js';
 import { haptic } from '../haptics.js';
 import { DPR, applyCameraZoom, viewSize } from '../ui/view.js';
 import { bestiaryState } from '../game/bestiary.js';
 import { startMusic } from '../game/audio.js';
+import { preloadHomeBackdrop } from '../art/textures.js';
+import {
+  paintNightBackdrop,
+  paintPaper,
+  INK,
+  SUB_INK,
+  GOLD_INK,
+  CREAM,
+  CREAM_SUB
+} from '../ui/metaStyle.js';
+import { paperButton } from '../ui/widgets.js';
 
 export class BestiaryScene extends Phaser.Scene {
   constructor() {
     super('Bestiary');
+  }
+
+  preload() {
+    // 夜景忍者村: the archive's room picture, shared with the title screen.
+    preloadHomeBackdrop(this);
   }
 
   create() {
@@ -65,7 +80,7 @@ export class BestiaryScene extends Phaser.Scene {
 
     const state = bestiaryState();
 
-    this.add.rectangle(W / 2, H / 2, W, H, 0x1d130b, 1).setDepth(0);
+    paintNightBackdrop(this, W, H);
 
     const titleY = Math.max(44 * s, H * 0.07);
 
@@ -73,8 +88,10 @@ export class BestiaryScene extends Phaser.Scene {
       .text(W / 2, titleY, '怪物图鉴', {
         fontFamily: FONT,
         fontSize: `${Math.round(23 * s)}px`,
-        color: COLORS.ink,
-        fontStyle: 'bold'
+        color: CREAM,
+        fontStyle: 'bold',
+        stroke: '#2a1408',
+        strokeThickness: Math.max(2, Math.round(23 * s * 0.12))
       })
       .setOrigin(0.5)
       .setDepth(2);
@@ -83,14 +100,18 @@ export class BestiaryScene extends Phaser.Scene {
       .text(W / 2, titleY + 25 * s, `已发现 ${state.found}/${state.total}`, {
         fontFamily: FONT,
         fontSize: `${Math.round(13 * s)}px`,
-        color: COLORS.accentHex,
+        color: CREAM_SUB,
         fontStyle: 'bold'
       })
       .setOrigin(0.5)
-      .setDepth(2);
+      .setDepth(2)
+      .setStroke('#221208', Math.max(1.5, Math.round(13 * s * 0.18)));
 
+    // 返回: a cream key pinned inside the bottom edge, never over the list.
+    const btnH = Math.round(40 * s);
+    const backY = H - Math.max(10, Math.round(H * 0.03)) - btnH / 2;
     const listTop = titleY + 56 * s;
-    const listBottom = H - 78 * s;
+    const listBottom = backY - btnH / 2 - 10 * s;
     const cardW = Math.min(W - 28, 430 * s);
     const gap = Math.max(6, Math.round(8 * s));
 
@@ -133,35 +154,27 @@ export class BestiaryScene extends Phaser.Scene {
     this.scrollY = Phaser.Math.Clamp(this.scrollY, -this.maxScroll, 0);
     this.applyScroll();
 
-    if (this.maxScroll > 0) {
-      this.add
-        .text(W / 2, H - 34 * s, '上下拖动查看全部 · 点卡片展开招式与数值', {
-          fontFamily: FONT,
-          fontSize: `${Math.round(11 * s)}px`,
-          color: COLORS.dim
-        })
-        .setOrigin(0.5)
-        .setDepth(2);
-    } else {
-      this.add
-        .text(W / 2, H - 34 * s, '点卡片展开招式与数值', {
-          fontFamily: FONT,
-          fontSize: `${Math.round(11 * s)}px`,
-          color: COLORS.dim
-        })
-        .setOrigin(0.5)
-        .setDepth(2);
-    }
+    const hintLines = this.maxScroll > 0
+      ? '上下拖动查看全部 · 点卡片展开招式与数值'
+      : '点卡片展开招式与数值';
+    this.add
+      .text(W / 2, backY - btnH / 2 - 12 * s, hintLines, {
+        fontFamily: FONT,
+        fontSize: `${Math.round(11 * s)}px`,
+        color: CREAM_SUB
+      })
+      .setOrigin(0.5)
+      .setDepth(2)
+      .setStroke('#221208', Math.max(1.5, Math.round(11 * s * 0.18)));
 
-    makeButton(this, {
+    paperButton(this, {
       x: W / 2,
-      y: H - 58 * s,
+      y: backY,
       width: Math.min(W - 60, 210 * s),
-      height: Math.round(40 * s),
+      height: btnH,
       icon: 'chevron-left',
       label: '返回标题',
       fontSize: Math.round(14 * s),
-      accent: 0xc8402a,
       depth: 4,
       onPress: () => this.goBack()
     });
@@ -247,14 +260,17 @@ export class BestiaryScene extends Phaser.Scene {
     const wrapWidth = layout.wrapWidth;
 
     const card = this.add.graphics();
-    card.fillStyle(item.done ? 0x382716 : 0x0b0f16, 0.97);
-    card.fillRoundedRect(-half, -halfH, cardW, height, 14);
-    card.lineStyle(
-      2,
-      item.done ? 0xc8402a : 0x74522e,
-      item.done ? this.expanded === item.key ? 0.75 : 0.32 : 0.18
+    paintPaper(
+      card,
+      -half,
+      -halfH,
+      cardW,
+      height,
+      12,
+      item.done
+        ? { rim: this.expanded === item.key ? 0xc5912a : null }
+        : { fill: 0xdfc49c, alpha: 0.9 }
     );
-    card.strokeRoundedRect(-half, -halfH, cardW, height, 14);
 
     const spriteX = -half + 36 * s;
     const spriteSize = Math.min(44 * s, height - 18 * s);
@@ -274,7 +290,7 @@ export class BestiaryScene extends Phaser.Scene {
       .text(textX, nameY, item.done ? item.name : '？？？', {
         fontFamily: FONT,
         fontSize: `${Math.round(15 * s)}px`,
-        color: item.done ? COLORS.ink : COLORS.dim,
+        color: item.done ? INK : SUB_INK,
         fontStyle: 'bold'
       })
       .setOrigin(0, 0.5);
@@ -290,7 +306,8 @@ export class BestiaryScene extends Phaser.Scene {
       .text(textX, waveY, waveLabel, {
         fontFamily: FONT,
         fontSize: `${Math.round(11 * s)}px`,
-        color: COLORS.accentHex
+        color: GOLD_INK,
+        fontStyle: 'bold'
       })
       .setOrigin(0, 0.5);
     wave.setResolution(TEXT_RESOLUTION);
@@ -303,7 +320,7 @@ export class BestiaryScene extends Phaser.Scene {
         {
           fontFamily: FONT,
           fontSize: `${layout.size}px`,
-          color: COLORS.dim,
+          color: SUB_INK,
           wordWrap: layout.open ? null : { width: wrapWidth }
         }
       )
@@ -321,7 +338,8 @@ export class BestiaryScene extends Phaser.Scene {
           {
             fontFamily: FONT,
             fontSize: `${Math.round(11 * s)}px`,
-            color: COLORS.dim
+            color: GOLD_INK,
+            fontStyle: 'bold'
           }
         )
         .setOrigin(1, 0.5);
@@ -338,7 +356,7 @@ export class BestiaryScene extends Phaser.Scene {
           {
             fontFamily: FONT,
             fontSize: `${layout.size}px`,
-            color: COLORS.goldHex,
+            color: GOLD_INK,
             fontStyle: 'bold'
           }
         )
@@ -355,7 +373,7 @@ export class BestiaryScene extends Phaser.Scene {
             {
               fontFamily: FONT,
               fontSize: `${layout.size}px`,
-              color: line.rage ? COLORS.dangerHex : COLORS.dim,
+              color: line.rage ? '#a02a1a' : SUB_INK,
               fontStyle: line.rage ? 'bold' : 'normal'
             }
           )

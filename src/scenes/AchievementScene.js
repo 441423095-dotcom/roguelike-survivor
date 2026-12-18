@@ -2,18 +2,35 @@
 // ones already earned. The list scrolls by dragging it up and down.
 
 import { computeLayout } from '../ui/layout.js';
-import { COLORS, FONT } from '../ui/style.js';
-import { makeButton } from '../ui/widgets.js';
+import { FONT } from '../ui/style.js';
 import { TEXT_RESOLUTION, sharpenText } from '../ui/text.js';
 import { haptic } from '../haptics.js';
 import { DPR, applyCameraZoom, viewSize } from '../ui/view.js';
 import { achievementState, claimReward } from '../game/achievements.js';
 import { addShards } from '../game/meta.js';
 import { Sfx, startMusic } from '../game/audio.js';
+import { preloadHomeBackdrop } from '../art/textures.js';
+import {
+  paintNightBackdrop,
+  paintPaper,
+  paintIconTile,
+  artIcon,
+  INK,
+  SUB_INK,
+  GOLD_INK,
+  CREAM,
+  CREAM_SUB
+} from '../ui/metaStyle.js';
+import { paperButton } from '../ui/widgets.js';
 
 export class AchievementScene extends Phaser.Scene {
   constructor() {
     super('Achievement');
+  }
+
+  preload() {
+    // 夜景忍者村: the archive's room picture, shared with the title screen.
+    preloadHomeBackdrop(this);
   }
 
   create() {
@@ -54,7 +71,7 @@ export class AchievementScene extends Phaser.Scene {
 
     const state = achievementState();
 
-    this.add.rectangle(W / 2, H / 2, W, H, 0x1d130b, 1).setDepth(0);
+    paintNightBackdrop(this, W, H);
 
     const titleY = Math.max(46 * s, H * 0.08);
 
@@ -62,8 +79,10 @@ export class AchievementScene extends Phaser.Scene {
       .text(W / 2, titleY, '成就', {
         fontFamily: FONT,
         fontSize: `${Math.round(24 * s)}px`,
-        color: COLORS.ink,
-        fontStyle: 'bold'
+        color: CREAM,
+        fontStyle: 'bold',
+        stroke: '#2a1408',
+        strokeThickness: Math.max(2, Math.round(24 * s * 0.12))
       })
       .setOrigin(0.5)
       .setDepth(2);
@@ -72,14 +91,18 @@ export class AchievementScene extends Phaser.Scene {
       .text(W / 2, titleY + 26 * s, `已达成 ${state.done}/${state.total}`, {
         fontFamily: FONT,
         fontSize: `${Math.round(13 * s)}px`,
-        color: COLORS.goldHex,
+        color: CREAM_SUB,
         fontStyle: 'bold'
       })
       .setOrigin(0.5)
-      .setDepth(2);
+      .setDepth(2)
+      .setStroke('#221208', Math.max(1.5, Math.round(13 * s * 0.18)));
 
+    // 返回: a cream key pinned inside the bottom edge, never over the list.
+    const btnH = Math.round(40 * s);
+    const backY = H - Math.max(10, Math.round(H * 0.03)) - btnH / 2;
     const listTop = titleY + 58 * s;
-    const listBottom = H - 78 * s;
+    const listBottom = backY - btnH / 2 - 10 * s;
     const cardW = Math.min(W - 32, 430 * s);
     const rowH = Math.max(52, Math.round(60 * s));
     const gap = Math.max(6, Math.round(9 * s));
@@ -119,24 +142,24 @@ export class AchievementScene extends Phaser.Scene {
 
     if (this.maxScroll > 0) {
       this.add
-        .text(W / 2, H - 34 * s, '上下拖动查看全部', {
+        .text(W / 2, backY - btnH / 2 - 12 * s, '上下拖动查看全部', {
           fontFamily: FONT,
           fontSize: `${Math.round(11 * s)}px`,
-          color: COLORS.dim
+          color: CREAM_SUB
         })
         .setOrigin(0.5)
-        .setDepth(2);
+        .setDepth(2)
+        .setStroke('#221208', Math.max(1.5, Math.round(11 * s * 0.18)));
     }
 
-    makeButton(this, {
+    paperButton(this, {
       x: W / 2,
-      y: H - 56 * s,
+      y: backY,
       width: Math.min(W - 60, 210 * s),
-      height: Math.round(40 * s),
+      height: btnH,
       icon: 'chevron-left',
       label: '返回标题',
       fontSize: Math.round(14 * s),
-      accent: 0xc8402a,
       depth: 3,
       onPress: () => this.goBack()
     });
@@ -148,22 +171,21 @@ export class AchievementScene extends Phaser.Scene {
     const half = cardW / 2;
     const halfH = rowH / 2;
 
+    // 宣纸卡: cream paper and the dark wood frame; a done card wears a thin
+    // gold rim inside the frame.
     const card = this.add.graphics();
-    card.fillStyle(item.done ? 0x141f18 : 0x382716, 0.97);
-    card.fillRoundedRect(-half, -halfH, cardW, rowH, 14);
-    card.lineStyle(2, item.done ? 0xffd166 : 0xc8402a, item.done ? 0.55 : 0.28);
-    card.strokeRoundedRect(-half, -halfH, cardW, rowH, 14);
+    paintPaper(card, -half, -halfH, cardW, rowH, 12, {
+      fill: item.done ? undefined : 0xdfc49c,
+      rim: item.done ? 0xc5912a : null
+    });
 
     const iconX = -half + 30 * s;
     const iconR = Math.min(halfH - 6 * s, 16 * s);
 
-    const disc = this.add.circle(iconX, 0, iconR, item.done ? 0x2a2413 : 0x3d2a18);
-    disc.setStrokeStyle(2, item.done ? 0xffd166 : 0x3a4450, item.done ? 0.9 : 0.6);
+    const disc = this.add.circle(iconX, 0, iconR, 0xfbf1da);
+    disc.setStrokeStyle(1.5, 0x5d3521, 0.9);
 
-    const icon = this.add
-      .image(iconX, 0, `icon-${item.icon}`)
-      .setDisplaySize(iconR * 1.15, iconR * 1.15)
-      .setTint(item.done ? 0xffd166 : 0xcbb489);
+    const icon = artIcon(this, item.icon, iconX, 0, iconR * 1.35);
 
     const textX = -half + 30 * s + iconR + 14 * s;
 
@@ -171,7 +193,7 @@ export class AchievementScene extends Phaser.Scene {
       .text(textX, -rowH * 0.18, item.name, {
         fontFamily: FONT,
         fontSize: `${Math.round(15 * s)}px`,
-        color: COLORS.ink,
+        color: INK,
         fontStyle: 'bold'
       })
       .setOrigin(0, 0.5);
@@ -181,7 +203,7 @@ export class AchievementScene extends Phaser.Scene {
       .text(textX, rowH * 0.18, item.desc, {
         fontFamily: FONT,
         fontSize: `${Math.round(11 * s)}px`,
-        color: COLORS.dim,
+        color: SUB_INK,
         wordWrap: { width: Math.max(80, cardW - (textX + half) - 90 * s) }
       })
       .setOrigin(0, 0.5);
@@ -194,7 +216,8 @@ export class AchievementScene extends Phaser.Scene {
         .text(half - 20 * s, 0, `${item.value}/${item.goal}`, {
           fontFamily: FONT,
           fontSize: `${Math.round(12 * s)}px`,
-          color: COLORS.dim
+          color: GOLD_INK,
+          fontStyle: 'bold'
         })
         .setOrigin(1, 0.5);
       progress.setResolution(TEXT_RESOLUTION);
@@ -203,13 +226,13 @@ export class AchievementScene extends Phaser.Scene {
       const check = this.add
         .image(half - 30 * s, -8 * s, 'icon-check')
         .setDisplaySize(18 * s, 18 * s)
-        .setTint(0xffd166);
+        .setTint(0x8a4a10);
 
       const claimed = this.add
         .text(half - 16 * s, 12 * s, '已领取', {
           fontFamily: FONT,
           fontSize: `${Math.round(10 * s)}px`,
-          color: COLORS.dim
+          color: SUB_INK
         })
         .setOrigin(1, 0.5);
       claimed.setResolution(TEXT_RESOLUTION);
@@ -217,14 +240,13 @@ export class AchievementScene extends Phaser.Scene {
       parts.push(check, claimed);
     } else {
       const coin = this.add
-        .image(half - 74 * s, -8 * s, 'icon-sparkles')
-        .setDisplaySize(13 * s, 13 * s)
-        .setTint(0xffd166);
+        .image(half - 74 * s, -8 * s, 'pick-coin')
+        .setDisplaySize(15 * s, 15 * s);
       const amount = this.add
         .text(half - 62 * s, -8 * s, `+${item.reward}`, {
           fontFamily: FONT,
           fontSize: `${Math.round(13 * s)}px`,
-          color: COLORS.goldHex,
+          color: GOLD_INK,
           fontStyle: 'bold'
         })
         .setOrigin(0, 0.5);
@@ -234,7 +256,7 @@ export class AchievementScene extends Phaser.Scene {
         .text(half - 16 * s, 12 * s, '点击领取', {
           fontFamily: FONT,
           fontSize: `${Math.round(10 * s)}px`,
-          color: COLORS.dim
+          color: SUB_INK
         })
         .setOrigin(1, 0.5);
       hint.setResolution(TEXT_RESOLUTION);
@@ -314,8 +336,10 @@ export class AchievementScene extends Phaser.Scene {
       .text(W / 2, H * 0.16, `领取 ${amount} 忍具币`, {
         fontFamily: FONT,
         fontSize: `${Math.round(16 * s)}px`,
-        color: COLORS.goldHex,
-        fontStyle: 'bold'
+        color: CREAM,
+        fontStyle: 'bold',
+        stroke: '#2a1408',
+        strokeThickness: Math.max(2, Math.round(16 * s * 0.14))
       })
       .setOrigin(0.5)
       .setDepth(30)
