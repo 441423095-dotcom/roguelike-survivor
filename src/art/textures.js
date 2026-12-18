@@ -243,7 +243,8 @@ const META_ICONS = {
   crosshair: 'Items-Projectile-Arrow',
   zap: 'Items-Symbol-Upgrade',
   wind: 'Items-Equipment-Book-BookWind',
-  bomb: 'Items-Projectile-Bomb'
+  bomb: 'Items-Projectile-Bomb',
+  gear: 'Items-Equipment-Tool-Hammer'
 };
 for (const [key, name] of Object.entries(META_ICONS)) {
   ITEM_ICON_SHEETS[`art-${key}`] = name;

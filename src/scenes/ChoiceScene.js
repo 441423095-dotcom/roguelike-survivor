@@ -217,12 +217,15 @@ export class ChoiceScene extends Phaser.Scene {
       Math.max(4, Math.round(iconSize * 0.16))
     );
 
-    const artKey = `up-${card.icon}`;
-    const use = this.textures.exists(artKey)
-      ? artKey
-      : this.textures.exists(`item-${card.icon}`)
-        ? `item-${card.icon}`
-        : `icon-${card.icon}`;
+    const artKey =
+      this.textures.exists(`up-${card.icon}`)
+        ? `up-${card.icon}`
+        : this.textures.exists(`art-${card.icon}`)
+          ? `art-${card.icon}`
+          : this.textures.exists(`item-${card.icon}`)
+            ? `item-${card.icon}`
+            : `icon-${card.icon}`;
+    const use = this.textures.exists(artKey) ? artKey : `icon-${card.icon}`;
     if (Phaser.Textures.FilterMode && this.textures.exists(use)) {
       const texture = this.textures.get(use);
       if (texture && texture.setFilter) {

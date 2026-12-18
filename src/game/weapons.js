@@ -535,6 +535,14 @@ export function weaponStats(slot, state) {
   const levelRate = Math.max(0.5, 1 - 0.08 * (level - 1));
 
   const styleBonus = (state.styleBonus && state.styleBonus[def.style]) || 1;
+  // 近战/远程专精: the level-up stats deepen one family of guns without
+  // touching the others. Explosive guns ride the general damage instead.
+  const meleeBonus =
+    def.style === 'blade' ? state.meleeDmg || 1 : 1;
+  const rangedBonus =
+    def.style === 'bullet' || def.style === 'energy'
+      ? state.rangedDmg || 1
+      : 1;
   const synergy = 1 + (state.weaponSynergy || 0) * Math.max(0, carries(state) - 1);
   const rarity = rarityBonus(slot.rarity);
   const tiers = state.schoolTiers || {};
@@ -543,9 +551,6 @@ export function weaponStats(slot, state) {
   // 贪婪金库: a flat attack bonus that grows with the purse.
   const treasury =
     (state.greedyBonus || 0) * Math.floor(Math.max(0, state.coins || 0) / 10);
-
-  // 统御流 summons fire on the same clock as the minions do.
-  const summonRate = def.behaviour === 'plane' ? state.minionRate || 1 : 1;
 
   // 流派: 暗器流 2 件 and 火遁卷轴 / 土遁卷轴 / 水壶.
   const bladeTier = def.school === 'blade' ? tiers.blade || 0 : 0;
@@ -556,8 +561,14 @@ export function weaponStats(slot, state) {
     def.behaviour === 'cactus' ? state.rockBonus || 1 : 1;
   const waterBonus =
     element === 'poison' ? state.plantRange || 1 : 1;
+
+  // 统御流 summons fire on the same clock as the minions do, and 工程学
+  // deepens the summons a gun throws.
+  const summonRate = def.behaviour === 'plane' ? state.minionRate || 1 : 1;
   const summonBonus =
-    def.behaviour === 'plane' && summonTier >= 2 ? 1.25 : 1;
+    def.behaviour === 'plane'
+      ? (1 + (state.engineering || 0)) * (summonTier >= 2 ? 1.25 : 1)
+      : 1;
 
   return {
     def,
@@ -566,6 +577,8 @@ export function weaponStats(slot, state) {
       levelDamage *
       (state.damage / BASE_STATS.damage) *
       styleBonus *
+      meleeBonus *
+      rangedBonus *
       synergy *
       rarity.damage *
       fireBonus *

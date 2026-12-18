@@ -2041,6 +2041,17 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.shake(80, 0.0015);
   }
 
+  /// 工程学: the multiplier every summon gadget's damage rides on — mines,
+  /// turrets, the pet, the orb, the drone and the item actives.
+  engBonus() {
+    return 1 + (this.state.engineering || 0);
+  }
+
+  /// 元素亲和: the multiplier burn ticks and steam bursts carry.
+  elementBonus() {
+    return 1 + (this.state.elementUp || 0);
+  }
+
   updateEnemies(delta) {
     const px = this.player.x;
     const py = this.player.y;
@@ -3881,7 +3892,7 @@ export class GameScene extends Phaser.Scene {
 
   /// 尖叫鸡: one scream, every enemy takes a little damage and flinches.
   squawk() {
-    const damage = this.state.damage * 0.35;
+    const damage = this.state.damage * 0.35 * this.engBonus();
     playFx(this, this.player.x, this.player.y, 'fx-circle', 2.4);
     playFx(this, this.player.x, this.player.y - 8, 'fx-spark', 1.4);
 
@@ -3921,7 +3932,7 @@ export class GameScene extends Phaser.Scene {
     this.blackholes.push({
       sprite,
       until: this.time.now + 1200,
-      damage: this.state.damage * 1.2
+      damage: this.state.damage * 1.2 * this.engBonus()
     });
 
     this.tweens.add({
@@ -4445,8 +4456,9 @@ export class GameScene extends Phaser.Scene {
     const r = Math.max(3, Math.round(Math.min(bw, bh) * 0.34));
     bullet.body.setCircle(r, bw / 2 - r, bh / 2 - r);
     bullet.setVelocity(Math.cos(angle) * 580, Math.sin(angle) * 580);
-    // 召唤流 2 件 lifts every summon — the lantern's shot included.
-    const summonBonus = this.schoolTier('summon') >= 2 ? 1.25 : 1;
+    // 召唤流 2 件 lifts every summon — the lantern's shot included, and
+    // 工程学 lifts the whole battery with it.
+    const summonBonus = (this.schoolTier('summon') >= 2 ? 1.25 : 1) * this.engBonus();
     bullet.setData('damage', this.state.damage * 0.5 * stacks * summonBonus);
     bullet.setData('pierce', 0);
     bullet.setData('slow', 0);
@@ -4567,7 +4579,7 @@ export class GameScene extends Phaser.Scene {
         ease: 'Quad.out',
         onComplete: () => {
           if (target.active && this.running) {
-            const summonBonus = this.schoolTier('summon') >= 2 ? 1.25 : 1;
+            const summonBonus = (this.schoolTier('summon') >= 2 ? 1.25 : 1) * this.engBonus();
             this.damageEnemy(
               target,
               this.state.damage * 0.9 * summonBonus,
@@ -4617,7 +4629,7 @@ export class GameScene extends Phaser.Scene {
       if (Phaser.Math.Distance.Between(x, y, enemy.x, enemy.y) > 22) continue;
 
       orb.readyAt = this.time.now + 260 * (this.state.minionRate || 1);
-      const summonBonus = this.schoolTier('summon') >= 2 ? 1.25 : 1;
+      const summonBonus = (this.schoolTier('summon') >= 2 ? 1.25 : 1) * this.engBonus();
       this.damageEnemy(
         enemy,
         this.state.damage * 0.5 * summonBonus,
@@ -4650,7 +4662,7 @@ export class GameScene extends Phaser.Scene {
     // beam used to be.
     playFx(this, target.x, target.y, 'fx-spark', 1.2);
     this.spawnBurst(target.x, target.y, 0xf2c14e, 4);
-    const summonBonus = this.schoolTier('summon') >= 2 ? 1.25 : 1;
+    const summonBonus = (this.schoolTier('summon') >= 2 ? 1.25 : 1) * this.engBonus();
     this.damageEnemy(
       target,
       this.state.damage * 0.45 * summonBonus,
@@ -4705,7 +4717,7 @@ export class GameScene extends Phaser.Scene {
     const x = this.player.x;
     const y = this.player.y;
     const radius = 110 + 20 * stacks;
-    const damage = this.state.damage * (0.5 + 0.2 * stacks);
+    const damage = this.state.damage * (0.5 + 0.2 * stacks) * this.engBonus();
 
     playFx(this, this.player.x, this.player.y, 'fx-flam', 2.2);
     playFx(this, this.player.x, this.player.y, 'fx-circle', 2.4);
@@ -4782,7 +4794,7 @@ export class GameScene extends Phaser.Scene {
     mine.destroy();
 
     const radius = 76;
-    const damage = this.state.damage * 1.3;
+    const damage = this.state.damage * 1.3 * this.engBonus();
 
     // 引爆符: the blast sheet opens with the flame sheet and leaves smoke
     // behind it, scaled to its own reach.
@@ -4803,7 +4815,7 @@ export class GameScene extends Phaser.Scene {
     const x = this.player.x;
     const y = this.player.y;
     const radius = 210 + 30 * stacks;
-    const damage = this.state.damage * (0.45 + 0.15 * stacks);
+    const damage = this.state.damage * (0.45 + 0.15 * stacks) * this.engBonus();
 
     // 雷遁符: a bolt of thunder and a ring thrown wide, so the shockwave
     // reads as the whole crowd being caught at once.
@@ -4870,7 +4882,7 @@ export class GameScene extends Phaser.Scene {
     const stacks = this.items.frog || 1;
 
     const radius = 88 + 8 * stacks;
-    const damage = this.state.damage * (0.55 + 0.25 * stacks);
+    const damage = this.state.damage * (0.55 + 0.25 * stacks) * this.engBonus();
 
     // 式神蛙: the gas puffs out of the floor as plant sheets round the hero.
     const puffs = 5;
@@ -5477,7 +5489,7 @@ export class GameScene extends Phaser.Scene {
         const fireTier = this.schoolTier('fire') >= 2 ? 1.3 : 1;
         this.damageEnemy(
           enemy,
-          (enemy.getData('burnTick') || 1) * fireTier,
+          (enemy.getData('burnTick') || 1) * fireTier * this.elementBonus(),
           null,
           'burn'
         );
@@ -5507,7 +5519,7 @@ export class GameScene extends Phaser.Scene {
     const x = enemy.x;
     const y = enemy.y;
     const radius = 62;
-    const damage = Math.max(3, burnTick * 1.8);
+    const damage = Math.max(3, burnTick * 1.8 * this.elementBonus());
 
     enemy.setData('frostUntil', 0);
     enemy.setData('frozenUntil', 0);
@@ -6742,6 +6754,9 @@ export class GameScene extends Phaser.Scene {
       const bonus = this.addCoins(waveCoins);
       if (bonus > 0) this.notify(`+${bonus} 金币`, this.player.x, this.player.y - 10);
     }
+    // 收获: the harvest stat pays its flat purse at every wave's end.
+    const harvest = Math.round(this.state.harvest || 0);
+    if (harvest > 0) this.addCoins(harvest);
     haptic('wave_clear');
     Sfx.waveClear();
 
@@ -7734,6 +7749,7 @@ export class GameScene extends Phaser.Scene {
     s.fireInterval = Math.max(base.fireInterval / 4, s.fireInterval);
     s.damage = Math.min(base.damage * 5, s.damage);
     s.speed = Math.min(base.speed * 2.2, s.speed);
+    s.range = Math.min(base.range * 2.5, s.range);
     s.critChance = Math.min(0.75, s.critChance);
     s.armor = Math.min(0.6, s.armor);
     // 回血上限: self-healing tops out, so a tanky build cannot simply out-heal
