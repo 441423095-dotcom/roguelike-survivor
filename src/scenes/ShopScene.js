@@ -1779,12 +1779,23 @@ export class ShopScene extends Phaser.Scene {
       depth: 5
     });
 
-    // 流派: the tag in the school's own colour, right of the name and left
-    // of the little "?".
+    // 锁定键: a fat round key left of the "?". One tap pins the card — through
+    // a refresh and into the next wave's shop — another tap frees it. The lock
+    // shows on the card itself, no detail sheet needed.
+    const lockSize = Math.max(19, Math.round(24 * s));
+    const lockX = helpX - helpSize / 2 - Math.max(3, Math.round(5 * s)) - lockSize / 2;
+    const lockY = helpY;
+    const lockG = this.add.graphics().setDepth(5);
+    const lockIcon = this.add
+      .image(lockX, lockY, 'icon-lock')
+      .setDepth(6);
+
+    // 流派: the tag in the school's own colour, left of the lock key, which is
+    // itself left of the little "?".
     const nameY = Math.max(top + pad + Math.round(boxSize * 0.2), helpY + helpSize * 0.1);
     const school = item.school ? SCHOOL_BY_KEY[item.school] : null;
     const tag = this.addSchoolTag({
-      x: helpX - helpSize / 2 - Math.max(2, Math.round(3 * s)),
+      x: lockX - lockSize / 2 - Math.max(2, Math.round(4 * s)),
       y: nameY,
       school,
       fontSize: Math.max(9, Math.round(10.5 * s)),
@@ -1927,6 +1938,17 @@ export class ShopScene extends Phaser.Scene {
       briefText.setVisible(!item.sold);
       help.g.setVisible(!item.sold);
       help.text.setVisible(!item.sold);
+
+      // 锁定键: gold while pinned, a quiet cream key while free.
+      lockG.clear();
+      lockG.fillStyle(locked ? FRAME_LOCKED : 0xfbf1da, 1);
+      lockG.fillCircle(lockX, lockY, lockSize / 2);
+      lockG.lineStyle(1.5, locked ? 0x8a5a12 : 0x5d3521, 0.95);
+      lockG.strokeCircle(lockX, lockY, lockSize / 2 - 1);
+      lockIcon.setDisplaySize(lockSize * 0.52, lockSize * 0.52);
+      lockIcon.setTint(locked ? 0xffe9c4 : 0x8a6a44);
+      lockG.setVisible(!item.sold);
+      lockIcon.setVisible(!item.sold);
     };
 
     paint();
@@ -1969,6 +1991,16 @@ export class ShopScene extends Phaser.Scene {
       this.openDetail(index);
     });
 
+    // 锁定键: its own zone above the card too — a tap pins or frees the card.
+    const lockZone = this.add
+      .zone(lockX, lockY, lockSize + 10 * s, lockSize + 10 * s)
+      .setDepth(8)
+      .setInteractive();
+    lockZone.on('pointerdown', () => {
+      if (item.sold) return;
+      this.toggleLock(index);
+    });
+
     this.refs.push({
       item,
       paint,
@@ -1986,7 +2018,9 @@ export class ShopScene extends Phaser.Scene {
         tag.g,
         tag.text,
         help.g,
-        help.text
+        help.text,
+        lockG,
+        lockIcon
       ]
     });
   }
@@ -2041,8 +2075,27 @@ export class ShopScene extends Phaser.Scene {
     this.fitRoom(label, text, room);
   }
 
-  /// Pins or unpins a card. A locked card stays on the shelf through a refresh
-  /// and through the next wave's shop until it is bought.
+  /// Pins or unpins a card straight from the shelf key. A locked card stays on
+  /// the shelf through a refresh and through the next wave's shop until it is
+  /// bought.
+  toggleLock(index) {
+    const run = this.run();
+    const item = (this.stock() || [])[index];
+    if (!run || !run.toggleShopLock || !item || item.sold) return;
+
+    const locked = run.toggleShopLock(index);
+    haptic('tick');
+    Sfx.click();
+
+    // Repaint just this card: a full rebuild would wipe the toast that says
+    // what just happened.
+    const ref = this.refs.find((entry) => entry.item === item);
+    if (ref) ref.paint();
+
+    this.toast(locked ? `已锁定：${item.name}` : `已解锁：${item.name}`);
+  }
+
+  /// Pins or unpins a card from the detail sheet.
   toggleLock(index) {
     const run = this.run();
     const item = (this.stock() || [])[index];

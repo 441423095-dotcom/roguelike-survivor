@@ -143,26 +143,19 @@ function rollItems(
   if (available.length === 0) return [];
 
   const chosen = [];
-  const used = [];
   let wantActive = allowActive && rand() < 0.5;
 
   for (let i = 0; i < count; i++) {
-    let pool = available.filter(
-      (def) => !!def.active === wantActive && used.indexOf(def.key) === -1
-    );
+    // 重复卡: the same trinket may come up twice on one shelf — a second copy
+    // is exactly how a build is finished, so nothing here excludes a key that
+    // was already drawn.
+    let pool = available.filter((def) => !!def.active === wantActive);
 
-    // Fall back to the other kind, then to a repeat, then to anything left.
-    if (pool.length === 0) {
-      pool = available.filter((def) => used.indexOf(def.key) === -1);
-    }
-    if (pool.length === 0) {
-      pool = available.filter((def) => !!def.active === wantActive);
-    }
+    // Fall back to the other kind, then to anything left.
     if (pool.length === 0) pool = available;
 
     // Weighted towards whatever the player already carries, but never only that.
     const def = pickWeighted(pool, profile);
-    used.push(def.key);
     chosen.push(def);
 
     wantActive = !wantActive;
@@ -277,8 +270,9 @@ function rollWeapon(
 /// Rolls a shelf for this wave. `owned` is the run's item table, `loadout` the
 /// carried weapons, so nothing at its cap or impossible to take is offered. The
 /// trinkets come first and the weapons after them, which is the order the shop
-/// draws them in: items on the top shelf, weapons below them. `taken` lists
-/// the gun keys already pinned on the shelf, so a fresh roll never repeats one.
+/// draws them in: items on the top shelf, weapons below them. `taken` is kept
+/// for compatibility — duplicates are welcome on one shelf now, so nothing is
+/// excluded.
 export function rollShopItems(
   wave,
   owned,
@@ -297,36 +291,26 @@ export function rollShopItems(
   // starter gun's school pulling hardest and luck pulling it further.
   const profile = buildProfile(stacks, loadout, starterSchool, luck);
 
-  // No key is offered twice on one shelf: the pinned guns are marked taken
-  // before the fresh four are rolled.
-  const used = (taken || []).slice();
-  const totalKeys = Object.keys(WEAPONS).length;
-
+  // No key is forced off the shelf any more: two of the same gun on one shelf
+  // is exactly the pair a fusion is waiting for.
   const weapons = [];
   for (let i = 0; i < WEAPON_OFFERS; i++) {
-    // Once every gun is already on the shelf a repeat is unavoidable, so the
-    // exclusion is lifted only then.
-    const exclude = used.length < totalKeys ? used : null;
-    const weapon = rollWeapon(wave, loadout, 0, quality, profile, exclude);
+    const weapon = rollWeapon(wave, loadout, 0, quality, profile, null);
     if (!weapon) continue;
-    used.push(weapon.key);
     weapon.price = roundPrice(weapon.basePrice * discount);
     weapons.push(weapon);
   }
 
   // From wave five on, every visit is guaranteed one gun at the shelf's floor:
-  // a blue card at five, a purple at nine, a gold at fourteen.
+  // a blue card at five, a purple at nine, a red at fourteen.
   const floor = shelfFloor(wave);
   if (floor > 0 && weapons.length > 0) {
     const best = weapons.reduce((top, weapon) => Math.max(top, weapon.rank), -1);
     if (best < floor) {
       const slot = Math.floor(rand() * weapons.length);
-      const others = used.filter((key) => key !== weapons[slot].key);
-      const exclude = others.length < totalKeys ? others : null;
-      const forced = rollWeapon(wave, loadout, floor, quality, profile, exclude);
+      const forced = rollWeapon(wave, loadout, floor, quality, profile, null);
       if (forced) {
         forced.price = roundPrice(forced.basePrice * discount);
-        used[used.indexOf(weapons[slot].key)] = forced.key;
         weapons[slot] = forced;
       }
     }

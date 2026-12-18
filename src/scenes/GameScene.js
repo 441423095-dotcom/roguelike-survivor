@@ -431,7 +431,8 @@ export class GameScene extends Phaser.Scene {
     this.baseStats = {
       fireInterval: this.state.fireInterval,
       speed: this.state.speed,
-      damage: this.state.damage
+      damage: this.state.damage,
+      range: this.state.range
     };
 
     // The character's exclusive skill, plus the little gifts 随遇而安 hands out
@@ -6344,6 +6345,19 @@ export class GameScene extends Phaser.Scene {
     // at most — scattered somewhere new and never on the middle of the fight.
     this.refillDestructibles(wave);
 
+    // 掉落清场: the coins, gems, fruit and hearts left on the floor do not
+    // survive the wave break — the next wave opens with a clean field. Chests
+    // stay: they are rewards, not litter.
+    for (const pickup of this.pickups.splice(0)) {
+      if (!pickup) continue;
+      const kind = pickup.getData ? pickup.getData('kind') : null;
+      if (kind === 'chest' || kind === 'smallchest') {
+        this.pickups.push(pickup);
+        continue;
+      }
+      if (pickup.destroy) pickup.destroy();
+    }
+
     this.waveEnding = false;
     // A fresh wave starts with no chain running: the bounty is per wave.
     this.resetCombo();
@@ -7754,7 +7768,13 @@ export class GameScene extends Phaser.Scene {
     s.fireInterval = Math.max(base.fireInterval / 4, s.fireInterval);
     s.damage = Math.min(base.damage * 5, s.damage);
     s.speed = Math.min(base.speed * 2.2, s.speed);
-    s.range = Math.min(base.range * 2.5, s.range);
+    // 射程上限: only clamped against a real base — a missing base used to turn
+    // the whole run's range into NaN, and a NaN range finds no target, so every
+    // gun went silent right after its first shop visit.
+    if (Number.isFinite(base.range) && base.range > 0) {
+      s.range = Math.min(base.range * 2.5, s.range);
+    }
+    if (!Number.isFinite(s.range) || s.range <= 0) s.range = base.range || 300;
     s.critChance = Math.min(0.75, s.critChance);
     s.armor = Math.min(0.6, s.armor);
     // 回血上限: self-healing tops out, so a tanky build cannot simply out-heal
