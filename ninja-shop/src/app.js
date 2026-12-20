@@ -395,9 +395,11 @@ function capPush(arr, item, max) { if (arr.length >= max) arr.splice(0, arr.leng
 const keys = { left: false, right: false, up: false, down: false };
 const joy = { active: false, id: -1, bx: 150, by: 640, x: 150, y: 640, dx: 0, dy: 0 };
 
-const HERO_H = 81, HERO_STEP = HERO_H * 0.42;
+// 全部人物帧统一 160x200 画布、脚底对齐 y=199、内容高 190px；只按画布高度等比绘制
+const CHAR_W = 160, CHAR_H = 200, CHAR_ASPECT = CHAR_W / CHAR_H;
+const HERO_H = Math.round(H * 0.105), HERO_STEP = HERO_H * 0.42; // 主角 10.5%（81px）
 const WALK_SEQ = [0, 1, 0, 2];
-const NPC_H = Math.round(H * 0.10); // 77：全部NPC统一画面高度10%，等比例、不压扁
+const NPC_H = Math.round(H * 0.10); // 77：全部NPC统一画布高度10%，等比例、不压扁
 const MAX_CUSTOMERS_ONSCREEN = 5; // 同屏NPC顾客上限5
 const NPC_WALK_SEQ = [0, 1, 0, 2]; // NPC：站立→左脚→站立→右脚；停下回0
 const NPC_BACK_KEYS = { blue: 'blueBack', pink: 'pinkBack', green: 'greenBack', samurai: 'samuraiBack', ronin: 'roninBack', farmer: 'farmerBack', monk: 'monkBack' };
@@ -681,7 +683,7 @@ function drawHeroEntity(x, y, facing, outfit, frame, moving, t, opts) {
   if (opts.carry) key = 'carry' + view;
   else key = outfit + view + frame;
   const im = WALK_IMG[key]; if (!im) return;
-  const dh = HERO_H, dw = dh * im.width / im.height;
+  const dh = HERO_H, dw = dh * CHAR_ASPECT; // 统一 160x200 帧：宽=高×0.8，绝不变形
   ctx.save();
   ctx.imageSmoothingEnabled = true;
   if (alpha !== 1) ctx.globalAlpha = alpha;
@@ -807,7 +809,7 @@ const NPC_DEFS = {
   samurai: { h: NPC_H }, ronin: { h: NPC_H }, farmer: { h: NPC_H }, monk: { h: NPC_H }
 };
 const NPC_KEYS = Object.keys(NPC_DEFS);
-// 每个 NPC 显式绑定三帧走路素材（0=站，1=左脚，2=右脚），轮换 [0,1,0,2]
+// 每个 NPC 逐个绑定三帧走路素材（0=站，1=左脚，2=右脚）+ 背面；轮换 [0,1,0,2]，停下回 0
 const NPC_FRAME_KEYS = {
   blue: ['blue0', 'blue1', 'blue2'],
   pink: ['pink0', 'pink1', 'pink2'],
@@ -1500,20 +1502,20 @@ function drawCustomer(c, t) {
   // 排队/逛货架/等结账站定时用背面图；走路时侧面三帧按步幅轮换
   const useBack = !c.moving && (c.state === 'queue' || c.state === 'toqueue' || c.state === 'browse' || c.state === 'cashwait');
   let frame = 0, mirror = c.dir < 0, im = null;
+  const fkeys = NPC_FRAME_KEYS[c.person];
   if (useBack) {
-    im = NPC_IMG[NPC_BACK_KEYS[c.person] || (c.person + 'Back')];
+    im = NPC_IMG[NPC_BACK_KEYS[c.person]];
     mirror = false;
-  } else if (c.moving) {
-    const stride = Math.max(14, h * NPC_STRIDE_K);
-    frame = (c.walkFrame !== undefined) ? c.walkFrame : NPC_WALK_SEQ[Math.floor(c.walkDist / stride) % NPC_WALK_SEQ.length];
-  }
-  if (!im) {
-    const fkeys = NPC_FRAME_KEYS[c.person] || [c.person + '0', c.person + '1', c.person + '2'];
-    im = NPC_IMG[fkeys[frame]] || NPC_IMG[c.person + frame] || NPC_IMG[fkeys[0]];
+  } else {
+    if (c.moving) {
+      const stride = Math.max(14, h * NPC_STRIDE_K);
+      frame = (c.walkFrame !== undefined) ? c.walkFrame : NPC_WALK_SEQ[Math.floor(c.walkDist / stride) % NPC_WALK_SEQ.length];
+    }
+    im = fkeys ? NPC_IMG[fkeys[frame]] : null;
   }
   if (im) {
     // 等比例绘制：宽度只由原图宽高比推出，绝不拉伸压扁；底边中心=脚底锚点
-    const dh = h, dw = dh * im.width / im.height;
+    const dh = h, dw = dh * CHAR_ASPECT; // 统一 160x200 帧：宽=高×0.8，脚底中心锚点
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     if (alpha !== 1) ctx.globalAlpha = alpha;
@@ -2961,6 +2963,15 @@ async function boot() {
   if (A.bosses) for (const k in A.bosses) jobs.push(loadImg(A.bosses[k]).then(im => { BOSS[k] = toneImg(im); }));
   if (A.monsters) for (const k in A.monsters) jobs.push(loadImg(A.monsters[k]).then(im => { MON[k] = toneImg(im); }));
   await Promise.all(jobs);
+  // 逐个验收人物帧绑定：7 个 NPC 各 3 走路帧 + 1 背面；主角 3 朝向×3 帧 + 3 搬运帧
+  for (const p of NPC_KEYS) {
+    const ks = (NPC_FRAME_KEYS[p] || []).concat([NPC_BACK_KEYS[p]]);
+    if (ks.length !== 4 || ks.some(k => !NPC_IMG[k])) console.error('[忍村杂货铺] NPC 帧绑定缺失:', p, ks);
+  }
+  for (const o of ['shop', 'combat']) for (const v of ['Front', 'Back', 'Side']) for (let i = 0; i < 3; i++) {
+    if (!WALK_IMG[o + v + i]) console.error('[忍村杂货铺] 主角帧缺失:', o + v + i);
+  }
+  for (const v of ['Front', 'Back', 'Side']) if (!WALK_IMG['carry' + v]) console.error('[忍村杂货铺] 搬运帧缺失:', v);
   buildCampBg();
   for (const k in A.sheets) {
     const im = IMG['sheet_' + k]; if (!im) continue;
