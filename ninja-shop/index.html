@@ -1105,6 +1105,9 @@ function stockPick(type, wantLvl, qty) {
   }
   return take.length ? take : null;
 }
+function heroNearHouse() {
+  return Math.hypot(hero.x - HOT.house.x, hero.y - HOT.house.y) <= HOT.house.r + 30;
+}
 function heroAtCounter() {
   return hero.x >= 336 && hero.x <= 606 && hero.y >= 446 && hero.y <= 512;
 }
@@ -1709,19 +1712,7 @@ function heroInShop() {
   return hero.x >= 306 && hero.x <= 760 && hero.y >= 440 && hero.y <= 548;
 }
 function drawShopCutaway() {
-  if (!heroInShop()) return;
-  ctx.save();
-  // 店内木地板提亮（货架前、柜台后、收银台旁都在这块可走区域）
-  ctx.fillStyle = 'rgba(255,238,200,0.12)';
-  ctx.fillRect(306, 444, 458, 100);
-  // 屋顶/货架上沿半透明遮罩，方便看清店内主角
-  ctx.fillStyle = 'rgba(255,240,208,0.22)';
-  ctx.fillRect(302, 306, 472, 140);
-  ctx.fillStyle = 'rgba(24,16,10,0.08)';
-  for (let yy = 310; yy < 446; yy += 14) ctx.fillRect(302, yy, 472, 2);
-  ctx.strokeStyle = 'rgba(255,224,150,0.30)'; ctx.lineWidth = 2;
-  ctx.strokeRect(306, 444, 458, 100);
-  ctx.restore();
+  // 正式版不显示任何调试框/交互区框/碰撞框（含店铺周围的白色半透明方框）
 }
 function drawCamp() {
   const g = IMG.camp;
@@ -2904,24 +2895,47 @@ function onDown(e) {
     return;
   }
   if (shopOpen) {
+    // 点顾客 = 交货（优先于一切场景热区，命中框按人物整体判定）
     let best = null, bd = 1e9;
     for (const c of customers) {
-      if (c.state !== 'queue' && c.state !== 'toqueue' && c.state !== 'cashwait') continue;
-      const ch = c.h || 90;
+      if (c.dead) continue;
+      const ch = c.h || NPC_H;
+      const hw = Math.max(34, ch * 0.44);
+      const top = c.y - ch - 14, bot = c.y + 20;
+      if (p.x < c.x - hw || p.x > c.x + hw || p.y < top || p.y > bot) continue;
       const d = Math.hypot(p.x - c.x, p.y - (c.y - ch * 0.5));
-      if (d < Math.max(42, ch * 0.55) && d < bd) { bd = d; best = c; }
+      if (d < bd) { bd = d; best = c; }
     }
-    if (best) { serveCustomer(best); return; }
+    if (best) {
+      if (best.state === 'queue' || best.state === 'toqueue' || best.state === 'cashwait') serveCustomer(best);
+      return;
+    }
+    // 营业中点收银台 = 收钱
+    if (Math.hypot(p.x - TAP.counter.x, p.y - TAP.counter.y) < TAP.counter.r + 10) { collectCash(); return; }
+    // 营业中其他位置不触发任何打烊/睡觉提示；只有走到小屋旁点小屋才打烊
+    if (Math.hypot(p.x - TAP.house.x, p.y - TAP.house.y) < TAP.house.r) {
+      if (heroNearHouse()) endDay();
+      return;
+    }
+    if (recipeOpen) { closeRecipe(); return; }
+    // 营业中点击招牌/货架不弹提示，下方摇杆照常可走动
+    if (Math.hypot(p.x - TAP.stall.x, p.y - TAP.stall.y) < TAP.stall.r) return;
+    joy.active = true; joy.id = e.pointerId;
+    joy.bx = p.x; joy.by = p.y; joy.x = p.x; joy.y = p.y; joy.dx = 0; joy.dy = 0;
+    try { cvs.setPointerCapture(e.pointerId); } catch (err) { }
+    return;
   }
   if (changing) return;
   if (Math.hypot(p.x - TAP.cave.x, p.y - TAP.cave.y) < TAP.cave.r) { enterCave(); return; }
   if (Math.hypot(p.x - TAP.forge.x, p.y - TAP.forge.y) < TAP.forge.r) { openRecipe('forge'); return; }
   if (Math.hypot(p.x - TAP.talent.x, p.y - TAP.talent.y) < TAP.talent.r) { openTalent(); return; }
-  if (Math.hypot(p.x - TAP.counter.x, p.y - TAP.counter.y) < TAP.counter.r) { collectCash(); return; }
-  if (Math.hypot(p.x - TAP.house.x, p.y - TAP.house.y) < TAP.house.r) { endDay(); return; }
+  if (Math.hypot(p.x - TAP.counter.x, p.y - TAP.counter.y) < TAP.counter.r + 10) { collectCash(); return; }
+  if (Math.hypot(p.x - TAP.house.x, p.y - TAP.house.y) < TAP.house.r) {
+    if (heroNearHouse()) endDay();
+    return;
+  }
   if (Math.hypot(p.x - TAP.stall.x, p.y - TAP.stall.y) < TAP.stall.r) {
     if (recipeOpen) { closeRecipe(); return; }
-    if (shopOpen) { toast('去小屋打烊睡觉'); return; }
     openShop(); return;
   }
   if (recipeOpen) { closeRecipe(); return; }
