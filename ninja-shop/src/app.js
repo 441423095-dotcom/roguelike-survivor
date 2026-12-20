@@ -204,12 +204,27 @@ window.addEventListener('pointerdown', () => { audio(); if (sfxOn && AC && !bgmT
 
 /* ============================ 素材加载 ============================ */
 const IMG = {}, IMGR = {}, PROP = {}, WALK_IMG = {}, NPC_IMG = {}, CONT = {}, CRATE = {}, SHEET_W = {}, BOSS = {}, BOSS_W = {}, MON = {}, MON_W = {};
+// 素材预加载一次并缓存：同一 dataURL 只解码/建 Image 一次，运行期不再解码 base64
+const LOAD_CACHE = new Map();
+let campBgCv = null;
 function loadImg(src) {
-  return new Promise(res => {
-    if (!src) { res(null); return; }
+  if (!src) return Promise.resolve(null);
+  if (LOAD_CACHE.has(src)) return LOAD_CACHE.get(src);
+  const p = new Promise(res => {
     const im = new Image();
     im.onload = () => res(im); im.onerror = () => res(null); im.src = src;
   });
+  LOAD_CACHE.set(src, p);
+  return p;
+}
+// 营地静态地图离屏预渲染一次，主循环每帧只贴一张 1024×768 画布
+function buildCampBg() {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  x.imageSmoothingEnabled = true;
+  if (IMG.camp) x.drawImage(IMG.camp, 0, 0, W, H);
+  else { x.fillStyle = '#79a53d'; x.fillRect(0, 0, W, H); }
+  campBgCv = c;
 }
 
 /* 统一降饱和 + 略降对比 + 微微暖色，预处理一次缓存，避免每帧滤镜 */
@@ -375,12 +390,16 @@ const light = { cur: 0, target: 0 };
 const ST = { forge: { busy: null } };
 const bounceT = {};
 let floaters = [], parts = [], coinsFx = [], flyIcons = [], shelfFx = [];
+const MAX_PARTS = 140, MAX_FLOATERS = 24, MAX_COINS_FX = 36, MAX_FLY_ICONS = 36, MAX_SHELF_FX = 10, MAX_SHOTS = 28, MAX_FIREBALLS = 16, MAX_COIN_RAIN = 30;
+function capPush(arr, item, max) { if (arr.length >= max) arr.splice(0, arr.length - max + 1); arr.push(item); }
 const keys = { left: false, right: false, up: false, down: false };
 const joy = { active: false, id: -1, bx: 150, by: 640, x: 150, y: 640, dx: 0, dy: 0 };
 
 const HERO_H = 81, HERO_STEP = HERO_H * 0.42;
 const WALK_SEQ = [0, 1, 0, 2];
-const NPC_WALK_SEQ = [0, 1, 2]; // NPC：站立 → 左脚 → 右脚（三帧适中步幅）
+const NPC_H = Math.round(H * 0.10); // 77：全部NPC统一画面高度10%，等比例、不压扁
+const MAX_CUSTOMERS_ONSCREEN = 5; // 同屏NPC顾客上限5
+const NPC_WALK_SEQ = [0, 1, 0, 2]; // NPC：站立→左脚→站立→右脚；停下回0
 const NPC_BACK_KEYS = { blue: 'blueBack', pink: 'pinkBack', green: 'greenBack', samurai: 'samuraiBack', ronin: 'roninBack', farmer: 'farmerBack', monk: 'monkBack' };
 const NPC_STRIDE_K = 0.30; // 步幅适中：每移动约 0.30×身高切一帧
 const hero = { x: 470, y: 566, facing: 'down', outfit: 'shop', moving: false, wasMoving: false, walkIdx: 0, walkDist: 0, walkFrame: 0, faceCand: '', faceHold: 0, carry: [] };
@@ -467,9 +486,10 @@ function drawSheetFlash(key, row, frame, x, y, sc, rot, alpha) {
   ctx.restore();
 }
 function floatText(x, y, text, color, size, dur, vy) {
-  floaters.push({ x, y, text, color: color || '#fff', size: size || 22, t: 0, dur: dur || 0.9, vy: vy === undefined ? -46 : vy });
+  capPush(floaters, { x, y, text, color: color || '#fff', size: size || 22, t: 0, dur: dur || 0.9, vy: vy === undefined ? -46 : vy }, MAX_FLOATERS);
 }
 function burst(x, y, color, n) {
+  n = Math.min(n, Math.max(0, MAX_PARTS - parts.length));
   for (let i = 0; i < n; i++) {
     const a = rnd(0, TAU), s = rnd(40, 190);
     parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40, g: 260, t: 0, max: rnd(0.35, 0.7), size: rnd(3, 6), color: typeof color === 'string' ? color : (Array.isArray(color) ? color[i % color.length] : '#fff') });
@@ -478,6 +498,7 @@ function burst(x, y, color, n) {
 function pxBurst(x, y, colors, n, o) {
   o = o || {};
   const arr = Array.isArray(colors) ? colors : [colors];
+  n = Math.min(n, Math.max(0, MAX_PARTS - parts.length));
   for (let i = 0; i < n; i++) {
     const a = rnd(0, TAU), s = rnd(o.smin || 40, o.smax || 220);
     parts.push({
@@ -494,8 +515,10 @@ function dustBurst(x, y, n) {
 function updateFx(dt) {
   for (const f of floaters) { f.t += dt; f.y += f.vy * dt; }
   floaters = floaters.filter(f => f.t < f.dur);
+  if (floaters.length > MAX_FLOATERS) floaters.splice(0, floaters.length - MAX_FLOATERS);
   for (const p of parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; p.vx *= Math.pow(0.06, dt); }
   parts = parts.filter(p => p.t < p.max);
+  if (parts.length > MAX_PARTS) parts.splice(0, parts.length - MAX_PARTS);
   for (const c of coinsFx) c.t += dt;
   coinsFx = coinsFx.filter(c => c.t < c.dur);
   for (const f of flyIcons) f.t += dt;
@@ -713,7 +736,7 @@ function pushShelf(type, lvl) {
     floatText(cx, 356, '合成 ' + cur + ' 级' + RMAP[type].name + '！', '#ffe066', 22, 1.2);
     burst(cx, 404, '#ffe066', 12);
     bounceT[type] = 0.8;
-    shelfFx.push({ type, t: 0 });
+    capPush(shelfFx, { type, t: 0 }, MAX_SHELF_FX);
   } else { SFX.shelf(); bounceT[type] = 0.35; }
   return chain;
 }
@@ -780,8 +803,8 @@ function unloadCarry(dt) {
 
 /* ============================ 街上来往的顾客 ============================ */
 const NPC_DEFS = {
-  blue: { h: 77 }, pink: { h: 74 }, green: { h: 78 },
-  samurai: { h: 80 }, ronin: { h: 78 }, farmer: { h: 77 }, monk: { h: 76 }
+  blue: { h: NPC_H }, pink: { h: NPC_H }, green: { h: NPC_H },
+  samurai: { h: NPC_H }, ronin: { h: NPC_H }, farmer: { h: NPC_H }, monk: { h: NPC_H }
 };
 const NPC_KEYS = Object.keys(NPC_DEFS);
 // 每个 NPC 显式绑定三帧走路素材（0=站，1=左脚，2=右脚），轮换 [0,1,0,2]
@@ -794,7 +817,6 @@ const NPC_FRAME_KEYS = {
   farmer: ['farmer0', 'farmer1', 'farmer2'],
   monk: ['monk0', 'monk1', 'monk2']
 };
-const NPC_H = 77;
 let emo = null;
 function showEmo(c, texts) {
   if (!c || c.dead || c.emoUsed) return;
@@ -851,6 +873,8 @@ function stopChance() {
   return clamp(0.30 + 0.25 * fill + 0.15 * unl, 0.30, 0.70);
 }
 function spawnWalker() {
+  // 同屏 NPC 顾客上限 5（街上来往+排队+店内+离店全部计入）
+  if (customers.length >= MAX_CUSTOMERS_ONSCREEN) return;
   const used = new Set(customers.map(o => o.person));
   let pool = NPC_KEYS.filter(k => !used.has(k));
   if (!pool.length) pool = NPC_KEYS;
@@ -889,7 +913,7 @@ function sendToStreet(c) {
 }
 function coinBurst(x, y, n) {
   for (let i = 0; i < n; i++) {
-    coinsFx.push({ x: x + rnd(-10, 10), y: y + rnd(-8, 8), tx: COIN_PILE.x + rnd(-22, 22), ty: COIN_PILE.y - 28 - rnd(0, 16), t: -i * 0.05, dur: 0.5 + i * 0.03 });
+    capPush(coinsFx, { x: x + rnd(-10, 10), y: y + rnd(-8, 8), tx: COIN_PILE.x + rnd(-22, 22), ty: COIN_PILE.y - 28 - rnd(0, 16), t: -i * 0.05, dur: 0.5 + i * 0.03 }, MAX_COINS_FX);
   }
 }
 function stockPick(type, wantLvl, qty) {
@@ -934,7 +958,7 @@ function serveCustomer(c) {
     // 金币从顾客头顶飞向收银台
     const fcN = Math.min(5, 1 + Math.floor(pay / 40));
     for (let i = 0; i < fcN; i++) {
-      flyIcons.push({ key: 'coin', x: c.x + rnd(-10, 10), y: c.y - (c.h || NPC_H) - 8, tx: COIN_PILE.x, ty: COIN_PILE.y - 28, t: -i * 0.05, dur: 0.5 });
+      capPush(flyIcons, { key: 'coin', x: c.x + rnd(-10, 10), y: c.y - (c.h || NPC_H) - 8, tx: COIN_PILE.x, ty: COIN_PILE.y - 28, t: -i * 0.05, dur: 0.5 }, MAX_FLY_ICONS);
     }
     floatText(c.x, c.y - (c.h || NPC_H) - 6, '+' + pay + ' 金', '#ffe066', 24, 1.0);
     if (!same) floatText(c.x, c.y - (c.h || NPC_H) - 30, '售出 ' + partsTxt.join(' + '), '#c8ffb4', 17, 1.0);
@@ -956,7 +980,7 @@ function collectCash() {
   SFX.cash();
   floatText(COIN_PILE.x, COIN_PILE.y - 58, '+' + amt + ' 金', '#ffe066', 26, 1.2);
   const n = Math.min(10, 3 + Math.floor(amt / 25));
-  for (let i = 0; i < n; i++) flyIcons.push({ key: 'coin', x: COIN_PILE.x + rnd(-18, 18), y: COIN_PILE.y - 36 + rnd(-10, 10), tx: 188, ty: 42, t: -i * 0.045, dur: 0.55 });
+  for (let i = 0; i < n; i++) capPush(flyIcons, { key: 'coin', x: COIN_PILE.x + rnd(-18, 18), y: COIN_PILE.y - 36 + rnd(-10, 10), tx: 188, ty: 42, t: -i * 0.045, dur: 0.55 }, MAX_FLY_ICONS);
   save(); refreshHud();
 }
 
@@ -1111,7 +1135,7 @@ function updateCamp(dt) {
     // 街上一直有人来往（不开业也有人流）
     streetSpawnT -= dt;
     if (streetSpawnT <= 0) {
-      if (streetCount() < 5) spawnWalker();
+      if (streetCount() < MAX_CUSTOMERS_ONSCREEN && customers.length < MAX_CUSTOMERS_ONSCREEN) spawnWalker();
       streetSpawnT = rnd(4, 7);
     }
     if (shopOpen) openT += dt;
@@ -1217,8 +1241,8 @@ function updateCamp(dt) {
     }
     for (const c of customers) {
       // 按移动距离轮换三帧：站(0)→左脚大步(1)→右脚大步(2)，所有 NPC 统一
-      const stride = Math.max(14, (c.h || NPC_H) * NPC_STRIDE_K);
-      const f = c.moving ? NPC_WALK_SEQ[Math.floor(c.walkDist / stride) % 3] : 0;
+      const stride = Math.max(14, NPC_H * NPC_STRIDE_K);
+      const f = c.moving ? NPC_WALK_SEQ[Math.floor(c.walkDist / stride) % NPC_WALK_SEQ.length] : 0;
       c.walkFrame = f;
       if (f !== 0 && f !== c._stepF) {
         pxBurst(c.x + rnd(-5, 5), c.y - 2, ['#d9c7a4', '#bfa87f'], 2, { smin: 8, smax: 28, g: 20, sizeMin: 2, sizeMax: 4, lifeMin: 0.18, lifeMax: 0.32, up: 10 });
@@ -1466,7 +1490,7 @@ function drawEmoji(t) {
   ctx.restore();
 }
 function drawCustomer(c, t) {
-  const h = c.h || NPC_H;
+  const h = NPC_H; // 统一 77px（画面高度10%）
   const alpha = c.alpha === undefined ? 1 : c.alpha;
   // 脚底只用淡深色小椭圆，贴合脚底（不要白影/大影）
   ctx.save();
@@ -1481,13 +1505,14 @@ function drawCustomer(c, t) {
     mirror = false;
   } else if (c.moving) {
     const stride = Math.max(14, h * NPC_STRIDE_K);
-    frame = (c.walkFrame !== undefined) ? c.walkFrame : NPC_WALK_SEQ[Math.floor(c.walkDist / stride) % 3];
+    frame = (c.walkFrame !== undefined) ? c.walkFrame : NPC_WALK_SEQ[Math.floor(c.walkDist / stride) % NPC_WALK_SEQ.length];
   }
   if (!im) {
     const fkeys = NPC_FRAME_KEYS[c.person] || [c.person + '0', c.person + '1', c.person + '2'];
     im = NPC_IMG[fkeys[frame]] || NPC_IMG[c.person + frame] || NPC_IMG[fkeys[0]];
   }
   if (im) {
+    // 等比例绘制：宽度只由原图宽高比推出，绝不拉伸压扁；底边中心=脚底锚点
     const dh = h, dw = dh * im.width / im.height;
     ctx.save();
     ctx.imageSmoothingEnabled = true;
@@ -1535,9 +1560,12 @@ function drawShopCutaway() {
   ctx.restore();
 }
 function drawCamp() {
-  const g = IMG.camp;
-  if (g) ctx.drawImage(g, 0, 0, W, H);
-  else { ctx.fillStyle = '#79a53d'; ctx.fillRect(0, 0, W, H); }
+  if (campBgCv) ctx.drawImage(campBgCv, 0, 0);
+  else {
+    const g = IMG.camp;
+    if (g) ctx.drawImage(g, 0, 0, W, H);
+    else { ctx.fillStyle = '#79a53d'; ctx.fillRect(0, 0, W, H); }
+  }
   drawShopCutaway();
   drawShelfStock();
   drawFinishedPiles();
@@ -1830,7 +1858,7 @@ function collect(type, x, y) {
   cave.loot[type] = (cave.loot[type] || 0) + 1;
   SFX.pickup();
   floatText(x, y - 18, '+' + MATNAME[type], '#c8ffb4', 20, 0.75);
-  flyIcons.push({ key: MATICON[type], x, y, tx: 884, ty: 46, t: 0, dur: 0.45 });
+  capPush(flyIcons, { key: MATICON[type], x, y, tx: 884, ty: 46, t: 0, dur: 0.45 }, MAX_FLY_ICONS);
   refreshCaveHud();
 }
 function hurtPlayer(dmg) {
@@ -1870,7 +1898,7 @@ function bossFan(b) {
   const ang = Math.atan2(p.y - (b.y - 60), p.x - b.x);
   for (let i = -2; i <= 2; i++) {
     const a = ang + i * 0.22;
-    cave.fireballs.push({ x: b.x + Math.cos(a) * 30, y: b.y - 60 + Math.sin(a) * 30, vx: Math.cos(a) * 280, vy: Math.sin(a) * 280, r: 14, dmg: 13, t: 0, seed: rnd(0, 6) });
+    capPush(cave.fireballs, { x: b.x + Math.cos(a) * 30, y: b.y - 60 + Math.sin(a) * 30, vx: Math.cos(a) * 280, vy: Math.sin(a) * 280, r: 14, dmg: 13, t: 0, seed: rnd(0, 6) }, MAX_FIREBALLS);
   }
   SFX.warn();
 }
@@ -1963,14 +1991,14 @@ function killBoss(b) {
   pxBurst(b.x, b.y - 110, b.colors || ['#ffe066', '#ff9a3a', '#fff2b0'], 90, { smin: 80, smax: 460, g: 300, sizeMin: 5, sizeMax: 14, lifeMin: 0.5, lifeMax: 1.2, spread: 55 });
   pxBurst(b.x, b.y - 100, ['#ffffff', '#fff2b0', '#ffd24d'], 34, { smin: 60, smax: 330, g: 200, sizeMin: 4, sizeMax: 10, lifeMin: 0.4, lifeMax: 0.9, spread: 45 });
   cave.coinRain = [];
-  for (let i = 0; i < 30; i++) cave.coinRain.push({ x: rnd(50, W - 50), y: rnd(-240, -10), vy: rnd(180, 340), vx: rnd(-28, 28), rot: rnd(0, 6), spin: rnd(-7, 7), life: 0, max: 3.4 });
+  for (let i = 0; i < MAX_COIN_RAIN; i++) cave.coinRain.push({ x: rnd(50, W - 50), y: rnd(-240, -10), vy: rnd(180, 340), vx: rnd(-28, 28), rot: rnd(0, 6), spin: rnd(-7, 7), life: 0, max: 3.4 });
   floatText(b.x, b.y - 180, b.name + ' 被击败！', '#ffe066', 30, 1.8);
   const loot = FLOORS[cave.floor - 1].bossLoot;
   let total = 0;
   for (const k in loot) {
     const n = loot[k];
     cave.loot[k] = (cave.loot[k] || 0) + n; total += n;
-    flyIcons.push({ key: MATICON[k], x: b.x + rnd(-30, 30), y: b.y - 100, tx: 884, ty: 46, t: 0, dur: 0.6 });
+    capPush(flyIcons, { key: MATICON[k], x: b.x + rnd(-30, 30), y: b.y - 100, tx: 884, ty: 46, t: 0, dur: 0.6 }, MAX_FLY_ICONS);
   }
   floatText(b.x, b.y - 146, '掉落大包 ×' + total, '#c8ffb4', 23, 1.7);
   S.tp += 1;
@@ -2104,7 +2132,7 @@ function updateCave(dt) {
     let crit = false;
     if (hasTalent('crit10') && Math.random() < 0.1) { dmg *= 2; crit = true; }
     dmg = Math.round(dmg);
-    c.shots.push({ x: p.x + Math.cos(ang) * 16, y: p.y - 20 + Math.sin(ang) * 16, vx: Math.cos(ang) * 640, vy: Math.sin(ang) * 640, dmg, crit, r: 11, t: 0, rot: 0, dead: false });
+    capPush(c.shots, { x: p.x + Math.cos(ang) * 16, y: p.y - 20 + Math.sin(ang) * 16, vx: Math.cos(ang) * 640, vy: Math.sin(ang) * 640, dmg, crit, r: 11, t: 0, rot: 0, dead: false }, MAX_SHOTS);
     SFX.shoot();
   }
   for (const s of c.shots) {
@@ -2158,7 +2186,7 @@ function updateCave(dt) {
   // 火焰弹
   for (const f of c.fireballs) {
     f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt;
-    if (Math.random() < 0.6) parts.push({ x: f.x + rnd(-9, 9), y: f.y + rnd(-9, 9), vx: rnd(-35, 35), vy: rnd(-20, 50), g: -50, t: 0, max: rnd(0.18, 0.42), size: rnd(3, 7), color: pickOne(['#ff7a2a', '#ffd24d', '#ffb03a', '#b0301a']) });
+    if (Math.random() < 0.6) capPush(parts, { x: f.x + rnd(-9, 9), y: f.y + rnd(-9, 9), vx: rnd(-35, 35), vy: rnd(-20, 50), g: -50, t: 0, max: rnd(0.18, 0.42), size: rnd(3, 7), color: pickOne(['#ff7a2a', '#ffd24d', '#ffb03a', '#b0301a']) }, MAX_PARTS);
     if (Math.hypot(f.x - p.x, f.y - (p.y - 20)) < f.r + p.r) { if (hurtPlayer(f.dmg)) return; f.done = true; }
     if (f.t > 3.6 || f.x < -40 || f.x > W + 40 || f.y < -40 || f.y > H + 40) f.done = true;
   }
@@ -2933,6 +2961,7 @@ async function boot() {
   if (A.bosses) for (const k in A.bosses) jobs.push(loadImg(A.bosses[k]).then(im => { BOSS[k] = toneImg(im); }));
   if (A.monsters) for (const k in A.monsters) jobs.push(loadImg(A.monsters[k]).then(im => { MON[k] = toneImg(im); }));
   await Promise.all(jobs);
+  buildCampBg();
   for (const k in A.sheets) {
     const im = IMG['sheet_' + k]; if (!im) continue;
     const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
