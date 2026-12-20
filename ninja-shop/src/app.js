@@ -395,11 +395,11 @@ function capPush(arr, item, max) { if (arr.length >= max) arr.splice(0, arr.leng
 const keys = { left: false, right: false, up: false, down: false };
 const joy = { active: false, id: -1, bx: 150, by: 640, x: 150, y: 640, dx: 0, dy: 0 };
 
-// 全部人物帧统一 160x200 画布、脚底对齐 y=199、内容高 190px；只按画布高度等比绘制
+// 全部人物帧统一 160x200 画布、脚底对齐 y=199；主角内容高190px，NPC内容高174px；只按画布高度等比绘制
 const CHAR_W = 160, CHAR_H = 200, CHAR_ASPECT = CHAR_W / CHAR_H;
 const HERO_H = Math.round(H * 0.105), HERO_STEP = HERO_H * 0.42; // 主角 10.5%（81px）
 const WALK_SEQ = [0, 1, 0, 2];
-const NPC_H = Math.round(H * 0.10); // 77：全部NPC统一画布高度10%，等比例、不压扁
+const NPC_H = Math.round(H * 0.125); // 96：NPC比主角大一号（12.5%），侧面不再比主角正面显小
 const MAX_CUSTOMERS_ONSCREEN = 5; // 同屏NPC顾客上限5
 const NPC_WALK_SEQ = [0, 1, 0, 2]; // NPC：站立→左脚→站立→右脚；停下回0
 const NPC_BACK_KEYS = { blue: 'blueBack', pink: 'pinkBack', green: 'greenBack', samurai: 'samuraiBack', ronin: 'roninBack', farmer: 'farmerBack', monk: 'monkBack' };
@@ -1492,7 +1492,7 @@ function drawEmoji(t) {
   ctx.restore();
 }
 function drawCustomer(c, t) {
-  const h = NPC_H; // 统一 77px（画面高度10%）
+  const h = NPC_H; // NPC 统一 96px（画面高度12.5%，比主角 81px 大一号）
   const alpha = c.alpha === undefined ? 1 : c.alpha;
   // 脚底只用淡深色小椭圆，贴合脚底（不要白影/大影）
   ctx.save();
