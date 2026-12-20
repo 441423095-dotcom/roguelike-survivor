@@ -203,7 +203,7 @@ function updateBgm() {
 window.addEventListener('pointerdown', () => { audio(); if (sfxOn && AC && !bgmTimer) bgmResume(); }, { passive: true });
 
 /* ============================ 素材加载 ============================ */
-const IMG = {}, IMGR = {}, PROP = {}, WALK_IMG = {}, NPC_IMG = {}, CONT = {}, CRATE = {}, SHEET_W = {}, BOSS = {}, BOSS_W = {};
+const IMG = {}, IMGR = {}, PROP = {}, WALK_IMG = {}, NPC_IMG = {}, CONT = {}, CRATE = {}, SHEET_W = {}, BOSS = {}, BOSS_W = {}, MON = {}, MON_W = {};
 function loadImg(src) {
   return new Promise(res => {
     if (!src) { res(null); return; }
@@ -380,7 +380,9 @@ const joy = { active: false, id: -1, bx: 150, by: 640, x: 150, y: 640, dx: 0, dy
 
 const HERO_H = 81, HERO_STEP = HERO_H * 0.42;
 const WALK_SEQ = [0, 1, 0, 2];
-const NPC_WALK_SEQ = [0, 1, 2]; // NPC：站立 → 左脚大步 → 右脚大步
+const NPC_WALK_SEQ = [0, 1, 2]; // NPC：站立 → 左脚 → 右脚（三帧适中步幅）
+const NPC_BACK_KEYS = { blue: 'blueBack', pink: 'pinkBack', green: 'greenBack', samurai: 'samuraiBack', ronin: 'roninBack', farmer: 'farmerBack', monk: 'monkBack' };
+const NPC_STRIDE_K = 0.30; // 步幅适中：每移动约 0.30×身高切一帧
 const hero = { x: 470, y: 566, facing: 'down', outfit: 'shop', moving: false, wasMoving: false, walkIdx: 0, walkDist: 0, walkFrame: 0, faceCand: '', faceHold: 0, carry: [] };
 
 /* ============================ DOM 小工具 ============================ */
@@ -647,9 +649,9 @@ function drawHeroEntity(x, y, facing, outfit, frame, moving, t, opts) {
   const alpha = opts.alpha === undefined ? 1 : opts.alpha;
   // 脚下影子固定在地面
   ctx.save();
-  ctx.globalAlpha = 0.13 * alpha;
+  ctx.globalAlpha = 0.17 * alpha;
   ctx.fillStyle = '#1c1208';
-  ctx.beginPath(); ctx.ellipse(x, y - 1, HERO_H * 0.20, HERO_H * 0.05, 0, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x, y - 1, HERO_H * 0.155, HERO_H * 0.032, 0, 0, TAU); ctx.fill();
   ctx.restore();
   const view = facing === 'down' ? 'Front' : facing === 'up' ? 'Back' : 'Side';
   let key;
@@ -1215,7 +1217,7 @@ function updateCamp(dt) {
     }
     for (const c of customers) {
       // 按移动距离轮换三帧：站(0)→左脚大步(1)→右脚大步(2)，所有 NPC 统一
-      const stride = Math.max(12, (c.h || NPC_H) * 0.24);
+      const stride = Math.max(14, (c.h || NPC_H) * NPC_STRIDE_K);
       const f = c.moving ? NPC_WALK_SEQ[Math.floor(c.walkDist / stride) % 3] : 0;
       c.walkFrame = f;
       if (f !== 0 && f !== c._stepF) {
@@ -1466,22 +1468,25 @@ function drawEmoji(t) {
 function drawCustomer(c, t) {
   const h = c.h || NPC_H;
   const alpha = c.alpha === undefined ? 1 : c.alpha;
+  // 脚底只用淡深色小椭圆，贴合脚底（不要白影/大影）
   ctx.save();
-  ctx.fillStyle = 'rgba(20,12,6,.13)';
-  ctx.beginPath(); ctx.ellipse(c.x, c.y - 1, h * 0.19, h * 0.05, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(16,10,6,.17)';
+  ctx.beginPath(); ctx.ellipse(c.x, c.y - 1, h * 0.155, h * 0.034, 0, 0, TAU); ctx.fill();
   ctx.restore();
-  let frame = 0, mirror = c.dir < 0;
-  if (c.state === 'queue') {
-    frame = 0;
-    mirror = c.x > QUEUE_CENTER;
-  } else if (c.state === 'cashwait') {
-    frame = 0; mirror = false;
+  // 排队/逛货架/等结账站定时用背面图；走路时侧面三帧按步幅轮换
+  const useBack = !c.moving && (c.state === 'queue' || c.state === 'toqueue' || c.state === 'browse' || c.state === 'cashwait');
+  let frame = 0, mirror = c.dir < 0, im = null;
+  if (useBack) {
+    im = NPC_IMG[NPC_BACK_KEYS[c.person] || (c.person + 'Back')];
+    mirror = false;
   } else if (c.moving) {
-    const stride = Math.max(12, h * 0.24);
-    frame = (c.walkFrame !== undefined && c.moving) ? c.walkFrame : NPC_WALK_SEQ[Math.floor(c.walkDist / stride) % 3];
+    const stride = Math.max(14, h * NPC_STRIDE_K);
+    frame = (c.walkFrame !== undefined) ? c.walkFrame : NPC_WALK_SEQ[Math.floor(c.walkDist / stride) % 3];
   }
-  const fkeys = NPC_FRAME_KEYS[c.person] || [c.person + '0', c.person + '1', c.person + '2'];
-  const im = NPC_IMG[fkeys[frame]] || NPC_IMG[c.person + frame] || NPC_IMG[fkeys[0]];
+  if (!im) {
+    const fkeys = NPC_FRAME_KEYS[c.person] || [c.person + '0', c.person + '1', c.person + '2'];
+    im = NPC_IMG[fkeys[frame]] || NPC_IMG[c.person + frame] || NPC_IMG[fkeys[0]];
+  }
   if (im) {
     const dh = h, dw = dh * im.width / im.height;
     ctx.save();
@@ -1578,13 +1583,15 @@ const FLOORS = [
     bossLoot: { fireStone: 5, fineIron: 4 }
   }
 ];
+// 小怪新素材：mon=怪物图键，mh=显示高度，cols=受击/死亡像素粒子配色
 const EK = {
-  grunt: { hp: 26, spd: 64, dmg: 8, r: 15, sc: 1.2, sheet: 'grunt' },
-  rusher: { hp: 18, spd: 126, dmg: 6, r: 13, sc: 1.15, sheet: 'rusher' },
-  caster: { hp: 24, spd: 60, dmg: 7, r: 16, sc: 1.2, sheet: 'caster' },
-  brute: { hp: 76, spd: 46, dmg: 14, r: 22, sc: 1.5, sheet: 'brute' },
-  elite: { hp: 150, spd: 50, dmg: 16, r: 24, sc: 1.7, sheet: 'elite' }
+  grunt: { hp: 26, spd: 64, dmg: 8, r: 15, sc: 1.2, sheet: 'grunt', mon: 'shroom', mh: 64, cols: ['#8c7aa8', '#e8d9b8', '#c8b08a', '#5a4a6a', '#ff5a4a'] },
+  rusher: { hp: 18, spd: 126, dmg: 6, r: 13, sc: 1.15, sheet: 'rusher', mon: 'bat', mh: 58, cols: ['#4a3f5c', '#7a6a94', '#2a2438', '#b09ac8', '#ff4a4a'] },
+  caster: { hp: 24, spd: 60, dmg: 7, r: 16, sc: 1.2, sheet: 'caster', mon: 'lava', mh: 64, cols: ['#ff7a2a', '#ffd24d', '#b0301a', '#3a2a2e', '#fff0a0'] },
+  brute: { hp: 76, spd: 46, dmg: 14, r: 22, sc: 1.5, sheet: 'brute', mon: 'golem', mh: 92, cols: ['#7c8a78', '#5a6458', '#8a9a5a', '#3e463c', '#c8b98a'] },
+  elite: { hp: 150, spd: 50, dmg: 16, r: 24, sc: 1.7, sheet: 'elite', mon: 'skeleton', mh: 99, cols: ['#d8d0c0', '#8a8072', '#3a3a4a', '#e8e0d0', '#5a4a8a'] }
 };
+const MON_FOX_COLS = ['#4a3a68', '#7a5ab0', '#2a1e3a', '#b08aff', '#e8d8ff'];
 const cave = {
   active: false, floor: 1, t: 0, wave: 0, state: '', spawnQ: [], spawnT: 0, breakT: 0, doneT: 0,
   player: { x: 512, y: 500, hp: 100, maxhp: 100, r: 14, facing: 'down', moving: false, wasMoving: false, walkIdx: 0, walkDist: 0, walkFrame: 0, faceCand: '', faceHold: 0, inv: 0, hurtT: 0 },
@@ -1744,7 +1751,7 @@ function spawnBoss() {
   cave.boss = {
     name: bd.name, type: bd.type, key: bd.key, h: bd.h, colors: bd.colors, r: bd.r, dmg: bd.dmg,
     x: 512, y: 366, hp: bd.hp, maxhp: bd.hp, anim: 0, flash: 0, cd: 3.0,
-    dash: null, hitCd: 0, dead: false
+    dash: null, hitCd: 0, dead: false, chargeT: 0, chargeDur: 0.8, seed: rnd(0, 6)
   };
   cave.banner = bd.name; cave.bannerT = 1.5; cave.bannerKind = 'boss';
   cave.bossIntroT = 1.5; cave.bossIntroDur = 1.5;
@@ -1767,11 +1774,14 @@ function spawnEnemy(kind, fx, fy) {
   else { x = W + 46; y = rnd(90, H - 50); }
   const dayMul = 1 + 0.05 * Math.min(25, S.day - 1);
   const hp = Math.round(d.hp * f.hpMul * dayMul);
+  // 第 3 层精英换成暗影狐新素材，六种怪物全部登场
+  const mon = (kind === 'elite' && cave.floor === 3) ? 'fox' : d.mon;
+  const mh = mon === 'fox' ? 93 : d.mh;
   cave.enemies.push({
-    kind, x, y, r: d.r, sc: d.sc, sheet: d.sheet, hp, maxhp: hp,
+    kind, x, y, r: d.r, sc: d.sc, sheet: d.sheet, mon, mh, cols: mon === 'fox' ? MON_FOX_COLS : d.cols, hp, maxhp: hp,
     dmg: Math.round(d.dmg * f.dmgMul * (1 + 0.03 * Math.min(25, S.day - 1))),
     spd: d.spd * f.spdMul * rnd(0.94, 1.06),
-    cd: rnd(0, 0.5), anim: rnd(0, 4), kbx: 0, kby: 0, row: 0, flash: 0, dead: false
+    cd: rnd(0, 0.5), anim: rnd(0, 4), seed: rnd(0, 6), kbx: 0, kby: 0, row: 0, flash: 0, dead: false
   });
 }
 function nearestEnemy(x, y) {
@@ -1789,7 +1799,11 @@ function killEnemy(e) {
   if (e.dead) return;
   e.dead = true; cave.kills++; S.kills++;
   SFX.kill();
-  burst(e.x, e.y - 14, ['#ff6a5a', '#ffb0a0', '#ffe066', '#fff2d0'], 16);
+  // 死亡像素粒子：怪物配色方块碎块 + 白色闪粒 + 小尘团
+  const mh = e.mh || 60, cols = (e.cols || ['#ff6a5a', '#ffb0a0', '#ffe066', '#fff2d0']);
+  pxBurst(e.x, e.y - mh * 0.42, cols, 26, { smin: 50, smax: 280, g: 360, sizeMin: 3, sizeMax: 9, lifeMin: 0.32, lifeMax: 0.78, up: 70, spread: mh * 0.24 });
+  pxBurst(e.x, e.y - mh * 0.45, ['#ffffff', '#fff2d0'], 8, { smin: 60, smax: 220, g: 240, sizeMin: 2, sizeMax: 5, lifeMin: 0.2, lifeMax: 0.45, up: 50, spread: mh * 0.16 });
+  dustBurst(e.x, e.y - 2, 7);
   // 产出回调：掉率约 62%，单次普通掉落上限 5 个，加 Boss 材料包总计 10-14 个
   const capN = FLOORS[cave.floor - 1].normalCap || 5;
   if ((cave.normalDrops || 0) < capN) {
@@ -1835,6 +1849,7 @@ function addTelegraph(x, y, r, dur, onEnd) {
 }
 function bossDashAt(b, tx, ty, warnDur, dashDur, dmg) {
   tx = clamp(tx, 70, W - 70); ty = clamp(ty, 150, H - 70);
+  b.chargeT = warnDur; b.chargeDur = warnDur; // 预警期间压扁蓄力
   SFX.warn();
   addTelegraph(tx, ty, 78, warnDur, () => {
     if (scene !== 'cave' || b.dead) return;
@@ -1862,6 +1877,7 @@ function bossFan(b) {
 function startBossSkill(b) {
   const p = cave.player;
   b.cd = 3.1 + Math.random() * 0.8;
+  b.chargeT = 0.6; b.chargeDur = 0.6; // 放招前压扁蓄力
   if (b.type === 'boar') {
     const pick = pickOne(['charge', 'summon', 'poison']);
     if (pick === 'charge') bossDashAt(b, p.x, p.y, 0.95, 0.36, 18);
@@ -1921,6 +1937,7 @@ function updateBoss(dt) {
   b.anim += dt * 3.0;
   if (b.flash > 0) b.flash -= dt;
   if (b.hitCd > 0) b.hitCd -= dt;
+  if (b.chargeT > 0) b.chargeT = Math.max(0, b.chargeT - dt);
   if (cave.bossIntroT > 0) return;
   if (b.dash) {
     const d = b.dash; d.t += dt;
@@ -2212,11 +2229,51 @@ function drawBossSprite(b, alpha, white) {
   const im = white ? BOSS_W[b.key] : BOSS[b.key];
   if (!im) return;
   const h = b.h || 280, w = h * im.width / im.height;
-  const hover = b.type === 'bat' ? Math.sin(time * 2.4) * 5 : 0;
+  // 呼吸：缓慢起伏缩放（不切帧）；蓄力：向下压扁、横向撑开；受击：短促压扁
+  const br = Math.sin(time * 2.1 + (b.seed || 0));
+  let sy = 1 + 0.03 * br, sx = 1 - 0.018 * br;
+  if (b.chargeT > 0) {
+    const ck = clamp(b.chargeT / (b.chargeDur || 0.8), 0, 1);
+    const q = Math.sin(ck * Math.PI);
+    sy *= 1 - 0.20 * q; sx *= 1 + 0.13 * q;
+  }
+  if (b.flash > 0) {
+    const hk = clamp(b.flash / 0.16, 0, 1);
+    sy *= 1 - 0.07 * hk; sx *= 1 + 0.05 * hk;
+  }
+  const hover = b.type === 'bat' ? Math.sin(time * 2.4 + (b.seed || 0)) * 5 : 0;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   if (alpha !== undefined && alpha !== 1) ctx.globalAlpha = alpha;
-  ctx.drawImage(im, b.x - w / 2, b.y + 14 - h + hover, w, h);
+  ctx.translate(b.x, b.y + 14);
+  ctx.scale(sx, sy);
+  ctx.drawImage(im, -w / 2, -h + hover, w, h);
+  ctx.restore();
+}
+
+function drawMonster(e, alpha, white) {
+  const im = white ? MON_W[e.mon] : MON[e.mon];
+  if (!im) { if (!white) drawSheet(e.sheet, e.row, 0, e.x, e.y, e.sc, 0, alpha); return; }
+  const h = e.mh || 60, w = h * im.width / im.height;
+  const s0 = e.seed || 0;
+  // 呼吸：缓慢缩放；蓄力：攻击前压扁；受击：白闪 + 短促压扁
+  const br = Math.sin(time * 2.4 + s0);
+  let sy = 1 + 0.045 * br, sx = 1 - 0.03 * br;
+  if (e.cd > 0 && e.cd < 0.34) {
+    const q = Math.sin((0.34 - e.cd) / 0.34 * Math.PI);
+    sy *= 1 - 0.21 * q; sx *= 1 + 0.14 * q;
+  }
+  if (e.flash > 0) {
+    const hk = clamp(e.flash / 0.14, 0, 1);
+    sy *= 1 - 0.16 * hk; sx *= 1 + 0.12 * hk;
+  }
+  const hover = e.mon === 'bat' ? 5 + Math.sin(time * 2.8 + s0) * 3.5 : 0;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  if (alpha !== undefined && alpha !== 1) ctx.globalAlpha = alpha;
+  ctx.translate(e.x, e.y + 2 - hover);
+  ctx.scale(sx, sy);
+  ctx.drawImage(im, -w / 2, -h, w, h);
   ctx.restore();
 }
 function drawBossBar() {
@@ -2257,12 +2314,15 @@ function drawCave() {
   // 怪物
   const list = c.enemies.slice().sort((a, b) => a.y - b.y);
   for (const e of list) {
-    ctx.fillStyle = 'rgba(0,0,0,.3)';
-    ctx.beginPath(); ctx.ellipse(e.x, e.y + 2, e.r * 0.95, e.r * 0.42, 0, 0, TAU); ctx.fill();
-    drawSheet(e.sheet, e.row, Math.floor(e.anim) % 4, e.x, e.y, e.sc, 0, 1);
-    if (e.flash > 0) drawSheetFlash(e.sheet, e.row, Math.floor(e.anim) % 4, e.x, e.y, e.sc, 0, clamp(e.flash / 0.14, 0, 1) * 0.9);
+    const h = e.mh || 60;
+    // 脚底：淡深色小椭圆，贴合脚底
+    const sw = e.mon === 'bat' ? e.r * 0.62 : Math.min(e.r * 0.95, h * 0.32);
+    ctx.fillStyle = e.mon === 'bat' ? 'rgba(12,8,6,.15)' : 'rgba(12,8,6,.20)';
+    ctx.beginPath(); ctx.ellipse(e.x, e.y + 2, sw, Math.max(4, h * 0.055), 0, 0, TAU); ctx.fill();
+    drawMonster(e, 1, false);
+    if (e.flash > 0) drawMonster(e, clamp(e.flash / 0.14, 0, 1) * 0.92, true);
     if (e.hp < e.maxhp) {
-      const w = Math.max(36, e.r * 2.4); const bx = e.x - w / 2, by = e.y - e.sc * 50 - 8;
+      const w = Math.max(36, e.r * 2.4); const bx = e.x - w / 2, by = e.y - h - 6;
       rr(bx - 1, by - 1, w + 2, 9, 4); ctx.fillStyle = 'rgba(18,10,10,.88)'; ctx.fill();
       ctx.fillStyle = '#ff5a4a'; rr(bx, by, Math.max(2, w * clamp(e.hp / e.maxhp, 0, 1)), 7, 3); ctx.fill();
     }
@@ -2285,8 +2345,8 @@ function drawCave() {
   if (c.boss && !c.boss.dead) {
     const b = c.boss;
     ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,.30)';
-    for (let i = -2; i <= 2; i++) ctx.fillRect(b.x + i * 28 - 18, b.y + 8, 36, 10);
+    ctx.fillStyle = 'rgba(10,7,5,.22)';
+    ctx.beginPath(); ctx.ellipse(b.x, b.y + 10, b.r * 1.22, 12, 0, 0, TAU); ctx.fill();
     ctx.restore();
     drawBossSprite(b, 1, false);
     if (b.flash > 0) drawBossSprite(b, clamp(b.flash / 0.16, 0, 1) * 0.92, true);
@@ -2871,6 +2931,7 @@ async function boot() {
   if (A.containers) for (const k in A.containers) jobs.push(loadImg(A.containers[k]).then(im => { CONT[k] = toneImg(im); }));
   if (A.crates) for (const k in A.crates) jobs.push(loadImg(A.crates[k]).then(im => { CRATE[k] = toneImg(im); }));
   if (A.bosses) for (const k in A.bosses) jobs.push(loadImg(A.bosses[k]).then(im => { BOSS[k] = toneImg(im); }));
+  if (A.monsters) for (const k in A.monsters) jobs.push(loadImg(A.monsters[k]).then(im => { MON[k] = toneImg(im); }));
   await Promise.all(jobs);
   for (const k in A.sheets) {
     const im = IMG['sheet_' + k]; if (!im) continue;
@@ -2889,6 +2950,15 @@ async function boot() {
     x.globalCompositeOperation = 'source-in';
     x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height);
     BOSS_W[k] = c;
+  }
+  for (const k in MON) {
+    const im = MON[k]; if (!im) continue;
+    const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+    const x = c.getContext('2d');
+    x.drawImage(im, 0, 0);
+    x.globalCompositeOperation = 'source-in';
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height);
+    MON_W[k] = c;
   }
   RECIPES.forEach(r => { bounceT[r.id] = 0; });
   streetSpawnT = 1.0;
