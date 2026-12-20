@@ -29,6 +29,7 @@ function audio() {
   if (AC && AC.state === 'suspended') { AC.resume(); }
   return AC;
 }
+const SFX_GAIN = 0.5; // 整体音效与 BGM 统一降到原来一半左右
 function tone(f1, f2, dur, type, vol, delay) {
   if (!sfxOn) return;
   const a = audio(); if (!a) return;
@@ -38,7 +39,7 @@ function tone(f1, f2, dur, type, vol, delay) {
   o.frequency.setValueAtTime(Math.max(20, f1), t0);
   if (f2 && f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t0 + dur);
   g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(vol || 0.08, t0 + 0.008);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, (vol || 0.08) * SFX_GAIN), t0 + 0.008);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   o.connect(g); g.connect(a.destination);
   o.start(t0); o.stop(t0 + dur + 0.03);
@@ -53,7 +54,7 @@ function noiseBurst(dur, vol, freq, delay) {
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
   const src = a.createBufferSource(); src.buffer = buf;
   const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq || 1200;
-  const g = a.createGain(); g.gain.value = vol || 0.08;
+  const g = a.createGain(); g.gain.value = (vol || 0.08) * SFX_GAIN;
   src.connect(f); f.connect(g); g.connect(a.destination); src.start(t0);
 }
 const SFX = {
@@ -65,8 +66,8 @@ const SFX = {
   craft() { tone(760, 1080, 0.1, 'square', 0.038); },
   ding() { tone(1320, 1320, 0.09, 'triangle', 0.07); tone(1760, 1760, 0.16, 'triangle', 0.06, 0.06); },
   merge() { [880, 1320, 1760, 2340].forEach((f, i) => tone(f, f, 0.09, 'triangle', 0.06, i * 0.055)); },
-  coin() { tone(1560, 2100, 0.06, 'square', 0.042); tone(2100, 2637, 0.08, 'square', 0.034, 0.045); },
-  cash() { tone(1760, 1760, 0.11, 'triangle', 0.07); tone(2349, 2349, 0.2, 'triangle', 0.055, 0.06); noiseBurst(0.1, 0.03, 3000, 0.02); },
+  coin() { tone(1560, 2093, 0.06, 'triangle', 0.05); tone(2093, 2637, 0.08, 'triangle', 0.04, 0.045); },
+  cash() { tone(1568, 1568, 0.11, 'triangle', 0.065); tone(2093, 2093, 0.19, 'triangle', 0.05, 0.06); noiseBurst(0.09, 0.022, 2600, 0.02); },
   carry() { tone(400, 600, 0.09, 'triangle', 0.042); noiseBurst(0.06, 0.035, 650); },
   shelf() { tone(520, 760, 0.055, 'triangle', 0.035); noiseBurst(0.045, 0.022, 900); },
   sign() { noiseBurst(0.18, 0.08, 500); tone(190, 120, 0.15, 'square', 0.05, 0.05); },
@@ -117,7 +118,7 @@ const BGM_TRACKS = {
   }
 };
 let bgmMode = '', bgmTrack = null, bgmGain = null, bgmTimer = null, bgmStep = 0, bgmNext = 0;
-const BGM_VOL = 0.7;
+const BGM_VOL = 0.33; // 约为原来的 0.7 的一半，作为背景不抢戏
 function bgmEnsureGain() {
   const a = audio(); if (!a) return null;
   if (!bgmGain) { bgmGain = a.createGain(); bgmGain.gain.value = BGM_VOL; bgmGain.connect(a.destination); }
@@ -592,10 +593,10 @@ const BLOCKERS = [
   { x: 628, y: 148, w: 56, h: 36 },       // 铁砧
   { x: 700, y: 242, w: 44, h: 36 },       // 院口水桶石
   { x: 300, y: 206, w: 44, h: 46 },       // 枯树树干
-  { x: 320, y: 326, w: 434, h: 116 },     // 店铺屋顶/后墙货架
-  { x: 352, y: 508, w: 100, h: 22 },      // 柜台前沿左段
-  { x: 552, y: 508, w: 58, h: 22 },       // 柜台前沿右段（中间留正面台阶入口）
-  { x: 620, y: 466, w: 70, h: 40 },       // 收银台
+  { x: 318, y: 326, w: 436, h: 104 },     // 店铺屋顶/后墙货架（底部到 y=440，留出柜台后通道）
+  { x: 346, y: 508, w: 96, h: 22 },       // 柜台前沿左段（入口左缘约 x=452）
+  { x: 562, y: 508, w: 48, h: 22 },       // 柜台前沿右段（入口右缘约 x=552，入口净宽约 100px）
+  { x: 626, y: 482, w: 58, h: 26 },       // 收银台（上方留 36px 通道）
   { x: 862, y: 290, w: 162, h: 196 }      // 右侧小屋
 ];
 function hitBlock(x, y) {
@@ -780,6 +781,16 @@ const NPC_DEFS = {
   samurai: { h: 80 }, ronin: { h: 78 }, farmer: { h: 77 }, monk: { h: 76 }
 };
 const NPC_KEYS = Object.keys(NPC_DEFS);
+// 每个 NPC 显式绑定三帧走路素材（0=站，1=左脚，2=右脚），轮换 [0,1,0,2]
+const NPC_FRAME_KEYS = {
+  blue: ['blue0', 'blue1', 'blue2'],
+  pink: ['pink0', 'pink1', 'pink2'],
+  green: ['green0', 'green1', 'green2'],
+  samurai: ['samurai0', 'samurai1', 'samurai2'],
+  ronin: ['ronin0', 'ronin1', 'ronin2'],
+  farmer: ['farmer0', 'farmer1', 'farmer2'],
+  monk: ['monk0', 'monk1', 'monk2']
+};
 const NPC_H = 77;
 let emo = null;
 function showEmo(c, texts) {
@@ -902,7 +913,7 @@ function heroCanServe(c) {
 }
 function serveCustomer(c) {
   if (!c || (c.state !== 'queue' && c.state !== 'toqueue' && c.state !== 'cashwait')) return;
-  if (!heroCanServe(c)) { toast(c.state === 'cashwait' ? '走到收银台附近再交货' : '走到柜台后再交货'); SFX.deny(); return; }
+  // 交易不再检查主角位置：点顾客/头顶需求图标立即成交
   const take = stockPick(c.type, c.lvl, c.qty);
   if (take) {
     let pay = 0, units = 0, same = true;
@@ -917,6 +928,11 @@ function serveCustomer(c) {
     S.pendingGold += pay; earnToday += pay; soldToday += units; S.sold += units;
     SFX.coin();
     coinBurst(c.x, c.y - 40, Math.min(7, 2 + c.lvl + (c.big ? 2 : 0)));
+    // 金币从顾客头顶飞向收银台
+    const fcN = Math.min(5, 1 + Math.floor(pay / 40));
+    for (let i = 0; i < fcN; i++) {
+      flyIcons.push({ key: 'coin', x: c.x + rnd(-10, 10), y: c.y - (c.h || NPC_H) - 8, tx: COIN_PILE.x, ty: COIN_PILE.y - 28, t: -i * 0.05, dur: 0.5 });
+    }
     floatText(c.x, c.y - (c.h || NPC_H) - 6, '+' + pay + ' 金', '#ffe066', 24, 1.0);
     if (!same) floatText(c.x, c.y - (c.h || NPC_H) - 30, '售出 ' + partsTxt.join(' + '), '#c8ffb4', 17, 1.0);
     const wasBrowser = c.state === 'cashwait';
@@ -1197,7 +1213,10 @@ function updateCamp(dt) {
       }
     }
     for (const c of customers) {
-      const f = c.moving ? WALK_SEQ[Math.floor(c.walkDist / ((c.h || NPC_H) * 0.14)) % 4] : 0;
+      // 按移动距离切帧：站(0)→左脚(1)→站(0)→右脚(2)，所有 NPC 统一
+      const stride = Math.max(6, (c.h || NPC_H) * 0.115);
+      const f = c.moving ? WALK_SEQ[Math.floor(c.walkDist / stride) % 4] : 0;
+      c.walkFrame = f;
       if (f !== 0 && f !== c._stepF) {
         pxBurst(c.x + rnd(-5, 5), c.y - 2, ['#d9c7a4', '#bfa87f'], 2, { smin: 8, smax: 28, g: 20, sizeMin: 2, sizeMax: 4, lifeMin: 0.18, lifeMax: 0.32, up: 10 });
       }
@@ -1457,15 +1476,18 @@ function drawCustomer(c, t) {
   } else if (c.state === 'cashwait') {
     frame = 0; mirror = false;
   } else if (c.moving) {
-    frame = WALK_SEQ[Math.floor(c.walkDist / (h * 0.14)) % 4];
+    const stride = Math.max(6, h * 0.115);
+    frame = (c.walkFrame !== undefined && c.moving) ? c.walkFrame : WALK_SEQ[Math.floor(c.walkDist / stride) % 4];
   }
-  const im = NPC_IMG[c.person + frame];
+  const fkeys = NPC_FRAME_KEYS[c.person] || [c.person + '0', c.person + '1', c.person + '2'];
+  const im = NPC_IMG[fkeys[frame]] || NPC_IMG[c.person + frame] || NPC_IMG[fkeys[0]];
   if (im) {
     const dh = h, dw = dh * im.width / im.height;
+    const bob = (frame === 1 || frame === 2) ? -Math.max(2, h * 0.03) : 0; // 迈步时轻微起伏，脚步更明显
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     if (alpha !== 1) ctx.globalAlpha = alpha;
-    ctx.translate(c.x, c.y);
+    ctx.translate(c.x, c.y + bob);
     if (mirror) ctx.scale(-1, 1);
     ctx.drawImage(im, -dw / 2, -dh, dw, dh);
     ctx.restore();
@@ -1497,7 +1519,15 @@ function heroInShop() {
   return hero.x >= 306 && hero.x <= 760 && hero.y >= 440 && hero.y <= 548;
 }
 function drawShopCutaway() {
-  // 正式版不显示任何调试框/交互区框/碰撞框（含店铺周围的白色半透明方框）
+  // 主角在店内时，屋顶区域做轻微半透明木色遮罩（无边框、无白色调试框）
+  if (!heroInShop()) return;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(322, 328, 430, 108); ctx.clip();
+  ctx.fillStyle = 'rgba(78,50,28,0.22)';
+  ctx.fillRect(322, 328, 430, 108);
+  ctx.fillStyle = 'rgba(255,224,160,0.07)';
+  for (let x = 334; x < 752; x += 28) ctx.fillRect(x, 328, 2, 108);
+  ctx.restore();
 }
 function drawCamp() {
   const g = IMG.camp;
@@ -2685,11 +2715,20 @@ function onDown(e) {
     for (const c of customers) {
       if (c.dead) continue;
       const ch = c.h || NPC_H;
-      const hw = Math.max(34, ch * 0.44);
-      const top = c.y - ch - 14, bot = c.y + 20;
-      if (p.x < c.x - hw || p.x > c.x + hw || p.y < top || p.y > bot) continue;
-      const d = Math.hypot(p.x - c.x, p.y - (c.y - ch * 0.5));
-      if (d < bd) { bd = d; best = c; }
+      const servable = c.state === 'queue' || c.state === 'toqueue' || c.state === 'cashwait';
+      let score = 1e9;
+      if (servable) {
+        // 头顶需求图标（气泡）优先命中：点图标立即成交
+        const by = custBubbleTop(c, time) + 21;
+        if (Math.abs(p.x - c.x) <= 42 && Math.abs(p.y - by) <= 44) score = -1000;
+      }
+      if (score > -1000) {
+        const hw = Math.max(34, ch * 0.44);
+        const top = c.y - ch - 14, bot = c.y + 20;
+        if (p.x < c.x - hw || p.x > c.x + hw || p.y < top || p.y > bot) continue;
+        score = Math.hypot(p.x - c.x, p.y - (c.y - ch * 0.5));
+      }
+      if (score < bd) { bd = score; best = c; }
     }
     if (best) {
       if (best.state === 'queue' || best.state === 'toqueue' || best.state === 'cashwait') serveCustomer(best);
