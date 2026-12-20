@@ -380,6 +380,7 @@ const joy = { active: false, id: -1, bx: 150, by: 640, x: 150, y: 640, dx: 0, dy
 
 const HERO_H = 81, HERO_STEP = HERO_H * 0.42;
 const WALK_SEQ = [0, 1, 0, 2];
+const NPC_WALK_SEQ = [0, 1, 2]; // NPC：站立 → 左脚大步 → 右脚大步
 const hero = { x: 470, y: 566, facing: 'down', outfit: 'shop', moving: false, wasMoving: false, walkIdx: 0, walkDist: 0, walkFrame: 0, faceCand: '', faceHold: 0, carry: [] };
 
 /* ============================ DOM 小工具 ============================ */
@@ -1213,9 +1214,9 @@ function updateCamp(dt) {
       }
     }
     for (const c of customers) {
-      // 按移动距离切帧：站(0)→左脚(1)→站(0)→右脚(2)，所有 NPC 统一
-      const stride = Math.max(10, (c.h || NPC_H) * 0.20);
-      const f = c.moving ? WALK_SEQ[Math.floor(c.walkDist / stride) % 4] : 0;
+      // 按移动距离轮换三帧：站(0)→左脚大步(1)→右脚大步(2)，所有 NPC 统一
+      const stride = Math.max(12, (c.h || NPC_H) * 0.24);
+      const f = c.moving ? NPC_WALK_SEQ[Math.floor(c.walkDist / stride) % 3] : 0;
       c.walkFrame = f;
       if (f !== 0 && f !== c._stepF) {
         pxBurst(c.x + rnd(-5, 5), c.y - 2, ['#d9c7a4', '#bfa87f'], 2, { smin: 8, smax: 28, g: 20, sizeMin: 2, sizeMax: 4, lifeMin: 0.18, lifeMax: 0.32, up: 10 });
@@ -1476,21 +1477,17 @@ function drawCustomer(c, t) {
   } else if (c.state === 'cashwait') {
     frame = 0; mirror = false;
   } else if (c.moving) {
-    const stride = Math.max(10, h * 0.20);
-    frame = (c.walkFrame !== undefined && c.moving) ? c.walkFrame : WALK_SEQ[Math.floor(c.walkDist / stride) % 4];
+    const stride = Math.max(12, h * 0.24);
+    frame = (c.walkFrame !== undefined && c.moving) ? c.walkFrame : NPC_WALK_SEQ[Math.floor(c.walkDist / stride) % 3];
   }
   const fkeys = NPC_FRAME_KEYS[c.person] || [c.person + '0', c.person + '1', c.person + '2'];
-  // 优先用带下半身摆腿的迈步帧：站(0) / 左脚(1) / 站(0) / 右脚(2)
-  const stepSet = NPC_STEP[c.person];
-  const im = (stepSet && stepSet[frame]) || NPC_IMG[fkeys[frame]] || NPC_IMG[c.person + frame] || NPC_IMG[fkeys[0]];
+  const im = NPC_IMG[fkeys[frame]] || NPC_IMG[c.person + frame] || NPC_IMG[fkeys[0]];
   if (im) {
     const dh = h, dw = dh * im.width / im.height;
-    const step = (frame === 1 || frame === 2);
-    const bob = step ? -Math.max(3, h * 0.05) * (frame === 1 ? 1 : 0.8) : 0;
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     if (alpha !== 1) ctx.globalAlpha = alpha;
-    ctx.translate(c.x, c.y + bob);
+    ctx.translate(c.x, c.y);
     if (mirror) ctx.scale(-1, 1);
     ctx.drawImage(im, -dw / 2, -dh, dw, dh);
     ctx.restore();
@@ -2859,33 +2856,6 @@ function loop(ts) {
   uiTick(dt);
 }
 
-/* ============================ NPC 迈步帧（下半身摆腿） ============================ */
-const NPC_STEP = {};
-function makeStepImg(im, ang) {
-  // 以髋部为轴转动下半身，脚掌明显前后迈开；上半身保持正直
-  const pad = Math.ceil(im.height * 0.12);
-  const w = im.width + pad * 2, h = im.height, hip = Math.round(h * 0.60);
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const x = c.getContext('2d');
-  x.imageSmoothingEnabled = false;
-  x.drawImage(im, 0, 0, im.width, hip, pad, 0, im.width, hip);
-  x.save();
-  x.beginPath(); x.rect(0, hip - 1, w, h - hip + 1); x.clip();
-  x.translate(pad + im.width / 2, hip); x.rotate(ang); x.translate(-(pad + im.width / 2), -hip);
-  x.drawImage(im, pad, 0);
-  x.restore();
-  return c;
-}
-function buildNpcStepFrames() {
-  for (const name in NPC_FRAME_KEYS) {
-    const fk = NPC_FRAME_KEYS[name];
-    const base = NPC_IMG[fk[0]], f1 = NPC_IMG[fk[1]], f2 = NPC_IMG[fk[2]];
-    if (!base || !f1 || !f2) continue;
-    // 第1帧：后脚蹬地（下半身略后摆）；第2帧：前脚跨出（下半身略前摆）
-    NPC_STEP[name] = [base, makeStepImg(f1, 0.17), makeStepImg(f2, -0.17)];
-  }
-}
-
 /* ============================ 启动 ============================ */
 async function boot() {
   const jobs = [];
@@ -2902,7 +2872,6 @@ async function boot() {
   if (A.crates) for (const k in A.crates) jobs.push(loadImg(A.crates[k]).then(im => { CRATE[k] = toneImg(im); }));
   if (A.bosses) for (const k in A.bosses) jobs.push(loadImg(A.bosses[k]).then(im => { BOSS[k] = toneImg(im); }));
   await Promise.all(jobs);
-  buildNpcStepFrames();
   for (const k in A.sheets) {
     const im = IMG['sheet_' + k]; if (!im) continue;
     const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
