@@ -809,9 +809,9 @@ const BLOCKERS = [
   { x: 700, y: 242, w: 44, h: 36 },       // 院口水桶石
   { x: 300, y: 206, w: 44, h: 46 },       // 枯树树干
   { x: 318, y: 326, w: 436, h: 104 },     // 店铺屋顶/后墙货架（底部到 y=440，留出柜台后通道）
-  { x: 346, y: 508, w: 96, h: 22 },       // 柜台前沿左段（入口左缘约 x=452）
-  { x: 562, y: 508, w: 48, h: 22 },       // 柜台前沿右段（入口右缘约 x=552，入口净宽约 100px）
-  { x: 626, y: 482, w: 58, h: 26 },       // 收银台（上方留 36px 通道）
+  { x: 342, y: 508, w: 100, h: 22 },      // 柜台前沿左段（入口左缘约 x=452）
+  // 右侧柜台前沿不设阻挡：货架与收银台之间整段敞开可走入
+  { x: 640, y: 488, w: 44, h: 24 },       // 收银台桌体（与货架之间留出通道）
   { x: 862, y: 290, w: 162, h: 196 }      // 右侧小屋
 ];
 function hitBlock(x, y) {
@@ -1429,7 +1429,7 @@ function updateCamp(dt) {
     }
     for (const c of customers) {
       // 按移动距离切帧：站(0)→左脚(1)→站(0)→右脚(2)，所有 NPC 统一
-      const stride = Math.max(6, (c.h || NPC_H) * 0.115);
+      const stride = Math.max(10, (c.h || NPC_H) * 0.20);
       const f = c.moving ? WALK_SEQ[Math.floor(c.walkDist / stride) % 4] : 0;
       c.walkFrame = f;
       if (f !== 0 && f !== c._stepF) {
@@ -1691,14 +1691,17 @@ function drawCustomer(c, t) {
   } else if (c.state === 'cashwait') {
     frame = 0; mirror = false;
   } else if (c.moving) {
-    const stride = Math.max(6, h * 0.115);
+    const stride = Math.max(10, h * 0.20);
     frame = (c.walkFrame !== undefined && c.moving) ? c.walkFrame : WALK_SEQ[Math.floor(c.walkDist / stride) % 4];
   }
   const fkeys = NPC_FRAME_KEYS[c.person] || [c.person + '0', c.person + '1', c.person + '2'];
-  const im = NPC_IMG[fkeys[frame]] || NPC_IMG[c.person + frame] || NPC_IMG[fkeys[0]];
+  // 优先用带下半身摆腿的迈步帧：站(0) / 左脚(1) / 站(0) / 右脚(2)
+  const stepSet = NPC_STEP[c.person];
+  const im = (stepSet && stepSet[frame]) || NPC_IMG[fkeys[frame]] || NPC_IMG[c.person + frame] || NPC_IMG[fkeys[0]];
   if (im) {
     const dh = h, dw = dh * im.width / im.height;
-    const bob = (frame === 1 || frame === 2) ? -Math.max(2, h * 0.03) : 0; // 迈步时轻微起伏，脚步更明显
+    const step = (frame === 1 || frame === 2);
+    const bob = step ? -Math.max(3, h * 0.05) * (frame === 1 ? 1 : 0.8) : 0;
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     if (alpha !== 1) ctx.globalAlpha = alpha;
@@ -3071,6 +3074,33 @@ function loop(ts) {
   uiTick(dt);
 }
 
+/* ============================ NPC 迈步帧（下半身摆腿） ============================ */
+const NPC_STEP = {};
+function makeStepImg(im, ang) {
+  // 以髋部为轴转动下半身，脚掌明显前后迈开；上半身保持正直
+  const pad = Math.ceil(im.height * 0.12);
+  const w = im.width + pad * 2, h = im.height, hip = Math.round(h * 0.60);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  x.drawImage(im, 0, 0, im.width, hip, pad, 0, im.width, hip);
+  x.save();
+  x.beginPath(); x.rect(0, hip - 1, w, h - hip + 1); x.clip();
+  x.translate(pad + im.width / 2, hip); x.rotate(ang); x.translate(-(pad + im.width / 2), -hip);
+  x.drawImage(im, pad, 0);
+  x.restore();
+  return c;
+}
+function buildNpcStepFrames() {
+  for (const name in NPC_FRAME_KEYS) {
+    const fk = NPC_FRAME_KEYS[name];
+    const base = NPC_IMG[fk[0]], f1 = NPC_IMG[fk[1]], f2 = NPC_IMG[fk[2]];
+    if (!base || !f1 || !f2) continue;
+    // 第1帧：后脚蹬地（下半身略后摆）；第2帧：前脚跨出（下半身略前摆）
+    NPC_STEP[name] = [base, makeStepImg(f1, 0.17), makeStepImg(f2, -0.17)];
+  }
+}
+
 /* ============================ 启动 ============================ */
 async function boot() {
   const jobs = [];
@@ -3087,6 +3117,7 @@ async function boot() {
   if (A.crates) for (const k in A.crates) jobs.push(loadImg(A.crates[k]).then(im => { CRATE[k] = toneImg(im); }));
   if (A.bosses) for (const k in A.bosses) jobs.push(loadImg(A.bosses[k]).then(im => { BOSS[k] = toneImg(im); }));
   await Promise.all(jobs);
+  buildNpcStepFrames();
   for (const k in A.sheets) {
     const im = IMG['sheet_' + k]; if (!im) continue;
     const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
