@@ -1910,6 +1910,57 @@ function enterCave() {
   openFloorModal();
 }
 
+function openFloorModal() {
+  openModal('floor', '进山洞 · 选择层数');
+  const body = $('modalBody'); body.innerHTML = '';
+  const sub = document.createElement('div'); sub.className = 'msub';
+  sub.textContent = '累计卖出 ' + S.sold + ' 件 · 累计击杀 ' + S.kills + ' · 天赋点 ' + S.tp + ' · 今日进洞 ' + caveRunsUsed() + '/' + caveLimit();
+  body.appendChild(sub);
+  const list = document.createElement('div'); list.className = 'floorList';
+  FLOORS.forEach(f => {
+    const biz = floorBizUnlocked(f.id);
+    const tl = floorTalentLock(f.id);
+    const ok = biz && !tl;
+    const row = document.createElement('div'); row.className = 'floorRow' + (ok ? '' : ' locked');
+    const info = document.createElement('div'); info.className = 'floorInfo';
+    const nm = document.createElement('div'); nm.className = 'floorName';
+    nm.textContent = f.id + ' 层 · ' + f.name + (f.boss ? '（Boss：' + f.boss.name + '）' : '');
+    const ds = document.createElement('div'); ds.className = 'floorDesc'; ds.textContent = f.desc + ' · 5 波';
+    info.appendChild(nm); info.appendChild(ds);
+    if (!ok) {
+      const lk = document.createElement('div'); lk.className = 'floorLock';
+      const reasons = [];
+      if (!biz) {
+        const u = UNLOCK_DEFS.find(x => x.id === (f.id === 2 ? 'floor2' : 'floor3'));
+        reasons.push('经营条件：' + u.need + '（当前卖出 ' + S.sold + ' / 第 ' + S.day + ' 天）');
+      }
+      if (tl) reasons.push('天赋条件：需点亮「' + tl + '」');
+      lk.textContent = reasons.join('；');
+      info.appendChild(lk);
+    }
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'floorBtn';
+    btn.textContent = ok ? '进入' : '未解锁';
+    btn.disabled = !ok;
+    btn.addEventListener('click', () => beginDive(f.id));
+    row.appendChild(info); row.appendChild(btn);
+    list.appendChild(row);
+  });
+  body.appendChild(list);
+  $('modalFoot').innerHTML = '';
+  $('modalFoot').appendChild(bigBtn('再准备一下', closeModal));
+}
+function beginDive(floor) {
+  closeModal();
+  if (ST.forge.busy) { toast('还在锻造中，等做完再进山洞'); return; }
+  if (caveLeft() <= 0) { toast('今天的进洞次数用完了，明天再来吧'); SFX.deny(); return; }
+  S.caveRuns = caveRunsUsed() + 1; S.caveRunsDay = S.day;
+  save(); refreshHud();
+  hero.x = 150; hero.y = 180; hero.facing = 'down'; hero.moving = false; hero.wasMoving = false;
+  hero.walkFrame = 0; hero.walkIdx = 0; hero.walkDist = 0;
+  changing = { t: 0, dur: 0.85, floor };
+  hideAct();
+  SFX.change();
+}
 function startCave(floor) {
   if (scene === 'cave') return;
   if (modalKind) return;
