@@ -91,6 +91,8 @@ const SFX = {
   openBell() { [880, 1175, 1568, 1976].forEach((f, i) => tone(f, f, 0.22, 'triangle', 0.07, i * 0.085)); noiseBurst(0.1, 0.025, 3400, 0.01); },
   closeBell() { [1175, 880, 660, 494].forEach((f, i) => tone(f, f, 0.18, 'triangle', 0.06, i * 0.09)); noiseBurst(0.14, 0.035, 600, 0.08); },
   craftDone() { tone(520, 760, 0.08, 'square', 0.04); tone(1040, 1560, 0.12, 'triangle', 0.06, 0.05); noiseBurst(0.06, 0.05, 1800, 0.02); },
+  hammer() { noiseBurst(0.035, 0.06, 5400); tone(1950, 1480, 0.07, 'triangle', 0.05); tone(2900, 2400, 0.12, 'sine', 0.032, 0.008); tone(175, 92, 0.055, 'square', 0.032); },
+  rare() { [1046, 1318, 1568, 2093, 2637, 3136].forEach((f, i) => tone(f, f, 0.12, 'triangle', 0.055, i * 0.055)); noiseBurst(0.36, 0.03, 4400, 0.02); },
   cheer() {
     [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, f, 0.16, 'triangle', 0.075, i * 0.085));
     [784, 1046, 1318].forEach((f, i) => tone(f * 1.5, f * 1.5, 0.13, 'square', 0.032, 0.36 + i * 0.09));
@@ -115,8 +117,8 @@ const BGM_TRACKS = {
   },
   open: {
     bpm: 132, leadType: 'square', leadVol: 0.03, bassType: 'triangle', bassVol: 0.07, perc: 'busy',
-    lead: [76,79,84,79, 76,79,84,0, 74,77,81,77, 74,77,81,0, 76,79,84,86, 84,79,76,0, 74,76,79,81, 79,0,0,0],
-    bass: [48,0,55,0, 48,0,55,0, 53,0,60,0, 53,0,60,0, 48,0,55,0, 52,0,59,0, 53,0,60,0, 55,0,55,0]
+    lead: [74,76,79,81, 83,81,79,0, 74,76,79,81, 86,83,81,0, 83,81,79,76, 74,76,79,0, 81,79,76,74, 76,0,0,0],
+    bass: [50,0,57,0, 50,0,57,0, 50,0,57,0, 52,0,59,0, 50,0,57,0, 55,0,59,0, 52,0,59,0, 57,0,57,0]
   },
   cave: {
     bpm: 76, leadType: 'sawtooth', leadVol: 0.022, bassType: 'triangle', bassVol: 0.09, perc: 'none',
@@ -326,7 +328,8 @@ const UPG = [
   { id: 'craft', name: '锻造速度', base: 53, inc: 1.55, max: 6 },
   { id: 'pat', name: '顾客耐心', base: 45, inc: 1.5, max: 8 }
 ];
-function zeroProd() { const o = {}; RECIPES.forEach(r => o[r.id] = [0, 0, 0]); return o; }
+const RARE_LV = 4, RARE_CHANCE = 0.16; // 极品：第4档，卖价翻倍
+function zeroProd() { const o = {}; RECIPES.forEach(r => o[r.id] = [0, 0, 0, 0]); return o; }
 function defaultState() {
   return {
     gold: 0, day: 1,
@@ -351,7 +354,7 @@ function loadState() {
     for (const r of RECIPES) {
       for (const field of ['prod', 'pile']) {
         const a = s[field] && s[field][r.id];
-        if (Array.isArray(a)) for (let i = 0; i < 3; i++) d[field][r.id][i] = Math.max(0, a[i] | 0);
+        if (Array.isArray(a)) for (let i = 0; i < 4; i++) d[field][r.id][i] = Math.max(0, a[i] | 0);
       }
     }
     for (const k in d.up) d.up[k] = Math.max(0, (s.up && s.up[k]) | 0);
@@ -381,9 +384,10 @@ function totalProd() { let n = 0; for (const t in S.prod) for (const c of S.prod
 const shelfCap = () => [0, 12, 18, 24, 36][Math.min(4, Math.max(1, S.shopLv || 1))];
 function shelfEntries() {
   const list = [];
-  for (const r of RECIPES) for (let l = 1; l <= 3; l++) if (cnt(r.id, l) > 0) list.push({ type: r.id, lvl: l, n: cnt(r.id, l) });
+  for (const r of RECIPES) for (let l = 1; l <= 4; l++) if (cnt(r.id, l) > 0) list.push({ type: r.id, lvl: l, n: cnt(r.id, l) });
   return list;
 }
+function shelfPerfectCount() { let n = 0; for (const r of RECIPES) n += cnt(r.id, 4); return n; }
 function shelfUsed() { return shelfEntries().length; }
 const pileCnt = (t, l) => (S.pile[t] && S.pile[t][l - 1]) || 0;
 function stationPileTotal(st) { let n = 0; for (const r of RECIPES) if (r.st === st) for (const c of S.pile[r.id]) n += c; return n; }
@@ -428,6 +432,7 @@ const light = { cur: 0, target: 0 };
 const ST = { forge: { busy: null } };
 const bounceT = {};
 let floaters = [], parts = [], coinsFx = [], flyIcons = [], shelfFx = [];
+let forgeSparks = [], forgeFlash = 0, rareFx = null;
 const MAX_PARTS = 140, MAX_FLOATERS = 24, MAX_COINS_FX = 36, MAX_FLY_ICONS = 36, MAX_SHELF_FX = 10, MAX_SHOTS = 28, MAX_FIREBALLS = 16, MAX_COIN_RAIN = 30;
 function capPush(arr, item, max) { if (arr.length >= max) arr.splice(0, arr.length - max + 1); arr.push(item); }
 const keys = { left: false, right: false, up: false, down: false };
@@ -442,7 +447,7 @@ const MAX_CUSTOMERS_ONSCREEN = 5; // 同屏NPC顾客上限5
 const NPC_WALK_SEQ = [0, 1, 0, 2]; // NPC：站立→左脚→站立→右脚；停下回0
 const NPC_BACK_KEYS = { blue: 'blueBack', pink: 'pinkBack', green: 'greenBack', samurai: 'samuraiBack', ronin: 'roninBack', farmer: 'farmerBack', monk: 'monkBack' };
 const NPC_STRIDE_K = 0.30; // 步幅适中：每移动约 0.30×身高切一帧
-const hero = { x: 470, y: 566, facing: 'down', outfit: 'shop', moving: false, wasMoving: false, walkIdx: 0, walkDist: 0, walkFrame: 0, faceCand: '', faceHold: 0, carry: [] };
+const hero = { x: 470, y: 566, facing: 'down', outfit: 'shop', moving: false, wasMoving: false, walkIdx: 0, walkDist: 0, walkFrame: 0, faceCand: '', faceHold: 0, carry: [], jumpT: 0 };
 
 /* ============================ DOM 小工具 ============================ */
 function iconCvs(key, cssPx) {
@@ -567,6 +572,13 @@ function updateFx(dt) {
   for (const k in bounceT) if (bounceT[k] > 0) bounceT[k] = Math.max(0, bounceT[k] - dt);
   for (const s of shelfFx) s.t += dt;
   shelfFx = shelfFx.filter(s => s.t < 0.75);
+  for (const p of forgeSparks) {
+    p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt; p.vx *= Math.pow(0.03, dt);
+    if (p.y > 170 && p.vy > 0) { p.y = 170; p.vy *= -0.34; p.vx *= 0.55; p.max = Math.min(p.max, p.t + 0.15); }
+  }
+  forgeSparks = forgeSparks.filter(p => p.t < p.max);
+  if (forgeFlash > 0) forgeFlash = Math.max(0, forgeFlash - dt);
+  if (rareFx) { rareFx.t += dt; if (rareFx.t > 1.15) rareFx = null; }
 }
 function drawFx() {
   for (const c of coinsFx) {
@@ -824,7 +836,7 @@ function tryCraft(id) {
     toast('材料不够：' + miss.join('、')); SFX.deny(); return;
   }
   for (const m in r.cost) S.mats[m] -= r.cost[m];
-  st.busy = { id, t: 0, dur: r.time * Math.pow(0.82, S.up.craft) };
+  st.busy = { id, t: 0, dur: r.time * 1.22 * Math.pow(0.82, S.up.craft), hitT: 0.24 };
   SFX.craft(); save(); refreshRecipe(); refreshHud();
   floatText(540, 88, '锻造中…', '#ffe9a8', 20, 0.7);
 }
@@ -834,6 +846,13 @@ function addPile(type, lvl) {
 }
 function pushShelf(type, lvl) {
   S.prod[type][lvl - 1]++;
+  if (lvl === RARE_LV) {
+    SFX.shelf(); bounceT[type] = 0.5;
+    const cx = SHELF_X[SHELF_TYPES.indexOf(type) % 5];
+    floatText(cx, 356, '极品' + RMAP[type].name + '上架！', '#ffe066', 21, 1.1);
+    capPush(shelfFx, { type, t: 0, rare: true }, MAX_SHELF_FX);
+    return 0;
+  }
   let cur = lvl, chain = 0;
   while (cur < 3 && cnt(type, cur) >= 3) {
     if (cur === 1 && !isUnlocked('merge2')) break;
@@ -854,7 +873,7 @@ function pileEntries(st) {
   const list = [];
   for (const r of RECIPES) {
     if (r.st !== st) continue;
-    for (let l = 3; l >= 1; l--) {
+    for (let l = 4; l >= 1; l--) {
       const n = S.pile[r.id][l - 1];
       for (let i = 0; i < n; i++) list.push({ type: r.id, lvl: l });
     }
@@ -865,7 +884,7 @@ function stationPileKeys(st) {
   const keys = [];
   for (const r of RECIPES) {
     if (r.st !== st) continue;
-    for (let l = 3; l >= 1; l--) {
+    for (let l = 4; l >= 1; l--) {
       if (S.pile[r.id][l - 1] > 0) keys.push(RMAP[r.id].icon);
     }
   }
@@ -982,7 +1001,8 @@ function reindexSlots() {
 function stopChance() {
   const fill = clamp(shelfUsed() / Math.max(1, shelfCap()), 0, 1);
   const unl = clamp((unlockedRecipes().length / RECIPES.length - 0.2) / 0.8, 0, 1);
-  return clamp(0.30 + 0.25 * fill + 0.15 * unl, 0.30, 0.70);
+  const rareB = shelfPerfectCount() > 0 ? 0.12 : 0; // 极品上架发光，吸引更多顾客进店
+  return clamp(0.30 + 0.25 * fill + 0.15 * unl + rareB, 0.30, 0.82);
 }
 function spawnWalker() {
   // 同屏 NPC 顾客上限 5（街上来往+排队+店内+离店全部计入）
@@ -1029,7 +1049,7 @@ function coinBurst(x, y, n) {
 }
 function stockPick(type, wantLvl, qty) {
   const order = [];
-  for (let l = wantLvl; l <= 3; l++) order.push(l);
+  for (let l = wantLvl; l <= 4; l++) order.push(l);
   for (let l = wantLvl - 1; l >= 1; l--) order.push(l);
   const take = []; let need = qty;
   for (const l of order) {
@@ -1059,14 +1079,15 @@ function serveCustomer(c) {
     const partsTxt = [];
     for (const t of take) {
       S.prod[c.type][t.lvl - 1] -= t.n;
-      const unit = Math.round(RMAP[c.type].price * Math.pow(2, t.lvl - 1) * (1 + 0.15 * (S.day - 1)) * (c.big ? 1.2 : 1));
+      const baseMul = t.lvl === RARE_LV ? 2 : Math.pow(2, t.lvl - 1);
+      const unit = Math.round(RMAP[c.type].price * baseMul * (1 + 0.15 * (S.day - 1)) * (c.big ? 1.2 : 1));
       pay += unit * t.n; units += t.n;
       if (t.lvl !== c.lvl) same = false;
-      partsTxt.push(t.lvl + '级×' + t.n);
+      partsTxt.push((t.lvl === RARE_LV ? '极品' : t.lvl + '级') + '×' + t.n);
     }
     S.pendingGold += pay; earnToday += pay; soldToday += units; S.sold += units;
     SFX.coin();
-    coinBurst(c.x, c.y - 40, Math.min(7, 2 + c.lvl + (c.big ? 2 : 0)));
+    coinBurst(c.x, c.y - 40, Math.min(8, 2 + c.lvl + (c.big ? 2 : 0) + (take.some(t => t.lvl === RARE_LV) ? 2 : 0)));
     // 金币从顾客头顶飞向收银台
     const fcN = Math.min(5, 1 + Math.floor(pay / 40));
     for (let i = 0; i < fcN; i++) {
@@ -1157,10 +1178,10 @@ function deliverComm(idx) {
   const cm = ensureComm();
   const o = cm.list[idx]; if (!o || o.done) return;
   const r = RMAP[o.type];
-  const have = cnt(o.type, 1) + cnt(o.type, 2) + cnt(o.type, 3);
+  const have = cnt(o.type, 1) + cnt(o.type, 2) + cnt(o.type, 3) + cnt(o.type, 4);
   if (have < o.qty) { toast('货架上的' + r.name + '不够'); SFX.deny(); return; }
   let need = o.qty;
-  for (let l = 1; l <= 3 && need > 0; l++) {
+  for (let l = 1; l <= 4 && need > 0; l++) {
     const take = Math.min(need, S.prod[o.type][l - 1]);
     if (take > 0) { S.prod[o.type][l - 1] -= take; need -= take; }
   }
@@ -1291,6 +1312,7 @@ function updateAct() {
 let streetSpawnT = 1.2;
 function updateCamp(dt) {
   updateShopFx(dt);
+  if (hero.jumpT > 0) hero.jumpT = Math.max(0, hero.jumpT - dt);
   if (shelfToastT > 0) shelfToastT -= dt;
   if (changing) {
     changing.t += dt;
@@ -1325,13 +1347,29 @@ function updateCamp(dt) {
     const st = ST.forge;
     if (st.busy) {
       st.busy.t += dt;
+      st.busy.hitT -= dt;
+      if (st.busy.hitT <= 0 && st.busy.t < st.busy.dur - 0.05) {
+        st.busy.hitT = 0.42 * Math.pow(0.9, S.up.craft);
+        forgeStrike();
+      }
       if (st.busy.t >= st.busy.dur) {
         const id = st.busy.id; st.busy = null;
+        const rare = Math.random() < RARE_CHANCE;
         SFX.craftDone();
-        floatText(540, 88, '做好啦：' + RMAP[id].name, '#c8ffb4', 22, 1.0);
-        burst(540, 150, ['#ffb347', '#ff7a3a', '#ffe066'], 12);
-        addPile(id, 1);
-        refreshHud();
+        if (rare) {
+          addPile(id, RARE_LV);
+          SFX.cheer(); SFX.rare();
+          hero.jumpT = 1.15;
+          rareFx = { t: 0 };
+          burst(653, 148, ['#fff6c0', '#ffe066', '#ffb347'], 24);
+          floatText(653, 100, '极品！' + RMAP[id].name, '#ffe066', 27, 1.6);
+          floatText(653, 126, '卖价翻倍 ×2', '#fff2b0', 20, 1.5);
+        } else {
+          addPile(id, 1);
+          floatText(653, 92, '做好啦：' + RMAP[id].name, '#c8ffb4', 22, 1.0);
+          burst(653, 150, ['#ffb347', '#ff7a3a', '#ffe066'], 12);
+        }
+        save(); refreshHud();
       }
     }
   }
@@ -1541,8 +1579,32 @@ function drawShelfStock() {
       const b = bounceT[e.type] || 0;
       let sc = 1, dy = 0;
       if (b > 0) { const k = Math.abs(Math.sin(b * Math.PI * 2)); sc = 1 + 0.22 * k; dy = -5 * k; }
+      if (e.lvl === RARE_LV) {
+        const gl = 0.62 + 0.38 * Math.sin(time * 5 + j * 1.7 + gi);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        const gr2 = size * 1.35;
+        const rg = ctx.createRadialGradient(px, py + dy, 2, px, py + dy, gr2);
+        rg.addColorStop(0, 'rgba(255,232,130,' + (0.78 * gl) + ')');
+        rg.addColorStop(0.5, 'rgba(255,176,44,' + (0.42 * gl) + ')');
+        rg.addColorStop(1, 'rgba(255,140,20,0)');
+        ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(px, py + dy, gr2, 0, TAU); ctx.fill();
+        ctx.restore();
+      }
       icon(RMAP[e.type].icon, px, py + dy, size * sc);
-      if (e.lvl > 1) {
+      if (e.lvl === RARE_LV) {
+        for (let s2 = 0; s2 < 3; s2++) {
+          const a = time * 2.3 + s2 * TAU / 3 + j * 1.4 + gi;
+          const sx = px + Math.cos(a) * size * 0.72, sy = py + dy + Math.sin(a) * size * 0.70;
+          ctx.save(); ctx.globalAlpha = 0.6 + 0.4 * Math.sin(time * 9 + s2 * 2 + j);
+          ctx.fillStyle = s2 === 0 ? '#fffbe0' : '#ffe066';
+          ctx.beginPath(); ctx.arc(sx, sy, 1.9 + (s2 === 0 ? 0.7 : 0), 0, TAU); ctx.fill();
+          ctx.restore();
+        }
+        const bx = px + size * 0.40, by = py + dy - size * 0.40;
+        ctx.beginPath(); ctx.arc(bx, by, 9, 0, TAU); ctx.fillStyle = '#ffd24d'; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = '#7a3a08'; ctx.stroke();
+        txt('极', bx, by + 1, 11, '#5a2604', 'center', null);
+      } else if (e.lvl > 1) {
         const bx = px + size * 0.36, by = py + dy - size * 0.36;
         ctx.beginPath(); ctx.arc(bx, by, 6.5, 0, TAU);
         ctx.fillStyle = e.lvl === 2 ? '#c9d8e6' : '#ffd24d'; ctx.fill();
@@ -1558,8 +1620,9 @@ function drawShelfStock() {
   for (const s of shelfFx) {
     const r = 12 + s.t * 70;
     ctx.save(); ctx.globalAlpha = Math.max(0, 1 - s.t / 0.75);
-    ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 4;
+    ctx.strokeStyle = s.rare ? '#ffd24d' : '#ffe066'; ctx.lineWidth = s.rare ? 5 : 4;
     ctx.beginPath(); ctx.arc(SHELF_X[SHELF_TYPES.indexOf(s.type) % 5], SHELF_BASE_Y - 34, r, 0, TAU); ctx.stroke();
+    if (s.rare) { ctx.globalAlpha *= 0.6; ctx.strokeStyle = '#fff6c0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(SHELF_X[SHELF_TYPES.indexOf(s.type) % 5], SHELF_BASE_Y - 34, r * 0.62, 0, TAU); ctx.stroke(); }
     ctx.restore();
   }
 }
@@ -1593,12 +1656,16 @@ function drawCoinCash() {
 function drawCraftBars() {
   const st = ST.forge; if (!st.busy) return;
   const r = RMAP[st.busy.id]; const pct = clamp(st.busy.t / st.busy.dur, 0, 1);
-  const cx = 540, cy = 42;
-  rr(cx - 58, cy - 24, 116, 48, 14); ctx.fillStyle = 'rgba(30,18,10,.88)'; ctx.fill();
-  ctx.lineWidth = 3; ctx.strokeStyle = '#ffd98a'; ctx.stroke();
-  icon(r.icon, cx - 34, cy, 28);
-  rr(cx - 14, cy - 7, 62, 13, 6); ctx.fillStyle = '#3a2414'; ctx.fill();
-  rr(cx - 14, cy - 7, Math.max(8, 62 * pct), 13, 6); ctx.fillStyle = '#ffd95e'; ctx.fill();
+  const cx = 653, cy = 122, bw = 64, bh = 9;
+  // 铁砧正上方的小绿条：短一点、位置靠上
+  rr(cx - bw / 2 - 2, cy - bh / 2 - 2, bw + 4, bh + 4, 6); ctx.fillStyle = 'rgba(24,14,8,.82)'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = '#3b2412'; ctx.stroke();
+  const fw = Math.max(4, bw * pct);
+  rr(cx - bw / 2, cy - bh / 2, fw, bh, 4); ctx.fillStyle = '#7ee06a'; ctx.fill();
+  rr(cx - bw / 2 + 1, cy - bh / 2 + 1, Math.max(2, fw - 2), 3, 2); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fill();
+  const hx = cx - bw / 2 + fw;
+  ctx.fillStyle = '#eaffe0'; ctx.beginPath(); ctx.arc(hx - 1, cy, 2.8, 0, TAU); ctx.fill();
+  icon(r.icon, cx - bw / 2 - 15, cy, 15);
 }
 function custBubbleTop(c, t) {
   return c.y - (c.h || NPC_H) - 38 + Math.sin(t * 3 + c.seed) * 1.5;
@@ -1760,6 +1827,21 @@ function drawCampHero(t) {
     return;
   }
   const carry = hero.carry.length > 0 && hero.outfit === 'shop';
+  if (hero.jumpT > 0) {
+    // 做出极品：主角高兴地连跳两下，身边飘音符和金星
+    const k = clamp(1 - hero.jumpT / 1.15, 0, 1);
+    const hop = Math.abs(Math.sin(k * Math.PI * 2)) * 30;
+    ctx.save();
+    for (let i = 0; i < 6; i++) {
+      const a = k * 7 + i * 1.05;
+      const sx = hero.x + Math.cos(a) * (30 + i * 3), sy = hero.y - 86 - hop - Math.abs(Math.sin(a)) * 18 - i * 3;
+      ctx.globalAlpha = Math.max(0, 1 - k);
+      txt(i % 2 ? '♪' : '✦', sx, sy, i % 2 ? 20 : 17, i % 2 ? '#fff2b0' : '#ffe066', 'center', 'rgba(60,30,8,.88)');
+    }
+    ctx.restore();
+    drawHeroEntity(hero.x, hero.y - hop, hero.facing, hero.outfit, 0, false, t, { carry, carryCount: hero.carry.length });
+    return;
+  }
   drawHeroEntity(hero.x, hero.y, hero.facing, hero.outfit, hero.walkFrame, hero.moving, t, { carry, carryCount: hero.carry.length });
 }
 function heroInShop() {
@@ -1777,6 +1859,71 @@ function drawShopCutaway() {
   ctx.fillStyle = 'rgba(255,224,160,0.07)';
   for (let x = c[0] + 12; x < c[0] + c[2]; x += 28) ctx.fillRect(x, c[1], 2, c[3]);
   ctx.restore();
+}
+function forgeStrike() {
+  SFX.hammer();
+  forgeFlash = 0.13;
+  const n = 9 + Math.floor(Math.random() * 4);
+  for (let i = 0; i < n; i++) {
+    const ang = -Math.PI / 2 + rnd(-1.45, 1.45);
+    const sp = rnd(95, 250);
+    forgeSparks.push({
+      x: 655 + rnd(-9, 9), y: 150 + rnd(-3, 2),
+      vx: Math.cos(ang) * sp + rnd(-30, 30), vy: Math.sin(ang) * sp - 20,
+      g: 660, t: 0, max: rnd(0.28, 0.55), size: rnd(1.3, 2.5), hot: Math.random()
+    });
+  }
+  for (let i = 0; i < 3; i++) forgeSparks.push({ x: 655 + rnd(-12, 12), y: 150, vx: rnd(-36, 36), vy: rnd(-100, -40), g: 110, t: 0, max: rnd(0.45, 0.85), size: rnd(1.0, 1.8), hot: 0.1 });
+  if (forgeSparks.length > 90) forgeSparks.splice(0, forgeSparks.length - 90);
+}
+function drawForgeFx() {
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (const p of forgeSparks) {
+    const k = clamp(p.t / p.max, 0, 1), life = 1 - k;
+    const sp = Math.hypot(p.vx, p.vy);
+    const tl = Math.min(0.07, 0.02 + sp * 0.00019); // 拖尾长度跟速度走
+    const tx = p.x - p.vx * tl, ty = p.y - p.vy * tl;
+    const tailA = Math.pow(life, 1.0) * 0.88;
+    const grad = ctx.createLinearGradient(p.x, p.y, tx, ty);
+    grad.addColorStop(0, 'rgba(255,' + Math.round(190 + 50 * p.hot) + ',' + Math.round(80 + 90 * p.hot) + ',' + tailA + ')');
+    grad.addColorStop(0.45, 'rgba(255,' + Math.round(130 + 40 * p.hot) + ',32,' + (tailA * 0.6) + ')');
+    grad.addColorStop(1, 'rgba(190,52,8,0)');
+    ctx.strokeStyle = grad; ctx.lineWidth = Math.max(0.8, p.size * (0.5 + 0.6 * life));
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.globalAlpha = Math.min(1, life * 1.7);
+    ctx.fillStyle = k < 0.18 ? '#fff6c8' : (k < 0.5 ? '#ffd24d' : '#ff8a2a');
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.5 + 0.5 * life), 0, TAU); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+  if (forgeFlash > 0) {
+    const a = forgeFlash / 0.13;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const rg = ctx.createRadialGradient(653, 149, 0, 653, 149, 40);
+    rg.addColorStop(0, 'rgba(255,240,190,' + (0.62 * a) + ')');
+    rg.addColorStop(0.45, 'rgba(255,160,50,' + (0.34 * a) + ')');
+    rg.addColorStop(1, 'rgba(255,120,30,0)');
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(653, 149, 40, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+  if (rareFx) {
+    const k = rareFx.t / 1.15;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = Math.max(0, 1 - k) * 0.95;
+    ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 5 * (1 - k * 0.6);
+    ctx.beginPath(); ctx.arc(653, 148, 14 + 74 * k, 0, TAU); ctx.stroke();
+    ctx.globalAlpha *= 0.7; ctx.strokeStyle = '#fff6c0'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(653, 148, 8 + 46 * k, 0, TAU); ctx.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = k * 5 + i * TAU / 8;
+      const rr2 = 20 + 60 * k;
+      ctx.globalAlpha = Math.max(0, 1 - k);
+      ctx.fillStyle = i % 2 ? '#fff6c0' : '#ffd24d';
+      ctx.beginPath(); ctx.arc(653 + Math.cos(a) * rr2, 148 + Math.sin(a) * rr2 * 0.62, 3.2 * (1 - k * 0.5), 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
 }
 function drawCamp() {
   if (campBgCv) ctx.drawImage(campBgCv, 0, 0);
@@ -1804,6 +1951,7 @@ function drawCamp() {
   acts.sort((a, b) => a.y - b.y);
   for (const a of acts) a.fn();
   drawFx();
+  drawForgeFx();
   drawFlyIcons();
   drawShopFxFront();
   drawJoystick(false);
@@ -3201,8 +3349,8 @@ function refreshRecipe() {
       el.have.textContent = '—';
     } else {
       el.cost.textContent = '材料：' + parts.join('  ');
-      el.price.textContent = '1级卖 ' + r.price + ' 金（2级×2，3级×4）';
-      el.have.textContent = '货架 ' + cnt(r.id, 1) + '·' + cnt(r.id, 2) + '·' + cnt(r.id, 3) + ' · 成品箱 ' + (S.pile[r.id][0] + S.pile[r.id][1] + S.pile[r.id][2]);
+      el.price.textContent = '1级卖 ' + r.price + ' 金 · 2级×2 · 3级×4 · 极品×2';
+      el.have.textContent = '货架 ' + cnt(r.id, 1) + '·' + cnt(r.id, 2) + '·' + cnt(r.id, 3) + '·极' + cnt(r.id, 4) + ' · 成品箱 ' + (S.pile[r.id][0] + S.pile[r.id][1] + S.pile[r.id][2] + S.pile[r.id][3]);
     }
     const ok = !locked && canAffordRecipe(r) && !ST[r.st].busy;
     el.b.classList.toggle('off', !ok);
@@ -3210,7 +3358,7 @@ function refreshRecipe() {
   const st = ST.forge;
   $('stationSub').textContent = st.busy
     ? '锻造中：' + RMAP[st.busy.id].name + '…'
-    : '用材料锻造装备，成品进院子里的成品箱：点成品箱可自选上架/下架（同种堆叠）；也可抱起送到店铺后墙外自动上架';
+    : '用材料锻造装备，偶尔敲出「极品」（卖价翻倍、上架发光吸引顾客）；成品进院子成品箱，点成品箱自选上架/下架，也可抱起送到后墙外自动上架';
   $('shelfNote').textContent = '货架格 ' + shelfUsed() + '/' + shelfCap() + ' · 件数 ' + totalProd() + (hero.carry.length ? ' · 抱着 ' + hero.carry.length : '');
 }
 function openRecipe(st) {
@@ -3288,9 +3436,11 @@ function openShelfBin() {
     row.appendChild(ic);
     const info = document.createElement('div'); info.className = 'uinfo';
     const nm = document.createElement('div'); nm.className = 'uname';
-    nm.textContent = lvl + '级 ' + r.name + ' ×' + n;
+    const isRare = lvl === RARE_LV;
+    nm.textContent = (isRare ? '★极品 ' : lvl + '级 ') + r.name + ' ×' + n;
+    if (isRare) nm.style.color = '#b86a00';
     const ds = document.createElement('div'); ds.className = 'udesc';
-    ds.textContent = '1级卖 ' + r.price + ' 金（2级×2，3级×4）' + (onShelf ? ' · 已在货架' : ' · 在成品箱');
+    ds.textContent = (isRare ? '极品卖价 ×2（翻倍），上架发光吸引顾客' : '1级卖 ' + r.price + ' 金（2级×2，3级×4，极品×2）') + (onShelf ? ' · 已在货架' : ' · 在成品箱');
     info.appendChild(nm); info.appendChild(ds);
     row.appendChild(info);
     const b = document.createElement('button'); b.type = 'button'; b.className = 'ubuy';
@@ -3326,7 +3476,7 @@ function openShelfBin() {
     const e = document.createElement('div'); e.className = 'msub'; e.textContent = '成品箱是空的，去后院锻造炉做装备吧';
     list2.appendChild(e);
   } else {
-    for (const r of RECIPES) for (let l = 3; l >= 1; l--) {
+    for (const r of RECIPES) for (let l = 4; l >= 1; l--) {
       const n = S.pile[r.id][l - 1];
       if (n > 0) list2.appendChild(mkRow(r.id, l, n, false));
     }
@@ -3670,6 +3820,7 @@ function openHelp() {
     '3.5 店铺门口左侧有委托板：每天 3 个委托，要指定武器数量，交货奖励金币翻倍 + 材料，只限当天（打烊后刷新）；点委托板或走近按「委托」查看。',
     '4. 走近左上山洞选层进洞：共 10 层，每层 5 波，第 5 波是 Boss；前期先开 1-5 层，通关第 5 层后点亮通行证进入后期 6-10 层。每层掉对应材料：1 铁片 / 2 兽骨 / 3 蓝水晶 / 4 精铁 / 5 火焰石 / 6 寒冰石 / 7 雷电石 / 8 暗影石 / 9 龙骨 / 10 星辰石，依次解锁更贵的 10 种装备。简化肉鸽玩法：按住屏幕 360 度拖动走位，自动攻击最近的怪；每清完一波三选一挑流派强化（攻击 / 攻速 / 多发 / 爆炸 / 回血 / 移速 / 暴击 / 冰霜），只在本趟有效。打怪掉的材料自动飞向你，偶尔掉爱心回血，精英和 Boss 掉宝箱；10 个 Boss 技能各不相同（冲刺 / 召唤 / 毒圈 / 弹幕 / 冰冻 / 雷电链 / 分身 / 火墙 / 吸血 / 全屏红圈），红圈预警记得走位躲开。打不过可撤退（材料保留一半）。',
     '5. 营地左上的枯树是天赋树：用天赋点按顺序点亮两张通行证——「深洞通行证」可进后期 6-7 层，「熔洞通行证」可进 8-10 层；洞内战斗数值只由本趟三选一强化决定。',
+    '6. 锻造偶尔会敲出「极品」装备：卖价翻倍（×2），主角会高兴地跳起来；极品上架后金光环绕，还会吸引更多顾客进店。铁砧上方的小绿条是锻造进度，每敲一下都有叮当声和飞溅火花；升级里的「锻造速度」可以让敲得更快。右上角的「音效 开/关」可随时静音。',
     '金币、天数、库存、天赋、解锁进度都会自动保存。'
   ];
   for (const t of lines) {
@@ -3679,7 +3830,7 @@ function openHelp() {
   storyRow.appendChild(bigBtn('游戏背景', () => { closeModal(); showIntro(); }));
   const sndBtn = bigBtn('声音：' + (sfxOn ? '开' : '关'), () => {
     sfxOn = !sfxOn; S.sfx = sfxOn; save();
-    sndBtn.textContent = '声音：' + (sfxOn ? '开' : '关');
+    sndBtn.textContent = '声音：' + (sfxOn ? '开' : '关'); refreshMuteBtn();
     if (sfxOn) { audio(); bgmResume(); SFX.ding(); } else bgmPause();
   });
   storyRow.appendChild(sndBtn);
@@ -3824,6 +3975,11 @@ function buildRecipePanel() {
     recipeEls[r.id] = { b, cost, price, have };
   }
 }
+function refreshMuteBtn() { const mb = $('muteBtn'); if (mb) mb.textContent = sfxOn ? '音效 开' : '音效 关'; }
+function toggleSfx() {
+  sfxOn = !sfxOn; S.sfx = sfxOn; save(); refreshMuteBtn();
+  if (sfxOn) { audio(); bgmResume(); SFX.ding(); } else bgmPause();
+}
 function bindUi() {
   $('actBtn').addEventListener('click', () => {
     const a = computeAct();
@@ -3835,6 +3991,8 @@ function bindUi() {
   $('rpClose').addEventListener('click', closeRecipe);
   $('helpBtn').addEventListener('click', openHelp);
   $('whBtn').addEventListener('click', openWarehouse);
+  const mb = $('muteBtn');
+  if (mb) { refreshMuteBtn(); mb.addEventListener('click', toggleSfx); }
   $('intro').addEventListener('click', closeIntro);
   const ig = $('icGold'); const gx = ig.getContext('2d'); gx.imageSmoothingEnabled = false;
   if (IMG.coin) gx.drawImage(IMG.coin, 2, 4, 68, 64);
