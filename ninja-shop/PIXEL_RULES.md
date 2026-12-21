@@ -91,3 +91,10 @@
 - 需要新怪外观时用 `tintNinjaVariant(srcKey, dstKey, col)` 给素材库行走图换色（例：`grunt → slime` 绿色），不要再用代码画怪物或贴生成图。
 - 店铺内不再用 canvas 代码画家具（两侧长桌、屋顶招牌、进店遮罩方框都已删除）；货只堆在店铺货架上，等用户提供大架子素材后再替换。
 - 右下角操作按钮统一为古风木牌（木纹底 + 米白字），只用一个 `#stallBtn` 轮换 开业/打烊/睡觉 三态。
+
+
+## v34 备注（2026-12-22）
+- 山洞改为房间地图，地砖/主题素材来自仓库 `src/art/tilesets-data.js`（已内嵌到 `assets.tilesets`，加载为 `IMG.tilesets`：`dungeon/floor/temple/volcano/desert/wallsimple`）。
+- 用法：`floor` 裁 24×24 干净地砖再 2 倍平铺做房间地面（按层染色）；`wallsimple` 取左上 40×40 方框做四角石框和祭坛底座；`dungeon` 取小物件裁块、`temple` 取柱子/水池、`desert` 取灌木/岩石、`volcano` 取岩块/熔岩块，作为房间上方装饰；后续换主题只改 `CAVE_THEMES[floor]` 的 `ts/fc/fov/tint/deco`，不要用代码手绘家具。
+- 障碍（石头/木箱）继续用像素素材 `IMG.rock` / `IMG.crate`；小怪与 Boss 仍只用 `ninja` 素材库行走图（Boss 放大 + `BOSS_T` 换色）。
+- 山洞不再是一次性刷 5 波竞技场；不要恢复旧的 `caveBgs` 纯色/噪点背景，也不要用代码画墙砖。
