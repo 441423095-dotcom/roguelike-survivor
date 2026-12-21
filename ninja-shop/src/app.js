@@ -386,16 +386,16 @@ const MATS = [
 const MATNAME = {}, MATICON = {};
 MATS.forEach(m => { MATNAME[m.k] = m.name; MATICON[m.k] = m.icon; });
 const RECIPES = [
-  { id: 'shuriken', st: 'forge', name: '手里剑', icon: 'shuriken', cost: { iron: 2 }, price: 17, time: 1.2, unlock: null },
-  { id: 'kunai', st: 'forge', name: '苦无', icon: 'kunai', cost: { bone: 2, iron: 1 }, price: 22, time: 1.4, unlock: 'kunai' },
-  { id: 'bracer', st: 'forge', name: '护腕', icon: 'bracer', cost: { blueCrystal: 2, bone: 1 }, price: 28, time: 1.5, unlock: 'bracer' },
-  { id: 'katana', st: 'forge', name: '忍刀', icon: 'katana', cost: { fineIron: 2, blueCrystal: 1 }, price: 36, time: 1.7, unlock: 'katana' },
-  { id: 'vest', st: 'forge', name: '忍者背心', icon: 'vest', cost: { fireStone: 2, fineIron: 2 }, price: 46, time: 1.8, unlock: 'vest' },
-  { id: 'iceKatana', st: 'forge', name: '冰忍刀', icon: 'iceKatana', cost: { iceStone: 2, blueCrystal: 2 }, price: 58, time: 2.0, unlock: 'iceKatana' },
-  { id: 'thunderShuriken', st: 'forge', name: '雷手里剑', icon: 'thunderShuriken', cost: { thunderStone: 2, fineIron: 2 }, price: 72, time: 2.1, unlock: 'thunderShuriken' },
-  { id: 'shadowKunai', st: 'forge', name: '影苦无', icon: 'shadowKunai', cost: { shadowStone: 2, thunderStone: 1 }, price: 88, time: 2.2, unlock: 'shadowKunai' },
-  { id: 'dragonArmor', st: 'forge', name: '龙鳞甲', icon: 'dragonArmor', cost: { dragonBone: 2, fireStone: 2 }, price: 106, time: 2.4, unlock: 'dragonArmor' },
-  { id: 'starKatana', st: 'forge', name: '星辰忍刀', icon: 'starKatana', cost: { starStone: 2, dragonBone: 2 }, price: 128, time: 2.6, unlock: 'starKatana' }
+  { id: 'shuriken', st: 'forge', name: '手里剑', icon: 'shuriken', cost: { iron: 2 }, price: 13, time: 1.2, unlock: null },
+  { id: 'kunai', st: 'forge', name: '苦无', icon: 'kunai', cost: { bone: 2, iron: 1 }, price: 17, time: 1.4, unlock: 'kunai' },
+  { id: 'bracer', st: 'forge', name: '护腕', icon: 'bracer', cost: { blueCrystal: 2, bone: 1 }, price: 22, time: 1.5, unlock: 'bracer' },
+  { id: 'katana', st: 'forge', name: '忍刀', icon: 'katana', cost: { fineIron: 2, blueCrystal: 1 }, price: 28, time: 1.7, unlock: 'katana' },
+  { id: 'vest', st: 'forge', name: '忍者背心', icon: 'vest', cost: { fireStone: 2, fineIron: 2 }, price: 36, time: 1.8, unlock: 'vest' },
+  { id: 'iceKatana', st: 'forge', name: '冰忍刀', icon: 'iceKatana', cost: { iceStone: 2, blueCrystal: 2 }, price: 45, time: 2.0, unlock: 'iceKatana' },
+  { id: 'thunderShuriken', st: 'forge', name: '雷手里剑', icon: 'thunderShuriken', cost: { thunderStone: 2, fineIron: 2 }, price: 56, time: 2.1, unlock: 'thunderShuriken' },
+  { id: 'shadowKunai', st: 'forge', name: '影苦无', icon: 'shadowKunai', cost: { shadowStone: 2, thunderStone: 1 }, price: 70, time: 2.2, unlock: 'shadowKunai' },
+  { id: 'dragonArmor', st: 'forge', name: '龙鳞甲', icon: 'dragonArmor', cost: { dragonBone: 2, fireStone: 2 }, price: 84, time: 2.4, unlock: 'dragonArmor' },
+  { id: 'starKatana', st: 'forge', name: '星辰忍刀', icon: 'starKatana', cost: { starStone: 2, dragonBone: 2 }, price: 104, time: 2.6, unlock: 'starKatana' }
 ];
 const RMAP = {}; RECIPES.forEach(r => RMAP[r.id] = r);
 const SHELF_TYPES = RECIPES.map(r => r.id);
@@ -446,7 +446,7 @@ const TALENTS = [
   { id: 'patience', name: '顾客耐心', mark: '耐', branch: 'shop', x: 280, y: 0, max: 2, desc: '顾客耐心 +20%/级' },
   { id: 'shelfCap', name: '货架扩容', mark: '架', branch: 'shop', x: 280, y: 100, max: 1, desc: '货架格 +3' },
   { id: 'rarePrice', name: '极品溢价', mark: '价', branch: 'shop', x: 405, y: -60, max: 1, desc: '极品卖价翻倍基础上再 +25%（×2.5）' },
-  { id: 'longTable', name: '长桌摆货', mark: '桌', branch: 'shop', x: 405, y: 50, max: 2, desc: '长桌每级多摆 2 格装备' },
+  { id: 'longTable', name: '货架加层', mark: '层', branch: 'shop', x: 405, y: 50, max: 2, desc: '货架格 +4/级（省掉长桌，货都摆货架）' },
   { id: 'commReward', name: '委托奖励', mark: '委', branch: 'shop', x: 405, y: 160, max: 2, desc: '委托金币 +10%/级' },
   { id: 'shopDiscount', name: '店铺折扣', mark: '折', branch: 'shop', x: 535, y: -140, max: 2, desc: '能力升级花费 -5%/级' },
   { id: 'sellUp', name: '巧舌', mark: '舌', branch: 'shop', x: 535, y: -30, max: 2, desc: '卖货金币 +4%/级' },
@@ -575,8 +575,7 @@ sfxOn = S.sfx !== false;
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
 const cnt = (t, l) => (S.prod[t] && S.prod[t][l - 1]) || 0;
 function totalProd() { let n = 0; for (const t in S.prod) for (const c of S.prod[t]) n += c; return n; }
-const tableCap = () => 4 + 2 * talentLv('longTable'); // 长桌摆货：基础 4 格，天赋每级 +2
-const shelfCap = () => [0, 12, 18, 24, 36][Math.min(4, Math.max(1, S.shopLv || 1))] + 3 * talentLv('shelfCap') + tableCap();
+const shelfCap = () => [0, 12, 18, 24, 36][Math.min(4, Math.max(1, S.shopLv || 1))] + 3 * talentLv('shelfCap') + 4 * talentLv('longTable');
 function shelfEntries() {
   const list = [];
   for (const r of RECIPES) for (let l = 1; l <= 4; l++) if (cnt(r.id, l) > 0) list.push({ type: r.id, lvl: l, n: cnt(r.id, l) });
@@ -827,8 +826,7 @@ function updateLight(dt) {
 // 每级地图里店铺建筑的位置/大小不同：货架、收银台、门口、排队点、委托板都跟着等级走
 const SHOP_LV_DEFS = {
   1: {
-    name: '小杂货铺', needGold: 0, needSold: 0, tableL: [232, 352, 452, 480], tableR: [678, 798, 452, 480],
-    bld: [380, 660, 332, 434], shelfX: [428, 452, 476, 500, 524], shelfBaseY: 444, shelfK: 0.80,
+    name: '小杂货铺', needGold: 0, needSold: 0, bld: [380, 660, 332, 434], shelfX: [428, 452, 476, 500, 524], shelfBaseY: 444, shelfK: 0.80,
     counter: { x: 572, y: 494, r: 60 }, desk: [516, 476, 628, 516], deskBlockY: 484,
     inner: [392, 652, 438, 534], cut: [392, 332, 260, 106],
     doorX: 575, openPos: { x: 572, y: 466 }, board: { x: 300, y: 548 },
@@ -837,8 +835,7 @@ const SHOP_LV_DEFS = {
     checkout: { x: 572, y: 544 }, sign: { x: 520, y: 344 }, stallTap: { x: 520, y: 480, r: 150 }
   },
   2: {
-    name: '木屋武器铺', needGold: 300, needSold: 30, tableL: [242, 362, 452, 480], tableR: [722, 842, 452, 480],
-    bld: [390, 700, 328, 436], shelfX: [430, 458, 486, 514, 542], shelfBaseY: 446, shelfK: 0.86,
+    name: '木屋武器铺', needGold: 300, needSold: 30, bld: [390, 700, 328, 436], shelfX: [430, 458, 486, 514, 542], shelfBaseY: 446, shelfK: 0.86,
     counter: { x: 607, y: 492, r: 62 }, desk: [548, 468, 666, 516], deskBlockY: 478,
     inner: [404, 688, 440, 534], cut: [404, 328, 284, 114],
     doorX: 572, openPos: { x: 607, y: 462 }, board: { x: 306, y: 548 },
@@ -847,8 +844,7 @@ const SHOP_LV_DEFS = {
     checkout: { x: 607, y: 544 }, sign: { x: 545, y: 342 }, stallTap: { x: 545, y: 480, r: 165 }
   },
   3: {
-    name: '临街大铺', needGold: 900, needSold: 90, tableL: [190, 310, 452, 480], tableR: [748, 860, 452, 480],
-    bld: [340, 740, 328, 434], shelfX: [400, 442, 484, 526, 568], shelfBaseY: 446, shelfK: 1,
+    name: '临街大铺', needGold: 900, needSold: 90, bld: [340, 740, 328, 434], shelfX: [400, 442, 484, 526, 568], shelfBaseY: 446, shelfK: 1,
     counter: { x: 650, y: 490, r: 64 }, desk: [588, 462, 715, 516], deskBlockY: 472,
     inner: [356, 730, 440, 534], cut: [356, 328, 376, 114],
     doorX: 560, openPos: { x: 650, y: 458 }, board: { x: 276, y: 548 },
@@ -857,8 +853,7 @@ const SHOP_LV_DEFS = {
     checkout: { x: 650, y: 544 }, sign: { x: 540, y: 342 }, stallTap: { x: 540, y: 480, r: 180 }
   },
   4: {
-    name: '忍村总铺', needGold: 2500, needSold: 200, tableL: [162, 282, 452, 480], tableR: [768, 860, 452, 480],
-    bld: [312, 760, 328, 434], shelfX: [382, 430, 478, 526, 574], shelfBaseY: 448, shelfK: 1,
+    name: '忍村总铺', needGold: 2500, needSold: 200, bld: [312, 760, 328, 434], shelfX: [382, 430, 478, 526, 574], shelfBaseY: 448, shelfK: 1,
     counter: { x: 678, y: 488, r: 66 }, desk: [622, 460, 735, 514], deskBlockY: 472,
     inner: [330, 748, 440, 534], cut: [330, 328, 414, 116],
     doorX: 575, openPos: { x: 678, y: 456 }, board: { x: 248, y: 548 },
@@ -941,7 +936,6 @@ function applyShopLevel(lv) {
   BLOCKERS.push({ x: L.desk[0], y: L.deskBlockY, w: L.desk[2] - L.desk[0], h: 24 }); // 柜台桌体
   BLOCKERS.push({ x: bx0, y: roofBot, w: 14, h: 66 });      // 左侧墙柱
   BLOCKERS.push({ x: bx1 - 14, y: roofBot, w: 14, h: 66 }); // 右侧墙柱
-  for (const t of [L.tableL, L.tableR]) if (t) BLOCKERS.push({ x: t[0], y: t[2], w: t[1] - t[0], h: t[3] - t[2] }); // 两侧长桌
   buildCampBg();
 }
 function hitBlock(x, y) {
@@ -1258,7 +1252,7 @@ function chooseOrder(c) {
   c.type = rec.id; c.lvl = lvl; c.big = big; c.qty = big ? 2 : 1;
   c.maxPat = (34 + 6 * S.up.pat) * (1 + 0.2 * talentLv('patience')) * (1 + 0.10 * talentLv('tea')) * (big ? 0.85 : 1);
   c.patience = c.maxPat;
-  c.pay = Math.round(rec.price * Math.pow(2, lvl - 1) * (1 + 0.15 * (S.day - 1)) * c.qty * (big ? 1.2 : 1));
+  c.pay = Math.round(rec.price * Math.pow(2, lvl - 1) * (1 + 0.08 * (S.day - 1)) * c.qty * (big ? 1.2 : 1));
   sayLine(c, pickOne(['想要' + RMAP[rec.id].name, '有' + RMAP[rec.id].name + '吗', '想买' + RMAP[rec.id].name]), true);
 }
 function sendToStreet(c) {
@@ -1307,7 +1301,7 @@ function serveCustomer(c) {
       S.prod[c.type][t.lvl - 1] -= t.n;
       const baseMul = t.lvl === RARE_LV ? 2 * (1 + 0.25 * talentLv('rarePrice')) : Math.pow(2, t.lvl - 1);
       const marketMul = (1 + 0.04 * talentLv('sellUp')) * (isMarketDay() ? (1 + 0.05 * talentLv('season')) : 1) * ((hasTalent('dailyBonus') && soldToday < 3) ? 1.15 : 1);
-      const unit = Math.round(RMAP[c.type].price * baseMul * (1 + 0.15 * (S.day - 1)) * (c.big ? 1.2 : 1) * marketMul);
+      const unit = Math.round(RMAP[c.type].price * baseMul * (1 + 0.08 * (S.day - 1)) * (c.big ? 1.2 : 1) * marketMul);
       pay += unit * t.n; units += t.n;
       if (t.lvl !== c.lvl) same = false;
       partsTxt.push((t.lvl === RARE_LV ? '极品' : t.lvl + '级') + '×' + t.n);
@@ -1361,10 +1355,10 @@ function genComm(day) {
     pick.push(pool.splice(idx, 1)[0]);
   }
   pick.forEach((r, i) => {
-    const qty = r.price <= 22 ? 2 + Math.floor(hash01(day * 31 + i, 7) * 3) : 1 + Math.floor(hash01(day * 31 + i, 7) * 2);
+    const qty = 1 + Math.floor(hash01(day * 31 + i, 7) * (r.price <= 22 ? 2 : 1.6));
     const mat = matPool[Math.floor(hash01(day * 41 + i, 11) * matPool.length) % matPool.length];
     const matN = 2 + Math.floor(hash01(day * 53 + i, 13) * 3);
-    list.push({ id: day * 100 + i, type: r.id, qty, gold: Math.round(r.price * qty * 1.5 * (1 + 0.10 * talentLv('commReward'))), mat, matN, done: false });
+    list.push({ id: day * 100 + i, type: r.id, qty, gold: Math.round(r.price * qty * 1.25 * (1 + 0.10 * talentLv('commReward'))), mat, matN, done: false });
   });
   return { day, list };
 }
@@ -1386,7 +1380,7 @@ function openComm() {
   openModal('comm', '门口委托板 · 第 ' + S.day + ' 天');
   const body = $('modalBody');
   const sub = document.createElement('div'); sub.className = 'msub';
-  sub.textContent = '今日 ' + cm.list.length + ' 个委托，仅当天有效（打烊后刷新）· 交货奖励：金币 ×1.5 + 材料';
+  sub.textContent = '今日 ' + cm.list.length + ' 个委托，仅当天有效（打烊后刷新）· 交货奖励：金币 ×1.25 + 材料';
   body.appendChild(sub);
   const list = document.createElement('div'); list.className = 'uList';
   cm.list.forEach((o, idx) => {
@@ -1397,7 +1391,7 @@ function openComm() {
     const nm = document.createElement('div'); nm.className = 'uname';
     nm.textContent = (idx + 1) + '. ' + r.name + ' ×' + o.qty + '（货架 ' + have + '）';
     const ds = document.createElement('div'); ds.className = 'udesc';
-    ds.textContent = '奖励：' + o.gold + ' 金（1.5 倍）+ ' + MATNAME[o.mat] + ' ×' + o.matN;
+    ds.textContent = '奖励：' + o.gold + ' 金（1.25 倍）+ ' + MATNAME[o.mat] + ' ×' + o.matN;
     info.appendChild(nm); info.appendChild(ds);
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'ubuy';
     if (o.done) { btn.textContent = '已完成'; btn.disabled = true; }
@@ -2079,17 +2073,6 @@ function drawFinishedPiles() {
   }
   if (Math.hypot(hero.x - x, hero.y - y) < 92) tag(x, y + 16, '抱起来 / 点上架', '#ffe9b0', 'rgba(28,17,9,.78)', 14);
 }
-function drawTableFurniture(t) {
-  const x0 = t[0], x1 = t[1], y0 = t[2], y1 = t[3];
-  ctx.fillStyle = '#4a2e16';
-  ctx.fillRect(x0 + 10, y0 + 10, 7, y1 - y0 - 8);
-  ctx.fillRect(x1 - 17, y0 + 10, 7, y1 - y0 - 8);
-  rr(x0, y0, x1 - x0, 13, 3);
-  ctx.fillStyle = '#9a6532'; ctx.fill();
-  ctx.lineWidth = 2.5; ctx.strokeStyle = '#3b2412'; ctx.stroke();
-  ctx.fillStyle = 'rgba(255,226,160,.28)'; ctx.fillRect(x0 + 4, y0 + 2, x1 - x0 - 8, 2.5);
-  ctx.fillStyle = 'rgba(20,12,6,.18)'; ctx.fillRect(x0 + 6, y1 - 3, x1 - x0 - 12, 4);
-}
 function drawStockCols(ents, x0, x1, baseY, colOf) {
   if (!ents.length) return;
   const cols = ents.length;
@@ -2126,22 +2109,10 @@ function drawStockCols(ents, x0, x1, baseY, colOf) {
   });
 }
 function drawShelfStock() {
-  const L = CUR_LV;
-  if (L.tableL) drawTableFurniture(L.tableL);
-  if (L.tableR) drawTableFurniture(L.tableR);
-  const ents = shelfEntries();
-  const lv = S.shopLv || 1;
-  const shelfMax = 8 + (lv - 1) * 2; // 货架列数随等级增加：8/10/12/14
-  const shelfEnts = ents.slice(0, shelfMax);
-  const tableEnts = ents.slice(shelfMax, shelfMax + 24); // 其余摆到两侧长桌（每桌最多 12 列）
+  const ents = shelfEntries().slice(0, 10); // 只用店铺货架，不再画两侧长桌
   const colOf = {};
   const x0 = SHELF_X[0] - 10, x1 = SHELF_X[SHELF_X.length - 1] + 10;
-  if (shelfEnts.length) drawStockCols(shelfEnts, x0, x1, SHELF_BASE_Y - 8, colOf);
-  if (tableEnts.length) {
-    const half = Math.ceil(tableEnts.length / 2);
-    if (L.tableL) drawStockCols(tableEnts.slice(0, half), L.tableL[0] + 10, L.tableL[1] - 10, L.tableL[2] + 2, colOf);
-    if (L.tableR) drawStockCols(tableEnts.slice(half), L.tableR[0] + 10, L.tableR[1] - 10, L.tableR[2] + 2, colOf);
-  }
+  if (ents.length) drawStockCols(ents, x0, x1, SHELF_BASE_Y - 8, colOf);
   for (const s of shelfFx) {
     const r = 12 + s.t * 70;
     ctx.save(); ctx.globalAlpha = Math.max(0, 1 - s.t / 0.75);
@@ -2507,40 +2478,40 @@ function drawCamp() {
 const FLOORS = [
   { id: 1, name: '浅洞', desc: '掉落：铁片（小兵 / 老鼠 / 史莱姆）', hpMul: 1.0, dmgMul: 1.0, spdMul: 1.0,
     pool: ['grunt', 'mouse', 'slime'], drops: [['iron', 1.0]], normalCap: 22,
-    boss: { name: '食人花王', skill: 'dash', key: 'boss-charger', tk: 'f1', tint: '#ff8a6a', h: 115, hp: 680, dmg: 12, r: 28, colors: ['#ff8a6a', '#9ad06a', '#5a8a3a', '#ffe9a0'] }, bossLoot: { iron: 8 } },
+    boss: { name: '食人花王', skill: 'dash', key: 'boss-charger', tk: 'f1', tint: '#ff8a6a', h: 145, hp: 680, dmg: 12, r: 28, colors: ['#ff8a6a', '#9ad06a', '#5a8a3a', '#ffe9a0'] }, bossLoot: { iron: 8 } },
   { id: 2, name: '深洞', desc: '掉落：兽骨（老鼠 / 史莱姆 / 红蛛）', hpMul: 1.36, dmgMul: 1.22, spdMul: 1.02,
     pool: ['mouse', 'slime', 'rusher'], drops: [['bone', 1.0]], normalCap: 22,
-    boss: { name: '独眼蛛后', skill: 'summon', key: 'boss-orb', tk: 'f2', tint: '#8fd0ff', h: 115, hp: 1020, dmg: 14, r: 29, colors: ['#8fd0ff', '#cfe6ff', '#3a6a9a', '#ffffff'] }, bossLoot: { bone: 8 } },
+    boss: { name: '独眼蛛后', skill: 'summon', key: 'boss-orb', tk: 'f2', tint: '#8fd0ff', h: 145, hp: 1020, dmg: 14, r: 29, colors: ['#8fd0ff', '#cfe6ff', '#3a6a9a', '#ffffff'] }, bossLoot: { bone: 8 } },
   { id: 3, name: '蓝晶洞', desc: '掉落：蓝水晶（小兵 / 红蛛 / 咒罐）', hpMul: 1.72, dmgMul: 1.44, spdMul: 1.04,
     pool: ['grunt', 'rusher', 'caster'], drops: [['blueCrystal', 1.0]], normalCap: 22,
-    boss: { name: '毒沼蛤王', skill: 'poison', key: 'boss', tk: 'f3', tint: '#9ae06a', h: 115, hp: 1360, dmg: 16, r: 30, colors: ['#9ae06a', '#3fa84a', '#d6ff9a', '#2a5a32'] }, bossLoot: { blueCrystal: 8 } },
+    boss: { name: '毒沼蛤王', skill: 'poison', key: 'boss', tk: 'f3', tint: '#9ae06a', h: 145, hp: 1360, dmg: 16, r: 30, colors: ['#9ae06a', '#3fa84a', '#d6ff9a', '#2a5a32'] }, bossLoot: { blueCrystal: 8 } },
   { id: 4, name: '铁匠洞', desc: '掉落：精铁（红蛛 / 青蟹 / 石魔）', hpMul: 2.08, dmgMul: 1.66, spdMul: 1.06,
     pool: ['rusher', 'sprinter', 'brute'], drops: [['fineIron', 1.0]], normalCap: 22,
-    boss: { name: '千机弩兽', skill: 'barrage', key: 'boss-orb', tk: 'f4', tint: '#ffd24d', h: 115, hp: 1700, dmg: 19, r: 31, colors: ['#ffd24d', '#ff9a3a', '#8a5a1a', '#fff2b0'] }, bossLoot: { fineIron: 8 } },
+    boss: { name: '千机弩兽', skill: 'barrage', key: 'boss-orb', tk: 'f4', tint: '#ffd24d', h: 145, hp: 1700, dmg: 19, r: 31, colors: ['#ffd24d', '#ff9a3a', '#8a5a1a', '#fff2b0'] }, bossLoot: { fineIron: 8 } },
   { id: 5, name: '火岩洞', desc: '掉落：火焰石（咒罐 / 青蟹 / 赤眼）', hpMul: 2.44, dmgMul: 1.88, spdMul: 1.08,
     pool: ['caster', 'sprinter', 'elite'], drops: [['fireStone', 1.0]], normalCap: 22,
-    boss: { name: '冰霜雪女', skill: 'freeze', key: 'boss', tk: 'f5', tint: '#c8f0ff', h: 115, hp: 2040, dmg: 21, r: 32, colors: ['#c8f0ff', '#8ad8ff', '#4a8ac8', '#ffffff'] }, bossLoot: { fireStone: 8 } },
+    boss: { name: '冰霜雪女', skill: 'freeze', key: 'boss', tk: 'f5', tint: '#c8f0ff', h: 145, hp: 2040, dmg: 21, r: 32, colors: ['#c8f0ff', '#8ad8ff', '#4a8ac8', '#ffffff'] }, bossLoot: { fireStone: 8 } },
   { id: 6, name: '寒冰洞', desc: '掉落：寒冰石（小兵 / 咒罐 / 赤眼）', hpMul: 2.80, dmgMul: 2.10, spdMul: 1.10,
     pool: ['grunt', 'caster', 'elite'], drops: [['iceStone', 1.0]], normalCap: 22,
-    boss: { name: '雷角兽', skill: 'chain', key: 'boss-charger', tk: 'f6', tint: '#ffe066', h: 115, hp: 2380, dmg: 23, r: 33, colors: ['#ffe066', '#fff6c8', '#8a6a1a', '#ffb347'] }, bossLoot: { iceStone: 8 } },
+    boss: { name: '雷角兽', skill: 'chain', key: 'boss-charger', tk: 'f6', tint: '#ffe066', h: 145, hp: 2380, dmg: 23, r: 33, colors: ['#ffe066', '#fff6c8', '#8a6a1a', '#ffb347'] }, bossLoot: { iceStone: 8 } },
   { id: 7, name: '雷穴', desc: '掉落：雷电石（青蟹 / 红蛛 / 赤眼）', hpMul: 3.16, dmgMul: 2.32, spdMul: 1.12,
     pool: ['sprinter', 'rusher', 'elite'], drops: [['thunderStone', 1.0]], normalCap: 22,
-    boss: { name: '影分身忍者', skill: 'clone', key: 'boss', tk: 'f7', tint: '#a07aff', h: 115, hp: 2720, dmg: 25, r: 34, colors: ['#a07aff', '#5a3a9a', '#d6b8ff', '#2a1a4a'] }, bossLoot: { thunderStone: 8 } },
+    boss: { name: '影分身忍者', skill: 'clone', key: 'boss', tk: 'f7', tint: '#a07aff', h: 145, hp: 2720, dmg: 25, r: 34, colors: ['#a07aff', '#5a3a9a', '#d6b8ff', '#2a1a4a'] }, bossLoot: { thunderStone: 8 } },
   { id: 8, name: '暗影洞', desc: '掉落：暗影石（老鼠 / 咒罐 / 石魔）', hpMul: 3.52, dmgMul: 2.54, spdMul: 1.14,
     pool: ['mouse', 'caster', 'brute'], drops: [['shadowStone', 1.0]], normalCap: 22,
-    boss: { name: '炎墙鬼', skill: 'wall', key: 'boss-charger', tk: 'f8', tint: '#ff7a3a', h: 115, hp: 3060, dmg: 27, r: 35, colors: ['#ff7a3a', '#ffd24d', '#b0301a', '#fff0a0'] }, bossLoot: { shadowStone: 8 } },
+    boss: { name: '炎墙鬼', skill: 'wall', key: 'boss-charger', tk: 'f8', tint: '#ff7a3a', h: 145, hp: 3060, dmg: 27, r: 35, colors: ['#ff7a3a', '#ffd24d', '#b0301a', '#fff0a0'] }, bossLoot: { shadowStone: 8 } },
   { id: 9, name: '龙骨洞', desc: '掉落：龙骨（石魔 / 赤眼 / 青蟹）', hpMul: 3.88, dmgMul: 2.76, spdMul: 1.16,
     pool: ['brute', 'elite', 'sprinter'], drops: [['dragonBone', 1.0]], normalCap: 22,
-    boss: { name: '血蝠王', skill: 'leech', key: 'boss-orb', tk: 'f9', tint: '#ff5a7a', h: 115, hp: 3400, dmg: 30, r: 36, colors: ['#ff5a7a', '#8a1a3a', '#ffb0c0', '#ffe0e8'] }, bossLoot: { dragonBone: 8 } },
+    boss: { name: '血蝠王', skill: 'leech', key: 'boss-orb', tk: 'f9', tint: '#ff5a7a', h: 145, hp: 3400, dmg: 30, r: 36, colors: ['#ff5a7a', '#8a1a3a', '#ffb0c0', '#ffe0e8'] }, bossLoot: { dragonBone: 8 } },
   { id: 10, name: '星辰洞', desc: '掉落：星辰石（赤眼 / 石魔 / 咒罐）', hpMul: 4.24, dmgMul: 2.98, spdMul: 1.18,
     pool: ['elite', 'brute', 'caster'], drops: [['starStone', 1.0]], normalCap: 22,
-    boss: { name: '星辰魔君', skill: 'ult', key: 'boss', tk: 'f10', tint: '#d0a0ff', h: 115, hp: 3740, dmg: 32, r: 38, colors: ['#d0a0ff', '#6ac8ff', '#fff2b0', '#3a2a7a'] }, bossLoot: { starStone: 8 } }
+    boss: { name: '星辰魔君', skill: 'ult', key: 'boss', tk: 'f10', tint: '#d0a0ff', h: 145, hp: 3740, dmg: 32, r: 38, colors: ['#d0a0ff', '#6ac8ff', '#fff2b0', '#3a2a7a'] }, bossLoot: { starStone: 8 } }
 ];
 // 小怪：sheet=Ninja Adventure 行走图（4 方向×4 帧），mon=单图（可爱史莱姆），mh=显示高度（主角 96px 的 58%-81%）
 const EK = {
   grunt:    { hp: 30,  spd: 74,  dmg: 7,  r: 12, mh: 42, sheet: 'grunt',    cols: ['#7fb4d8', '#cfe6f5', '#3f6a8a', '#ffffff', '#ff5a4a'] },
   mouse:    { hp: 16,  spd: 128, dmg: 5,  r: 10, mh: 38, sheet: 'mouse',    cols: ['#b98a5a', '#e8c89a', '#6a4a2a', '#fff0d0', '#ff5a4a'] },
-  slime:    { hp: 26,  spd: 58,  dmg: 6,  r: 12, mh: 40, mon: 'slime',      cols: ['#e07a4a', '#ffb05a', '#7a2a1a', '#ffe0a0', '#ff5a4a'] },
+  slime:    { hp: 26,  spd: 58,  dmg: 6,  r: 12, mh: 40, sheet: 'slime',    cols: ['#7fe07a', '#c8ffb0', '#2f7a3a', '#f0ffe0', '#ff5a4a'] },
   rusher:   { hp: 30,  spd: 112, dmg: 8,  r: 11, mh: 42, sheet: 'rusher',   cols: ['#e05a4a', '#8a2a2a', '#5a8a4a', '#ffd0b0', '#ffe066'] },
   sprinter: { hp: 32,  spd: 142, dmg: 8,  r: 11, mh: 40, sheet: 'sprinter', cols: ['#6fd0c8', '#c8f5f0', '#3a7a8a', '#ffffff', '#ff6a5a'] },
   caster:   { hp: 42,  spd: 62,  dmg: 10, r: 12, mh: 44, sheet: 'caster',   cols: ['#e05a6a', '#ffb0a0', '#8a2a3a', '#ffe066', '#ff4a4a'] },
@@ -2641,7 +2612,7 @@ function openFloorModal() {
   openModal('floor', '进山洞 · 选择层数');
   const body = $('modalBody'); body.innerHTML = '';
   const sub = document.createElement('div'); sub.className = 'msub';
-  sub.textContent = '累计卖出 ' + S.sold + ' 件 · 累计击杀 ' + S.kills + ' · 天赋点 ' + S.tp + ' · 今日进洞 ' + caveRunsUsed() + '/' + caveLimit();
+  sub.textContent = '今日进洞 ' + caveRunsUsed() + ' / ' + caveLimit();
   body.appendChild(sub);
   const list = document.createElement('div'); list.className = 'floorList';
   FLOORS.forEach(f => {
@@ -2651,25 +2622,23 @@ function openFloorModal() {
     const row = document.createElement('div'); row.className = 'floorRow' + (ok ? '' : ' locked');
     const info = document.createElement('div'); info.className = 'floorInfo';
     const nm = document.createElement('div'); nm.className = 'floorName';
-    nm.textContent = f.id + ' 层 · ' + f.name + (f.boss ? '（Boss：' + f.boss.name + '）' : '');
-    const ds = document.createElement('div'); ds.className = 'floorDesc'; ds.textContent = f.desc + ' · 5 波';
+    nm.textContent = f.id + ' 层 · ' + f.name;
+    const ds = document.createElement('div'); ds.className = 'floorDesc';
+    ds.textContent = '掉落：' + (MATNAME[f.drops[0][0]] || '材料');
     info.appendChild(nm); info.appendChild(ds);
     if (!ok) {
       const lk = document.createElement('div'); lk.className = 'floorLock';
-      const reasons = [];
-      if (!biz) {
-        const u = UNLOCK_DEFS.find(x => x.id === 'floor' + f.id);
-        reasons.push('解锁条件：' + (u ? u.need : '继续经营') + '（当前卖出 ' + S.sold + '）');
-      }
-      if (tl) reasons.push('天赋条件：需点亮「' + tl + '」');
-      lk.textContent = reasons.join('；');
+      const u = UNLOCK_DEFS.find(x => x.id === 'floor' + f.id);
+      lk.textContent = '解锁：' + (biz ? '需点亮天赋「' + tl + '」' : (u ? u.need : '继续经营'));
       info.appendChild(lk);
     }
-    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'floorBtn';
-    btn.textContent = ok ? '进入' : '未解锁';
-    btn.disabled = !ok;
-    btn.addEventListener('click', () => beginDive(f.id));
-    row.appendChild(info); row.appendChild(btn);
+    row.appendChild(info);
+    if (ok) {
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'floorBtn';
+      btn.textContent = '进入';
+      btn.addEventListener('click', () => beginDive(f.id));
+      row.appendChild(btn);
+    }
     list.appendChild(row);
   });
   body.appendChild(list);
@@ -3465,6 +3434,15 @@ function ninjaPrep() {
     NINJA_W[k] = c2;
   }
 }
+function tintNinjaVariant(srcKey, dstKey, col) {
+  const src = NINJA[srcKey]; if (!src || !NINJA_FR[srcKey]) return;
+  const c = bossTintCanvas(src, col);
+  NINJA[dstKey] = c; NINJA_FR[dstKey] = NINJA_FR[srcKey]; NINJA_BB[dstKey] = NINJA_BB[srcKey];
+  const w = document.createElement('canvas'); w.width = c.width; w.height = c.height;
+  const wx = w.getContext('2d'); wx.drawImage(c, 0, 0);
+  wx.globalCompositeOperation = 'source-in'; wx.fillStyle = '#ffffff'; wx.fillRect(0, 0, w.width, w.height);
+  NINJA_W[dstKey] = w;
+}
 function drawNinjaHero(p) {
   const info = NINJA_BB['hero-spark']; const im = NINJA['hero-spark'];
   const row = p.facing === 'down' ? 0 : p.facing === 'up' ? 1 : p.facing === 'left' ? 2 : 3;
@@ -3560,20 +3538,6 @@ function drawMonster(e, alpha, white) {
   if (e.flash > 0) {
     const hk = clamp(e.flash / 0.16, 0, 1);
     sy *= 1 - 0.14 * hk; sx *= 1 + 0.10 * hk;
-  }
-  if (e.mon) {
-    // 单图怪（可爱史莱姆）
-    const im = white ? MON_W[e.mon] : MON[e.mon];
-    if (!im) return;
-    const w = Math.min(h * im.width / im.height, h * 1.42);
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    if (alpha !== undefined && alpha !== 1) ctx.globalAlpha = alpha;
-    ctx.translate(e.x, e.y + 2);
-    ctx.scale(sx, sy);
-    ctx.drawImage(im, -w / 2, -h, w, h);
-    ctx.restore();
-    return;
   }
   // Ninja Adventure 行走图：按朝向行 + 行走帧
   const key = e.sheet; const info = NINJA_BB[key];
@@ -4011,7 +3975,7 @@ function openShelfBin() {
     const ct = document.createElement('div'); ct.className = 'bcCnt'; ct.textContent = '×' + n;
     const pr = document.createElement('div'); pr.className = 'bcPrice';
     const mul = isRare ? 2 * (1 + 0.25 * talentLv('rarePrice')) : Math.pow(2, lvl - 1);
-    pr.textContent = Math.round(r.price * mul * (1 + 0.15 * (S.day - 1))) + ' 金';
+    pr.textContent = Math.round(r.price * mul * (1 + 0.08 * (S.day - 1))) + ' 金';
     c.appendChild(nm); c.appendChild(lv); c.appendChild(ct); c.appendChild(pr);
     if (onShelf) c.addEventListener('click', () => { shelfTake(type, lvl, n); openShelfBin(); });
     else c.addEventListener('click', () => { shelfPut(type, lvl, n); openShelfBin(); });
@@ -4448,13 +4412,13 @@ function openHelp() {
   const body = $('modalBody');
   const lines = [
     '1. 按住屏幕拖动在营地走路。打怪捡回的材料直接进仓库，点右上角 ☰ 菜单里的「仓库」看数量；走到后院锻造炉按「锻造」，从仓库扣材料打装备，成品放进铁砧左边的成品箱。点成品箱或屏幕上方「货架」按钮打开上架台：上面是货架格子，下面是成品箱；点成品箱里的装备卡片整叠上架，点货架上的卡片整叠收回，同种同档堆叠占 1 格，货架格数随店铺等级扩容 12 / 18 / 24 / 36 格。也可以走近成品箱抱起（最多 10 件），走到店铺后墙外侧的后路自动上架。',
-    '2. 点右下角木牌「开业」开始营业（再点变「打烊」）。开业前街上只有路人走过，开业后每 4-7 秒来一个路人，货架有货时至少三成停下：一部分到柜台前排队，一部分进店在货架前逛，看中后自动成交（也可点顾客立即交货），钱飞到收银台；走近收银台点「收钱」入账，或者打烊自动收。',
+    '2. 点右下角木牌「开业」开始营业（再点变「打烊」，打烊后变「睡觉」，一块木牌三个状态轮换）。开业前街上只有路人走过，开业后每 4-7 秒来一个路人，货架有货时至少三成停下：一部分到柜台前排队，一部分进店在货架前逛，看中后自动成交（也可点顾客立即交货），钱飞到收银台；走近收银台点「收钱」入账，或者打烊自动收。',
     '3. 点右下角木牌「打烊」结束营业进入夜晚，弹窗里可以升级能力（花费已收紧，要攒钱）。店铺升级在右上角 ☰ 菜单「店铺」里：1→2 需累计卖出 30 件 + 300 金，2→3 需 90 件 + 900 金，3→4 需 200 件 + 2500 金；达标会发光，点升级扣金币换整张新地图（金光纸屑欢呼 2 秒），货架容量 12/18/24/36。',
-    '3.5 店铺门口左侧有委托板：每天 3 个委托（只出已解锁装备、不重复），要指定武器数量，交货奖励金币 ×1.5 + 材料，只限当天（打烊后刷新）；点委托板或走近按「委托」查看。',
+    '3.5 店铺门口左侧有委托板：每天 3 个委托（只出已解锁装备、不重复），要指定武器数量，交货奖励金币 ×1.25 + 材料，只限当天（打烊后刷新）；点委托板或走近按「委托」查看。',
     '4. 走近左上山洞选层进洞（白天晚上都能进，营业中要先打烊）：每天可进 2 次，随天数或店铺等级提升到 3-5 次；共 10 层，每层 5 波，第 5 波是 Boss；前期先开 1-5 层，通关第 5 层后自动开放 6-7 层，通关第 7 层后自动开放 8-10 层。每层掉对应材料：1 铁片 / 2 兽骨 / 3 蓝水晶 / 4 精铁 / 5 火焰石 / 6 寒冰石 / 7 雷电石 / 8 暗影石 / 9 龙骨 / 10 星辰石，依次解锁更贵的 10 种装备。简化肉鸽玩法：按住屏幕 360 度拖动走位，自动攻击最近的怪；每清完一波三选一挑流派强化（攻击 / 攻速 / 多发 / 爆炸 / 回血 / 移速 / 暴击 / 冰霜），只在本趟有效。打怪掉的材料自动飞向你，偶尔掉爱心回血，精英和 Boss 掉宝箱；10 个 Boss 技能各不相同（冲刺 / 召唤 / 毒圈 / 弹幕 / 冰冻 / 雷电链 / 分身 / 火墙 / 吸血 / 全屏红圈），红圈预警记得走位躲开。打不过可撤退（材料保留一半）。',
-    '5. 营地左上的枯树是网状天赋树：约 40 个节点分战斗（攻击/攻速/暴击/移速/生命/吸血/范围/宝箱嗅觉/满载而归/进洞次数）、经营（锻造速度/品质/极品溢价/客流/耐心/货架扩容/长桌摆货/委托奖励/店铺折扣/招牌）、后勤（小帮工学徒·伙计·掌柜/帮工勤快/仓库扩容/村子建设/季节活动/采集术/省料/茶摊/钱串）三条分支；点亮相邻节点才解锁下一层，分支越深越贵（节点右上角数字是花费，1-4 点），点节点看说明再确认点亮；点亮越多树越茂盛。',
+    '5. 营地左上的枯树是网状天赋树：约 40 个节点分战斗（攻击/攻速/暴击/移速/生命/吸血/范围/宝箱嗅觉/满载而归/进洞次数）、经营（锻造速度/品质/极品溢价/客流/耐心/货架扩容/货架加层/委托奖励/店铺折扣/招牌）、后勤（小帮工学徒·伙计·掌柜/帮工勤快/仓库扩容/村子建设/季节活动/采集术/省料/茶摊/钱串）三条分支；点亮相邻节点才解锁下一层，分支越深越贵（节点右上角数字是花费，1-4 点），点节点看说明再确认点亮；点亮越多树越茂盛。',
     '6. 锻造偶尔会敲出「极品」装备：卖价翻倍（×2），主角会高兴地跳起来；极品上架后金光环绕，还会吸引更多顾客进店。铁砧上方的小绿条是锻造进度，每敲一下都有叮当声和飞溅火花；升级里的「锻造速度」可以让敲得更快。右上角 ☰ 菜单里的「音效 开/关」可随时静音（同时停 BGM 与音效）。店铺背景音乐用仓库里的夜市 BGM（准备 / 营业两首循环，音量约为原来的三分之一，切换淡入淡出 1 秒）；进洞停 BGM 只留战斗音效（打击 / 爆炸 / 拾取 / 升级 / 宝箱做多做爽）；金币、卖货、收钱用短促的仓库市集音效。',
-    '7. 店铺前面两侧各有一张长木桌：货架摆不下的装备会自动摆到桌上堆叠（基础 4 格，天赋「长桌摆货」每级 +2 格），桌子不挡主路。',
+    '7. 装备全部摆在店铺货架里；不再用代码画长桌等家具，日后换大货架素材再接。',
     '金币、天数、库存、天赋、解锁进度都会自动保存。'
   ];
   for (const t of lines) {
@@ -4631,7 +4595,7 @@ function bindUi() {
   const stb = $('stallBtn'); if (stb) stb.addEventListener('click', () => {
     if (scene !== 'camp' || modalKind || changing) return;
     if (shopOpen) { endDay(); return; }
-    if (S.night) { endDay(); return; }
+    if (S.night) { sleepNextDay(); return; }
     openShop();
   });
   const sb = $('shelfBtn'); if (sb) sb.addEventListener('click', openShelfBin);
@@ -4683,8 +4647,6 @@ async function boot() {
   if (A.props) for (const k in A.props) jobs.push(loadImg(A.props[k]).then(im => { PROP[k] = toneImg(im); }));
   if (A.containers) for (const k in A.containers) jobs.push(loadImg(A.containers[k]).then(im => { CONT[k] = toneImg(im); }));
   if (A.crates) for (const k in A.crates) jobs.push(loadImg(A.crates[k]).then(im => { CRATE[k] = toneImg(im); }));
-  if (A.bosses) for (const k in A.bosses) jobs.push(loadImg(A.bosses[k]).then(im => { BOSS[k] = toneImg(im, 1.10); }));
-  if (A.monsters) for (const k in A.monsters) jobs.push(loadImg(A.monsters[k]).then(im => { MON[k] = toneImg(im, 1.10); }));
   if (A.extraIcons) for (const k in A.extraIcons) jobs.push(loadImg(A.extraIcons[k]).then(im => { IMG[k] = im; }));
   if (A.ninja) {
     for (const k in A.ninja.sheets) jobs.push(loadImg(A.ninja.sheets[k].data).then(im => { NINJA[k] = toneImg(im, 1.08); NINJA_FR[k] = { fw: A.ninja.sheets[k].frameWidth, fh: A.ninja.sheets[k].frameHeight }; }));
@@ -4692,6 +4654,7 @@ async function boot() {
   }
   await Promise.all(jobs);
   ninjaPrep();
+  tintNinjaVariant('grunt', 'slime', '#7fe07a'); // 像素素材库小怪变色：绿忍（原史莱姆位）
   buildBossTints();
   // 逐个验收人物帧绑定：7 个 NPC 各 3 走路帧 + 1 背面；主角 3 朝向×3 帧 + 3 搬运帧
   for (const p of NPC_KEYS) {
