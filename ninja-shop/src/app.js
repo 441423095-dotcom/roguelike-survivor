@@ -265,35 +265,58 @@ const MATS = [
   { k: 'iron', name: '铁片', icon: 'iron' },
   { k: 'bone', name: '兽骨', icon: 'bone' },
   { k: 'blueCrystal', name: '蓝水晶', icon: 'blueCrystal' },
+  { k: 'fineIron', name: '精铁', icon: 'fineIron' },
   { k: 'fireStone', name: '火焰石', icon: 'fireStone' },
-  { k: 'fineIron', name: '精铁', icon: 'fineIron' }
+  { k: 'iceStone', name: '寒冰石', icon: 'iceStone' },
+  { k: 'thunderStone', name: '雷电石', icon: 'thunderStone' },
+  { k: 'shadowStone', name: '暗影石', icon: 'shadowStone' },
+  { k: 'dragonBone', name: '龙骨', icon: 'dragonBone' },
+  { k: 'starStone', name: '星辰石', icon: 'starStone' }
 ];
 const MATNAME = {}, MATICON = {};
 MATS.forEach(m => { MATNAME[m.k] = m.name; MATICON[m.k] = m.icon; });
 const RECIPES = [
   { id: 'shuriken', st: 'forge', name: '手里剑', icon: 'shuriken', cost: { iron: 2 }, price: 17, time: 1.2, unlock: null },
-  { id: 'kunai', st: 'forge', name: '苦无', icon: 'kunai', cost: { bone: 1, iron: 1 }, price: 21, time: 1.4, unlock: 'kunai' },
-  { id: 'bracer', st: 'forge', name: '护腕', icon: 'bracer', cost: { bone: 2, iron: 1 }, price: 26, time: 1.5, unlock: 'bracer' },
-  { id: 'katana', st: 'forge', name: '忍刀', icon: 'katana', cost: { fineIron: 1, bone: 2 }, price: 30, time: 1.7, unlock: 'katana' },
-  { id: 'vest', st: 'forge', name: '忍者背心', icon: 'vest', cost: { blueCrystal: 2, fineIron: 2 }, price: 34, time: 1.8, unlock: 'vest' }
+  { id: 'kunai', st: 'forge', name: '苦无', icon: 'kunai', cost: { bone: 2, iron: 1 }, price: 22, time: 1.4, unlock: 'kunai' },
+  { id: 'bracer', st: 'forge', name: '护腕', icon: 'bracer', cost: { blueCrystal: 2, bone: 1 }, price: 28, time: 1.5, unlock: 'bracer' },
+  { id: 'katana', st: 'forge', name: '忍刀', icon: 'katana', cost: { fineIron: 2, blueCrystal: 1 }, price: 36, time: 1.7, unlock: 'katana' },
+  { id: 'vest', st: 'forge', name: '忍者背心', icon: 'vest', cost: { fireStone: 2, fineIron: 2 }, price: 46, time: 1.8, unlock: 'vest' },
+  { id: 'iceKatana', st: 'forge', name: '冰忍刀', icon: 'iceKatana', cost: { iceStone: 2, blueCrystal: 2 }, price: 58, time: 2.0, unlock: 'iceKatana' },
+  { id: 'thunderShuriken', st: 'forge', name: '雷手里剑', icon: 'thunderShuriken', cost: { thunderStone: 2, fineIron: 2 }, price: 72, time: 2.1, unlock: 'thunderShuriken' },
+  { id: 'shadowKunai', st: 'forge', name: '影苦无', icon: 'shadowKunai', cost: { shadowStone: 2, thunderStone: 1 }, price: 88, time: 2.2, unlock: 'shadowKunai' },
+  { id: 'dragonArmor', st: 'forge', name: '龙鳞甲', icon: 'dragonArmor', cost: { dragonBone: 2, fireStone: 2 }, price: 106, time: 2.4, unlock: 'dragonArmor' },
+  { id: 'starKatana', st: 'forge', name: '星辰忍刀', icon: 'starKatana', cost: { starStone: 2, dragonBone: 2 }, price: 128, time: 2.6, unlock: 'starKatana' }
 ];
 const RMAP = {}; RECIPES.forEach(r => RMAP[r.id] = r);
-const SHELF_TYPES = ['shuriken', 'kunai', 'bracer', 'katana', 'vest'];
+const SHELF_TYPES = RECIPES.map(r => r.id);
 
+const hasClear = n => !!(S.firstClear && S.firstClear[n - 1]);
 const UNLOCK_DEFS = [
-  { id: 'floor2', name: '山洞2层「深洞」', need: '累计卖出 25 且到第 3 天', test: () => S.sold >= 25 && S.day >= 3 },
-  { id: 'merge2', name: '二阶合成', need: '累计卖出 40', test: () => S.sold >= 40 },
-  { id: 'kunai', name: '新武器「苦无」', need: '累计卖出 60 且到第 6 天', test: () => S.sold >= 60 && S.day >= 6 },
-  { id: 'bracer', name: '新武器「护腕」', need: '累计卖出 100 且到第 9 天', test: () => S.sold >= 100 && S.day >= 9 },
-  { id: 'merge3', name: '三阶合成', need: '累计卖出 130', test: () => S.sold >= 130 },
-  { id: 'floor3', name: '山洞3层「熔洞」', need: '累计卖出 130 且到第 12 天', test: () => S.sold >= 130 && S.day >= 12 },
-  { id: 'katana', name: '新武器「忍刀」', need: '累计卖出 160 且到第 14 天', test: () => S.sold >= 160 && S.day >= 14 },
-  { id: 'vest', name: '新武器「忍者背心」', need: '累计卖出 220 且到第 18 天', test: () => S.sold >= 220 && S.day >= 18 }
+  { id: 'merge2', name: '二阶合成', need: '累计卖出 12', test: () => S.sold >= 12 },
+  { id: 'floor2', name: '山洞2层「深洞」', need: '通关 1 层 + 累计卖出 10', test: () => hasClear(1) && S.sold >= 10 },
+  { id: 'kunai', name: '新武器「苦无」', need: '通关 1 层 + 累计卖出 15', test: () => hasClear(1) && S.sold >= 15 },
+  { id: 'floor3', name: '山洞3层「蓝晶洞」', need: '通关 2 层 + 累计卖出 40', test: () => hasClear(2) && S.sold >= 40 },
+  { id: 'bracer', name: '新装备「护腕」', need: '通关 2 层 + 累计卖出 45', test: () => hasClear(2) && S.sold >= 45 },
+  { id: 'merge3', name: '三阶合成', need: '累计卖出 60', test: () => S.sold >= 60 },
+  { id: 'floor4', name: '山洞4层「铁匠洞」', need: '通关 3 层 + 累计卖出 80', test: () => hasClear(3) && S.sold >= 80 },
+  { id: 'katana', name: '新武器「忍刀」', need: '通关 3 层 + 累计卖出 85', test: () => hasClear(3) && S.sold >= 85 },
+  { id: 'floor5', name: '山洞5层「火岩洞」', need: '通关 4 层 + 累计卖出 120', test: () => hasClear(4) && S.sold >= 120 },
+  { id: 'vest', name: '新装备「忍者背心」', need: '通关 4 层 + 累计卖出 130', test: () => hasClear(4) && S.sold >= 130 },
+  { id: 'floor6', name: '山洞6层「寒冰洞」', need: '通关 5 层 + 累计卖出 170（后期）', test: () => hasClear(5) && S.sold >= 170 },
+  { id: 'iceKatana', name: '新武器「冰忍刀」', need: '通关 5 层 + 累计卖出 180', test: () => hasClear(5) && S.sold >= 180 },
+  { id: 'floor7', name: '山洞7层「雷穴」', need: '通关 6 层 + 累计卖出 240（后期）', test: () => hasClear(6) && S.sold >= 240 },
+  { id: 'thunderShuriken', name: '新武器「雷手里剑」', need: '通关 6 层 + 累计卖出 250', test: () => hasClear(6) && S.sold >= 250 },
+  { id: 'floor8', name: '山洞8层「暗影洞」', need: '通关 7 层 + 累计卖出 320（后期）', test: () => hasClear(7) && S.sold >= 320 },
+  { id: 'shadowKunai', name: '新武器「影苦无」', need: '通关 7 层 + 累计卖出 330', test: () => hasClear(7) && S.sold >= 330 },
+  { id: 'floor9', name: '山洞9层「龙骨洞」', need: '通关 8 层 + 累计卖出 420（后期）', test: () => hasClear(8) && S.sold >= 420 },
+  { id: 'dragonArmor', name: '新装备「龙鳞甲」', need: '通关 8 层 + 累计卖出 430', test: () => hasClear(8) && S.sold >= 430 },
+  { id: 'floor10', name: '山洞10层「星辰洞」', need: '通关 9 层 + 累计卖出 540（后期）', test: () => hasClear(9) && S.sold >= 540 },
+  { id: 'starKatana', name: '新武器「星辰忍刀」', need: '通关 9 层 + 累计卖出 560', test: () => hasClear(9) && S.sold >= 560 }
 ];
 const isUnlocked = id => { if (S.allUnlocked) return true; const u = UNLOCK_DEFS.find(x => x.id === id); return !u || u.test(); };
 const TALENTS = [
-  { id: 'hp20', name: '深洞通行证', desc: '点亮后解锁山洞 2 层「深洞」' },
-  { id: 'aoedmg', name: '熔洞通行证', desc: '点亮后解锁山洞 3 层「熔洞」' }
+  { id: 'hp20', name: '深洞通行证', desc: '点亮后可进入后期山洞 6-7 层' },
+  { id: 'aoedmg', name: '熔洞通行证', desc: '点亮后可进入后期山洞 8-10 层' }
 ];
 const hasTalent = id => S.talents.indexOf(id) >= 0;
 
@@ -301,17 +324,16 @@ const UPG = [
   { id: 'dmg', name: '武器伤害', base: 45, inc: 1.55, max: 8 },
   { id: 'spd', name: '移动速度', base: 38, inc: 1.5, max: 8 },
   { id: 'craft', name: '锻造速度', base: 53, inc: 1.55, max: 6 },
-  { id: 'shelf', name: '货架容量', base: 60, inc: 1.6, max: 8 },
   { id: 'pat', name: '顾客耐心', base: 45, inc: 1.5, max: 8 }
 ];
 function zeroProd() { const o = {}; RECIPES.forEach(r => o[r.id] = [0, 0, 0]); return o; }
 function defaultState() {
   return {
     gold: 0, day: 1,
-    mats: { iron: 2, bone: 1, blueCrystal: 0, fireStone: 0, fineIron: 0 },
+    mats: { iron: 2, bone: 1, blueCrystal: 0, fineIron: 0, fireStone: 0, iceStone: 0, thunderStone: 0, shadowStone: 0, dragonBone: 0, starStone: 0 },
     prod: zeroProd(), pile: zeroProd(),
     up: { dmg: 0, spd: 0, craft: 0, shelf: 0, pat: 0 },
-    sold: 0, tp: 0, talents: [], firstClear: [false, false, false],
+    sold: 0, tp: 0, talents: [], firstClear: [false, false, false, false, false, false, false, false, false, false],
     kills: 0, killsClaimed: 0, pendingGold: 0, noticed: {},
     introSeen: false, allUnlocked: false, sfx: true,
     caveRuns: 0, caveRunsDay: 1, shopLv: 1, comm: null
@@ -336,7 +358,7 @@ function loadState() {
     d.sold = Math.max(0, s.sold | 0);
     d.tp = Math.max(0, s.tp | 0);
     if (Array.isArray(s.talents)) d.talents = s.talents.filter(id => TALENTS.some(t => t.id === id));
-    if (Array.isArray(s.firstClear)) for (let i = 0; i < 3; i++) d.firstClear[i] = !!s.firstClear[i];
+    if (Array.isArray(s.firstClear)) for (let i = 0; i < 10; i++) d.firstClear[i] = !!s.firstClear[i];
     d.kills = Math.max(0, s.kills | 0);
     d.killsClaimed = Math.max(0, s.killsClaimed | 0);
     d.pendingGold = Math.max(0, s.pendingGold | 0);
@@ -356,7 +378,13 @@ sfxOn = S.sfx !== false;
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
 const cnt = (t, l) => (S.prod[t] && S.prod[t][l - 1]) || 0;
 function totalProd() { let n = 0; for (const t in S.prod) for (const c of S.prod[t]) n += c; return n; }
-const shelfCap = () => 12 + 4 * S.up.shelf;
+const shelfCap = () => [0, 12, 18, 24, 36][Math.min(4, Math.max(1, S.shopLv || 1))];
+function shelfEntries() {
+  const list = [];
+  for (const r of RECIPES) for (let l = 1; l <= 3; l++) if (cnt(r.id, l) > 0) list.push({ type: r.id, lvl: l, n: cnt(r.id, l) });
+  return list;
+}
+function shelfUsed() { return shelfEntries().length; }
 const pileCnt = (t, l) => (S.pile[t] && S.pile[t][l - 1]) || 0;
 function stationPileTotal(st) { let n = 0; for (const r of RECIPES) if (r.st === st) for (const c of S.pile[r.id]) n += c; return n; }
 function checkUnlocks(silent) {
@@ -382,9 +410,9 @@ function caveRunsUsed() {
 }
 function caveLeft() { return Math.max(0, caveLimit() - caveRunsUsed()); }
 function matUnlocked(k) {
-  if (k === 'iron') return true;
-  if (k === 'bone' || k === 'blueCrystal') return isUnlocked('floor2');
-  return isUnlocked('floor3');
+  const i = MATS.findIndex(m => m.k === k);
+  if (i <= 0) return true;
+  return isUnlocked('floor' + (i + 1));
 }
 
 /* ============================ 全局运行态 ============================ */
@@ -653,7 +681,8 @@ const TAP = {
   counter: { x: 0, y: 0, r: 60 },
   house: { x: 936, y: 436, r: 80 },
   stall: { x: 0, y: 0, r: 150 },
-  comm: { x: 0, y: 0, r: 64 }
+  comm: { x: 0, y: 0, r: 64 },
+  bin: { x: 572, y: 226, r: 48 }
 };
 const UPLOAD_POS = { x: 512, y: 308, r: 74 };   // 店铺后墙外后路：抱货走近自动上架
 const FIN_POS = { forge: { x: 572, y: 232, r: 58 } };
@@ -846,13 +875,13 @@ function tryPickup() {
   const st = 'forge';
   if (hero.carry.length) return;
   if (stationPileTotal(st) <= 0) return;
-  const free = shelfCap() - totalProd();
+  const free = Math.max(0, shelfCap() - shelfUsed());
   if (free <= 0) {
-    if (shelfToastT <= 0) { toast('货架满了，先去卖货或升级货架'); shelfToastT = 2.2; SFX.deny(); }
+    if (shelfToastT <= 0) { toast('货架格满了：点成品箱整理上架，或升级店铺扩容'); shelfToastT = 2.2; SFX.deny(); }
     return;
   }
   const entries = pileEntries(st);
-  const takeN = Math.min(10, free, entries.length);
+  const takeN = Math.min(10, free * 3, entries.length);
   if (takeN <= 0) return;
   for (let i = 0; i < takeN; i++) {
     const it = entries[i];
@@ -868,8 +897,9 @@ function tryPickup() {
 function unloadCarry(dt) {
   carryT -= dt;
   if (carryT > 0) return;
-  if (totalProd() >= shelfCap()) {
-    if (shelfToastT <= 0) { toast('货架满了'); shelfToastT = 2.0; SFX.deny(); }
+  const it0 = hero.carry[0];
+  if (it0 && cnt(it0.type, it0.lvl) <= 0 && shelfUsed() >= shelfCap()) {
+    if (shelfToastT <= 0) { toast('货架格满了：点成品箱整理上架，或升级店铺扩容'); shelfToastT = 2.0; SFX.deny(); }
     return;
   }
   const it = hero.carry.shift();
@@ -950,7 +980,7 @@ function reindexSlots() {
   }
 }
 function stopChance() {
-  const fill = clamp(totalProd() / Math.max(1, shelfCap()), 0, 1);
+  const fill = clamp(shelfUsed() / Math.max(1, shelfCap()), 0, 1);
   const unl = clamp((unlockedRecipes().length / RECIPES.length - 0.2) / 0.8, 0, 1);
   return clamp(0.30 + 0.25 * fill + 0.15 * unl, 0.30, 0.70);
 }
@@ -978,7 +1008,6 @@ function chooseOrder(c) {
   let lvl = r < 0.78 ? 1 : (r < 0.96 ? 2 : 3);
   if (!isUnlocked('merge2')) lvl = 1;
   else if (!isUnlocked('merge3') && lvl > 2) lvl = 2;
-  if (S.day <= 1) lvl = 1;
   const rec = pickOne(poolR);
   const big = Math.random() < 0.12;
   c.type = rec.id; c.lvl = lvl; c.big = big; c.qty = big ? 2 : 1;
@@ -1491,48 +1520,46 @@ function drawFinishedPiles() {
   ctx.drawImage(im, x - w / 2, y - h, w, h);
   ctx.restore();
   if (total > 0) tag(x, y - h - 11, '×' + total);
+  tag(x, y + 15, '成品箱 · 点上架', '#ffe9b0', 'rgba(28,17,9,.78)', 14);
 }
 function drawShelfStock() {
-  SHELF_TYPES.forEach((t, i) => {
-    const cx = SHELF_X[i];
-    const total = cnt(t, 1) + cnt(t, 2) + cnt(t, 3);
-    if (total <= 0) return;
-    const arr = [];
-    for (let l = 1; l <= 3; l++) {
-      const cc = cnt(t, l);
-      for (let k = 0; k < Math.min(cc, 4); k++) arr.push(l);
-    }
-    const vis = arr.slice(0, 12);
-    const cols = total <= 4 ? 2 : total <= 8 ? 3 : 4;
-    const size = (total <= 4 ? 26 : total <= 8 ? 22 : 19) * SHELF_ICON_K;
-    const gapX = size * 0.72, gapY = size * 0.52;
-    const b = bounceT[t] || 0;
-    const rows = Math.ceil(vis.length / cols);
+  const ents = shelfEntries();
+  const groups = [[], [], [], [], []];
+  ents.forEach((e, i) => groups[i % 5].push(e));
+  groups.forEach((g, gi) => {
+    if (!g.length) return;
+    const cx = SHELF_X[gi];
+    const total = g.reduce((a, b) => a + b.n, 0);
+    const vis = g.slice(0, 2);
+    const cols = vis.length;
+    const size = (cols === 1 ? 27 : 22) * SHELF_ICON_K;
+    const gapX = size * 1.28;
     for (let j = 0; j < vis.length; j++) {
-      const r = Math.floor(j / cols), c = j % cols;
-      const rowW = Math.min(cols, vis.length - r * cols);
-      let px = cx + (c - (rowW - 1) / 2) * gapX;
-      let py = SHELF_BASE_Y - size * 0.45 - r * gapY;
-      let sc = 1;
-      if (b > 0) { const k = Math.abs(Math.sin(b * Math.PI * 2)); sc = 1 + 0.25 * k; py -= 5 * k; }
-      icon(RMAP[t].icon, px, py, size * sc);
-      if (vis[j] > 1) {
-        const bx = px + size * 0.34, by = py - size * 0.32;
+      const px = cx + (j - (cols - 1) / 2) * gapX;
+      const py = SHELF_BASE_Y - size * 0.5;
+      const e = vis[j];
+      const b = bounceT[e.type] || 0;
+      let sc = 1, dy = 0;
+      if (b > 0) { const k = Math.abs(Math.sin(b * Math.PI * 2)); sc = 1 + 0.22 * k; dy = -5 * k; }
+      icon(RMAP[e.type].icon, px, py + dy, size * sc);
+      if (e.lvl > 1) {
+        const bx = px + size * 0.36, by = py + dy - size * 0.36;
         ctx.beginPath(); ctx.arc(bx, by, 6.5, 0, TAU);
-        ctx.fillStyle = vis[j] === 2 ? '#c9d8e6' : '#ffd24d'; ctx.fill();
+        ctx.fillStyle = e.lvl === 2 ? '#c9d8e6' : '#ffd24d'; ctx.fill();
         ctx.lineWidth = 2; ctx.strokeStyle = '#3b2412'; ctx.stroke();
-        txt(String(vis[j]), bx, by + 1, 10, '#3b2412', 'center', null);
+        txt(String(e.lvl), bx, by + 1, 10, '#3b2412', 'center', null);
       }
+      txt('×' + e.n, px, py + dy + size * 0.66, 12, '#fff2c8', 'center', '#2a180c');
     }
-    const ty = SHELF_BASE_Y - size * 0.45 - (rows - 1) * gapY - size * 0.55 - 8;
-    if (SHELF_ICON_K < 0.95) txt('×' + total, cx, ty, 12, '#ffe9b0', 'center', '#2a180c');
-    else tag(cx, ty, '×' + total, '#ffe9b0', 'rgba(28,17,9,.8)');
+    const ty = SHELF_BASE_Y - size * 1.16 - 10;
+    if (SHELF_ICON_K < 0.95) txt('共' + total, cx, ty, 12, '#ffe9b0', 'center', '#2a180c');
+    else tag(cx, ty, '共' + total, '#ffe9b0', 'rgba(28,17,9,.8)', 12);
   });
   for (const s of shelfFx) {
     const r = 12 + s.t * 70;
     ctx.save(); ctx.globalAlpha = Math.max(0, 1 - s.t / 0.75);
     ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(SHELF_X[SHELF_TYPES.indexOf(s.type)], SHELF_BASE_Y - 34, r, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(SHELF_X[SHELF_TYPES.indexOf(s.type) % 5], SHELF_BASE_Y - 34, r, 0, TAU); ctx.stroke();
     ctx.restore();
   }
 }
@@ -1784,38 +1811,47 @@ function drawCamp() {
 
 /* ============================ 山洞战斗（肉鸽简化版） ============================ */
 const FLOORS = [
-  {
-    id: 1, name: '浅洞', desc: '掉落：铁片 · 兽骨（小兵 / 老鼠 / 史莱姆）', hpMul: 1.0, dmgMul: 1.0, spdMul: 1.0,
-    pool: ['grunt', 'mouse', 'slime'],
-    drops: [['iron', 0.55], ['bone', 0.45]], normalCap: 18,
-    boss: { name: '食人花王', type: 'boar', key: 'boss-charger', h: 270, hp: 820, dmg: 16, r: 58, colors: ['#e04a4a', '#9ad06a', '#5a8a3a', '#ffe9a0'] },
-    bossLoot: { iron: 6, bone: 5 }
-  },
-  {
-    id: 2, name: '深洞', desc: '掉落：蓝水晶 · 兽骨（红蛛 / 青蟹 / 咒罐）', hpMul: 1.45, dmgMul: 1.3, spdMul: 1.06,
-    pool: ['rusher', 'sprinter', 'caster'],
-    drops: [['blueCrystal', 0.58], ['bone', 0.42]], normalCap: 18,
-    boss: { name: '独眼蛛后', type: 'bat', key: 'boss-orb', h: 264, hp: 1500, dmg: 20, r: 54, colors: ['#e04a4a', '#ff9a8a', '#7a1a1a', '#ffd0e0'] },
-    bossLoot: { blueCrystal: 7, bone: 6 }
-  },
-  {
-    id: 3, name: '熔洞', desc: '掉落：火焰石 · 精铁（石魔 / 赤眼 / 青蟹）', hpMul: 1.95, dmgMul: 1.6, spdMul: 1.12,
-    pool: ['brute', 'elite', 'sprinter'],
-    drops: [['fireStone', 0.55], ['fineIron', 0.45]], normalCap: 18,
-    boss: { name: '白焰鬼王', type: 'fox', key: 'boss', h: 280, hp: 2300, dmg: 25, r: 56, colors: ['#9ad0f0', '#ffffff', '#5a8ac0', '#fff0a0'] },
-    bossLoot: { fireStone: 7, fineIron: 6 }
-  }
+  { id: 1, name: '浅洞', desc: '掉落：铁片（小兵 / 老鼠 / 史莱姆）', hpMul: 1.0, dmgMul: 1.0, spdMul: 1.0,
+    pool: ['grunt', 'mouse', 'slime'], drops: [['iron', 1.0]], normalCap: 22,
+    boss: { name: '食人花王', skill: 'dash', key: 'boss-charger', tk: 'f1', tint: '#ff8a6a', h: 115, hp: 680, dmg: 12, r: 28, colors: ['#ff8a6a', '#9ad06a', '#5a8a3a', '#ffe9a0'] }, bossLoot: { iron: 10 } },
+  { id: 2, name: '深洞', desc: '掉落：兽骨（老鼠 / 史莱姆 / 红蛛）', hpMul: 1.36, dmgMul: 1.22, spdMul: 1.02,
+    pool: ['mouse', 'slime', 'rusher'], drops: [['bone', 1.0]], normalCap: 22,
+    boss: { name: '独眼蛛后', skill: 'summon', key: 'boss-orb', tk: 'f2', tint: '#8fd0ff', h: 115, hp: 1020, dmg: 14, r: 29, colors: ['#8fd0ff', '#cfe6ff', '#3a6a9a', '#ffffff'] }, bossLoot: { bone: 10 } },
+  { id: 3, name: '蓝晶洞', desc: '掉落：蓝水晶（小兵 / 红蛛 / 咒罐）', hpMul: 1.72, dmgMul: 1.44, spdMul: 1.04,
+    pool: ['grunt', 'rusher', 'caster'], drops: [['blueCrystal', 1.0]], normalCap: 22,
+    boss: { name: '毒沼蛤王', skill: 'poison', key: 'boss', tk: 'f3', tint: '#9ae06a', h: 115, hp: 1360, dmg: 16, r: 30, colors: ['#9ae06a', '#3fa84a', '#d6ff9a', '#2a5a32'] }, bossLoot: { blueCrystal: 10 } },
+  { id: 4, name: '铁匠洞', desc: '掉落：精铁（红蛛 / 青蟹 / 石魔）', hpMul: 2.08, dmgMul: 1.66, spdMul: 1.06,
+    pool: ['rusher', 'sprinter', 'brute'], drops: [['fineIron', 1.0]], normalCap: 22,
+    boss: { name: '千机弩兽', skill: 'barrage', key: 'boss-orb', tk: 'f4', tint: '#ffd24d', h: 115, hp: 1700, dmg: 19, r: 31, colors: ['#ffd24d', '#ff9a3a', '#8a5a1a', '#fff2b0'] }, bossLoot: { fineIron: 10 } },
+  { id: 5, name: '火岩洞', desc: '掉落：火焰石（咒罐 / 青蟹 / 赤眼）', hpMul: 2.44, dmgMul: 1.88, spdMul: 1.08,
+    pool: ['caster', 'sprinter', 'elite'], drops: [['fireStone', 1.0]], normalCap: 22,
+    boss: { name: '冰霜雪女', skill: 'freeze', key: 'boss', tk: 'f5', tint: '#c8f0ff', h: 115, hp: 2040, dmg: 21, r: 32, colors: ['#c8f0ff', '#8ad8ff', '#4a8ac8', '#ffffff'] }, bossLoot: { fireStone: 10 } },
+  { id: 6, name: '寒冰洞', desc: '掉落：寒冰石（小兵 / 咒罐 / 赤眼）', hpMul: 2.80, dmgMul: 2.10, spdMul: 1.10,
+    pool: ['grunt', 'caster', 'elite'], drops: [['iceStone', 1.0]], normalCap: 22,
+    boss: { name: '雷角兽', skill: 'chain', key: 'boss-charger', tk: 'f6', tint: '#ffe066', h: 115, hp: 2380, dmg: 23, r: 33, colors: ['#ffe066', '#fff6c8', '#8a6a1a', '#ffb347'] }, bossLoot: { iceStone: 10 } },
+  { id: 7, name: '雷穴', desc: '掉落：雷电石（青蟹 / 红蛛 / 赤眼）', hpMul: 3.16, dmgMul: 2.32, spdMul: 1.12,
+    pool: ['sprinter', 'rusher', 'elite'], drops: [['thunderStone', 1.0]], normalCap: 22,
+    boss: { name: '影分身忍者', skill: 'clone', key: 'boss', tk: 'f7', tint: '#a07aff', h: 115, hp: 2720, dmg: 25, r: 34, colors: ['#a07aff', '#5a3a9a', '#d6b8ff', '#2a1a4a'] }, bossLoot: { thunderStone: 10 } },
+  { id: 8, name: '暗影洞', desc: '掉落：暗影石（老鼠 / 咒罐 / 石魔）', hpMul: 3.52, dmgMul: 2.54, spdMul: 1.14,
+    pool: ['mouse', 'caster', 'brute'], drops: [['shadowStone', 1.0]], normalCap: 22,
+    boss: { name: '炎墙鬼', skill: 'wall', key: 'boss-charger', tk: 'f8', tint: '#ff7a3a', h: 115, hp: 3060, dmg: 27, r: 35, colors: ['#ff7a3a', '#ffd24d', '#b0301a', '#fff0a0'] }, bossLoot: { shadowStone: 10 } },
+  { id: 9, name: '龙骨洞', desc: '掉落：龙骨（石魔 / 赤眼 / 青蟹）', hpMul: 3.88, dmgMul: 2.76, spdMul: 1.16,
+    pool: ['brute', 'elite', 'sprinter'], drops: [['dragonBone', 1.0]], normalCap: 22,
+    boss: { name: '血蝠王', skill: 'leech', key: 'boss-orb', tk: 'f9', tint: '#ff5a7a', h: 115, hp: 3400, dmg: 30, r: 36, colors: ['#ff5a7a', '#8a1a3a', '#ffb0c0', '#ffe0e8'] }, bossLoot: { dragonBone: 10 } },
+  { id: 10, name: '星辰洞', desc: '掉落：星辰石（赤眼 / 石魔 / 咒罐）', hpMul: 4.24, dmgMul: 2.98, spdMul: 1.18,
+    pool: ['elite', 'brute', 'caster'], drops: [['starStone', 1.0]], normalCap: 22,
+    boss: { name: '星辰魔君', skill: 'ult', key: 'boss', tk: 'f10', tint: '#d0a0ff', h: 115, hp: 3740, dmg: 32, r: 38, colors: ['#d0a0ff', '#6ac8ff', '#fff2b0', '#3a2a7a'] }, bossLoot: { starStone: 10 } }
 ];
 // 小怪：sheet=Ninja Adventure 行走图（4 方向×4 帧），mon=单图（可爱史莱姆），mh=显示高度（主角 96px 的 58%-81%）
 const EK = {
-  grunt:    { hp: 40,  spd: 70,  dmg: 9,  r: 17, mh: 46, sheet: 'grunt',    cols: ['#7fb4d8', '#cfe6f5', '#3f6a8a', '#ffffff', '#ff5a4a'] },
-  mouse:    { hp: 22,  spd: 128, dmg: 6,  r: 13, mh: 56, sheet: 'mouse',    cols: ['#b98a5a', '#e8c89a', '#6a4a2a', '#fff0d0', '#ff5a4a'] },
-  slime:    { hp: 34,  spd: 56,  dmg: 8,  r: 16, mh: 58, mon: 'slime',      cols: ['#6f9c96', '#a6cabe', '#49625f', '#d6ece4', '#ff7a6a'] },
-  rusher:   { hp: 40,  spd: 108, dmg: 10, r: 15, mh: 60, sheet: 'rusher',   cols: ['#e05a4a', '#8a2a2a', '#5a8a4a', '#ffd0b0', '#ffe066'] },
-  sprinter: { hp: 44,  spd: 140, dmg: 10, r: 15, mh: 62, sheet: 'sprinter', cols: ['#6fd0c8', '#c8f5f0', '#3a7a8a', '#ffffff', '#ff6a5a'] },
-  caster:   { hp: 58,  spd: 60,  dmg: 12, r: 16, mh: 68, sheet: 'caster',   cols: ['#e05a6a', '#ffb0a0', '#8a2a3a', '#ffe066', '#ff4a4a'] },
-  brute:    { hp: 150, spd: 48,  dmg: 17, r: 23, mh: 78, sheet: 'brute',    cols: ['#d04a3a', '#ff9a6a', '#7a2a1a', '#ffd24d', '#fff0c0'] },
-  elite:    { hp: 105, spd: 84,  dmg: 15, r: 20, mh: 74, sheet: 'elite',    cols: ['#e04a5a', '#ffb0b0', '#8a1a2a', '#ffe066', '#ffffff'] }
+  grunt:    { hp: 30,  spd: 74,  dmg: 7,  r: 12, mh: 42, sheet: 'grunt',    cols: ['#7fb4d8', '#cfe6f5', '#3f6a8a', '#ffffff', '#ff5a4a'] },
+  mouse:    { hp: 16,  spd: 128, dmg: 5,  r: 10, mh: 38, sheet: 'mouse',    cols: ['#b98a5a', '#e8c89a', '#6a4a2a', '#fff0d0', '#ff5a4a'] },
+  slime:    { hp: 26,  spd: 58,  dmg: 6,  r: 12, mh: 40, mon: 'slime',      cols: ['#e07a4a', '#ffb05a', '#7a2a1a', '#ffe0a0', '#ff5a4a'] },
+  rusher:   { hp: 30,  spd: 112, dmg: 8,  r: 11, mh: 42, sheet: 'rusher',   cols: ['#e05a4a', '#8a2a2a', '#5a8a4a', '#ffd0b0', '#ffe066'] },
+  sprinter: { hp: 32,  spd: 142, dmg: 8,  r: 11, mh: 40, sheet: 'sprinter', cols: ['#6fd0c8', '#c8f5f0', '#3a7a8a', '#ffffff', '#ff6a5a'] },
+  caster:   { hp: 42,  spd: 62,  dmg: 10, r: 12, mh: 44, sheet: 'caster',   cols: ['#e05a6a', '#ffb0a0', '#8a2a3a', '#ffe066', '#ff4a4a'] },
+  brute:    { hp: 110, spd: 50,  dmg: 13, r: 15, mh: 46, sheet: 'brute',    cols: ['#d04a3a', '#ff9a6a', '#7a2a1a', '#ffd24d', '#fff0c0'] },
+  elite:    { hp: 78,  spd: 88,  dmg: 12, r: 14, mh: 46, sheet: 'elite',    cols: ['#e04a5a', '#ffb0b0', '#8a1a2a', '#ffe066', '#ffffff'] }
 };
 // 每波结束三选一的流派强化（本趟洞内生效，出洞清空，无局外成长）
 const AUGS = [
@@ -1852,10 +1888,11 @@ function refreshAugHud() {
 }
 const cave = {
   active: false, floor: 1, t: 0, wave: 0, state: '', spawnQ: [], spawnT: 0, breakT: 0, doneT: 0,
-  player: { x: 512, y: 500, hp: 100, maxhp: 100, r: 14, facing: 'down', moving: false, wasMoving: false, walkIdx: 0, walkDist: 0, walkFrame: 0, faceCand: '', faceHold: 0, inv: 0, hurtT: 0 },
+  player: { x: 512, y: 500, hp: 100, maxhp: 100, r: 9, facing: 'down', moving: false, wasMoving: false, walkIdx: 0, walkDist: 0, walkFrame: 0, faceCand: '', faceHold: 0, inv: 0, hurtT: 0, frozen: 0 },
   enemies: [], shots: [], fireballs: [], drops: [], telegraphs: [], rings: [], fxs: [],
   loot: {}, returned: null, kills: 0, atkCd: 0, shake: 0, hurtFlash: 0, banner: '', bannerT: 0, bannerKind: '', boss: null,
-  cracks: [], coinRain: [], bossIntroT: 0, bossIntroDur: 1.5, chests: 0, augPicked: false
+  cracks: [], coinRain: [], bossIntroT: 0, bossIntroDur: 1.5, chests: 0, augPicked: false,
+  poisons: [], walls: [], chains: [], clones: [], leech: null
 };
 const caveBgs = {};
 function buildCaveBg(floor) {
@@ -1864,8 +1901,8 @@ function buildCaveBg(floor) {
   const fl = IMG.floor;
   if (fl) { for (let yy = 0; yy < H; yy += 128) for (let xx = 0; xx < W; xx += 128) x.drawImage(fl, xx, yy, 128, 128); }
   else { x.fillStyle = '#2a2340'; x.fillRect(0, 0, W, H); }
-  const tints = { 1: 'rgba(17,13,36,0.80)', 2: 'rgba(8,16,46,0.82)', 3: 'rgba(42,12,16,0.80)' };
-  x.fillStyle = tints[floor] || tints[1]; x.fillRect(0, 0, W, H);
+  const tints = ['rgba(17,13,36,0.80)', 'rgba(8,16,46,0.82)', 'rgba(10,26,52,0.80)', 'rgba(36,24,16,0.80)', 'rgba(46,14,12,0.80)', 'rgba(14,34,52,0.82)', 'rgba(38,30,10,0.80)', 'rgba(22,10,34,0.82)', 'rgba(34,22,10,0.80)', 'rgba(20,12,44,0.82)'];
+  x.fillStyle = tints[floor - 1] || tints[0]; x.fillRect(0, 0, W, H);
   x.strokeStyle = 'rgba(120,105,170,.14)'; x.lineWidth = 2;
   for (let i = 0; i < 26; i++) {
     const px = rnd(0, W), py = rnd(0, H);
@@ -1893,12 +1930,12 @@ function buildCaveBg(floor) {
   caveBgs[floor] = c;
 }
 function floorTalentLock(floor) {
-  if (floor === 2 && !hasTalent('hp20')) return '深洞通行证';
-  if (floor === 3 && !hasTalent('aoedmg')) return '熔洞通行证';
+  if (floor >= 8 && !hasTalent('aoedmg')) return '熔洞通行证';
+  if (floor >= 6 && !hasTalent('hp20')) return '深洞通行证';
   return '';
 }
 function floorBizUnlocked(floor) {
-  return floor === 1 ? true : floor === 2 ? isUnlocked('floor2') : isUnlocked('floor3');
+  return floor === 1 ? true : isUnlocked('floor' + floor);
 }
 function enterCave() {
   if (scene !== 'camp' || modalKind || changing) return;
@@ -1931,8 +1968,8 @@ function openFloorModal() {
       const lk = document.createElement('div'); lk.className = 'floorLock';
       const reasons = [];
       if (!biz) {
-        const u = UNLOCK_DEFS.find(x => x.id === (f.id === 2 ? 'floor2' : 'floor3'));
-        reasons.push('经营条件：' + u.need + '（当前卖出 ' + S.sold + ' / 第 ' + S.day + ' 天）');
+        const u = UNLOCK_DEFS.find(x => x.id === 'floor' + f.id);
+        reasons.push('解锁条件：' + (u ? u.need : '继续经营') + '（当前卖出 ' + S.sold + '）');
       }
       if (tl) reasons.push('天赋条件：需点亮「' + tl + '」');
       lk.textContent = reasons.join('；');
@@ -1974,9 +2011,10 @@ function startCave(floor) {
   cave.loot = {}; cave.returned = null; cave.normalDrops = 0; cave.chests = 0; cave.augPicked = false;
   cave.kills = 0; cave.atkCd = 0; cave.shake = 0; cave.hurtFlash = 0; cave.banner = ''; cave.bannerT = 0; cave.bannerKind = ''; cave.boss = null;
   cave.cracks = []; cave.coinRain = []; cave.bossIntroT = 0;
+  cave.poisons = []; cave.walls = []; cave.chains = []; cave.clones = []; cave.leech = null;
   runReset(); refreshAugHud();
   const maxhp = 100;
-  Object.assign(cave.player, { x: 512, y: 500, hp: maxhp, maxhp, r: 14, facing: 'down', moving: false, wasMoving: false, walkIdx: 0, walkDist: 0, walkFrame: 0, faceCand: '', faceHold: 0, inv: 0, hurtT: 0 });
+  Object.assign(cave.player, { x: 512, y: 500, hp: maxhp, maxhp, r: 9, facing: 'down', moving: false, wasMoving: false, walkIdx: 0, walkDist: 0, walkFrame: 0, faceCand: '', faceHold: 0, inv: 0, hurtT: 0, frozen: 0 });
   joy.active = false; joy.dx = 0; joy.dy = 0;
   cave._lx = cave.player.x; cave._ly = cave.player.y;
   if (!caveBgs[floor]) buildCaveBg(floor);
@@ -1985,8 +2023,8 @@ function startCave(floor) {
 }
 function buildWave(floor, wave) {
   const f = FLOORS[floor - 1];
-  const counts = [6, 9, 12, 15];
-  const n = counts[Math.min(3, wave - 1)] + (floor - 1) * 2;
+  const counts = [6, 8, 10, 12];
+  const n = counts[Math.min(3, wave - 1)] + Math.min(8, floor - 1);
   const arr = [];
   for (let i = 0; i < n; i++) {
     let k = f.pool[Math.floor(Math.random() * f.pool.length)];
@@ -2014,18 +2052,18 @@ function spawnBoss() {
   const f = FLOORS[cave.floor - 1], bd = f.boss;
   cave.wave = 5; cave.spawnQ = []; cave.state = 'boss';
   cave.boss = {
-    name: bd.name, type: bd.type, key: bd.key, h: bd.h, colors: bd.colors, r: bd.r, dmg: bd.dmg,
-    x: 512, y: 408, hp: bd.hp, maxhp: bd.hp, anim: 0, flash: 0, cd: 3.0,
-    dash: null, hitCd: 0, dead: false, chargeT: 0, chargeDur: 0.8, seed: rnd(0, 6)
+    name: bd.name, type: bd.type, key: bd.key, tk: bd.tk, skill: bd.skill, h: bd.h, colors: bd.colors, r: bd.r, dmg: bd.dmg,
+    x: 512, y: 430, hp: bd.hp, maxhp: bd.hp, anim: 0, flash: 0, cd: 2.4,
+    dash: null, hitCd: 0, dead: false, chargeT: 0, chargeDur: 0.8, seed: rnd(0, 6), skillN: 0
   };
   cave.banner = bd.name; cave.bannerT = 1.5; cave.bannerKind = 'boss';
   cave.bossIntroT = 1.5; cave.bossIntroDur = 1.5;
   cave.shake = 26;
   cave.cracks = [];
   for (let i = 0; i < 10; i++) {
-    cave.cracks.push({ x: 512, y: 378, a: i / 10 * TAU + rnd(-0.2, 0.2), len: rnd(95, 195), seed: rnd(0, 6), age: 0, dur: 4.5 });
+    cave.cracks.push({ x: 512, y: 420, a: i / 10 * TAU + rnd(-0.2, 0.2), len: rnd(60, 130), seed: rnd(0, 6), age: 0, dur: 4.5 });
   }
-  dustBurst(512, 380, 34);
+  dustBurst(512, 420, 26);
   SFX.drum();
   refreshCaveHud();
 }
@@ -2077,7 +2115,7 @@ function killEnemy(e) {
   // 材料：约 74% 掉 1 个、其中约三成掉 2 个；单趟普通掉落上限 18 个
   if ((cave.normalDrops || 0) < capN) {
     const roll = Math.random();
-    const n = roll < 0.32 ? 2 : (roll < 0.74 ? 1 : 0);
+    const n = roll < 0.5 ? 2 : (roll < 0.9 ? 1 : 0);
     const can = Math.min(n, capN - (cave.normalDrops || 0));
     for (let i = 0; i < can; i++) { cave.normalDrops = (cave.normalDrops || 0) + 1; addDrop(rollDrop()); }
   }
@@ -2115,7 +2153,7 @@ function bossDashAt(b, tx, ty, warnDur, dashDur, dmg) {
   tx = clamp(tx, 70, W - 70); ty = clamp(ty, 150, H - 70);
   b.chargeT = warnDur; b.chargeDur = warnDur; // 预警期间压扁蓄力
   SFX.warn();
-  addTelegraph(tx, ty, 78, warnDur, () => {
+  addTelegraph(tx, ty, 48, warnDur, () => {
     if (scene !== 'cave' || b.dead) return;
     SFX.boom(); cave.shake = Math.max(cave.shake, 10);
     b.dash = { sx: b.x, sy: b.y, tx, ty, t: 0, dur: dashDur, dmg, hit: false };
@@ -2123,76 +2161,124 @@ function bossDashAt(b, tx, ty, warnDur, dashDur, dmg) {
 }
 function bossSummon(b, kind, n) {
   SFX.warn();
-  floatText(b.x, b.y - 170, '召唤帮手！', '#ffd0a0', 24, 1.1);
-  burst(b.x, b.y - 70, ['#ff9a5a', '#ffe066'], 14);
+  floatText(b.x, b.y - 96, '召唤帮手！', '#ffd0a0', 22, 1.1);
+  burst(b.x, b.y - 40, ['#ff9a5a', '#ffe066'], 14);
   for (let i = 0; i < n; i++) {
     spawnEnemy(kind, clamp(b.x + rnd(-90, 90), 60, W - 60), clamp(b.y + rnd(-30, 60), 120, H - 80));
   }
 }
 function bossFan(b) {
   const p = cave.player;
-  const ang = Math.atan2(p.y - (b.y - 60), p.x - b.x);
+  const ang = Math.atan2(p.y - (b.y - 30), p.x - b.x);
   for (let i = -2; i <= 2; i++) {
     const a = ang + i * 0.22;
-    capPush(cave.fireballs, { x: b.x + Math.cos(a) * 30, y: b.y - 60 + Math.sin(a) * 30, vx: Math.cos(a) * 280, vy: Math.sin(a) * 280, r: 14, dmg: 13, t: 0, seed: rnd(0, 6) }, MAX_FIREBALLS);
+    capPush(cave.fireballs, { x: b.x + Math.cos(a) * 18, y: b.y - 30 + Math.sin(a) * 18, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, r: 8, dmg: Math.max(4, Math.round(b.dmg * 0.7)), t: 0, seed: rnd(0, 6) }, MAX_FIREBALLS);
   }
   SFX.warn();
 }
 function startBossSkill(b) {
-  const p = cave.player;
-  b.cd = 3.1 + Math.random() * 0.8;
-  b.chargeT = 0.6; b.chargeDur = 0.6; // 放招前压扁蓄力
-  if (b.type === 'boar') {
-    const pick = pickOne(['charge', 'summon', 'poison']);
-    if (pick === 'charge') bossDashAt(b, p.x, p.y, 0.95, 0.36, 18);
-    else if (pick === 'summon') { bossSummon(b, 'grunt', 3); b.cd = 3.2; }
-    else {
+  const p = cave.player, f = FLOORS[cave.floor - 1];
+  b.skillN = (b.skillN || 0) + 1;
+  const rage = b.hp < b.maxhp * 0.45 ? 0.78 : 1;
+  b.cd = (3.2 + Math.random() * 0.5) * rage;
+  b.chargeT = 0.55; b.chargeDur = 0.55;
+  const pool = f.pool;
+  const pickK = () => pool[Math.floor(Math.random() * pool.length)];
+  const skill = b.skill || 'dash';
+  if (skill === 'dash') {
+    b.cd *= 0.9;
+    bossDashAt(b, p.x, p.y, 0.9, 0.32, Math.round(b.dmg * 1.15));
+  } else if (skill === 'summon') {
+    b.cd = 4.0 * rage;
+    bossSummon(b, pickK(), 3);
+    if (b.skillN % 2 === 0) {
       SFX.warn();
-      for (let i = 0; i < 4; i++) {
-        const ang = rnd(0, TAU), rad = i === 0 ? 0 : rnd(55, 125);
-        const tx = clamp(p.x + Math.cos(ang) * rad, 60, W - 60), ty = clamp(p.y + Math.sin(ang) * rad, 110, H - 50);
-        addTelegraph(tx, ty, 74, 1.15, () => {
-          if (scene !== 'cave') return;
-          pxBurst(tx, ty, ['#7ee06a', '#3fa84a', '#b6ff8a', '#2a6a32'], 20, { smin: 20, smax: 120, g: -30, sizeMin: 4, sizeMax: 9, lifeMin: 0.6, lifeMax: 1.2, up: 30, spread: 26 });
-          if (Math.hypot(p.x - tx, p.y - ty) < 78) hurtPlayer(15);
-        });
+      for (let i = 0; i < 3; i++) {
+        const tx = clamp(p.x + rnd(-90, 90), 60, W - 60), ty = clamp(p.y + rnd(-70, 70), 130, H - 60);
+        addTelegraph(tx, ty, 50, 1.0, () => { if (scene === 'cave' && Math.hypot(p.x - tx, p.y - ty) < 54) hurtPlayer(Math.round(b.dmg * 0.8)); });
       }
-      b.cd = 3.4;
     }
-  } else if (b.type === 'bat') {
-    const pick = pickOne(['dive', 'summon', 'sonic']);
-    if (pick === 'dive') bossDashAt(b, p.x, p.y, 0.9, 0.34, 17);
-    else if (pick === 'summon') { bossSummon(b, 'rusher', 3); b.cd = 3.2; }
-    else {
-      SFX.warn();
-      addTelegraph(b.x, b.y, 175, 1.15, () => {
-        if (scene !== 'cave') return;
-        cave.rings.push({ x: b.x, y: b.y, r: 30, max: 185, t: 0, dur: 0.45, color: '#a8d8ff' });
-        pxBurst(b.x, b.y, ['#a8d8ff', '#d8f0ff', '#6a9ae0', '#e8f8ff'], 30, { smin: 120, smax: 330, g: 0, sizeMin: 4, sizeMax: 9, lifeMin: 0.3, lifeMax: 0.6 });
-        SFX.boom(); cave.shake = Math.max(cave.shake, 10);
-        if (Math.hypot(p.x - b.x, p.y - b.y) < 180) hurtPlayer(18);
+  } else if (skill === 'poison') {
+    b.cd = 3.8 * rage;
+    SFX.warn(); floatText(b.x, b.y - 78, '毒沼！', '#a6ff7a', 22, 1.0);
+    for (let i = 0; i < 5; i++) {
+      const ang = rnd(0, TAU), rad = i === 0 ? 0 : rnd(55, 190);
+      const tx = clamp(p.x + Math.cos(ang) * rad, 70, W - 70), ty = clamp(p.y + Math.sin(ang) * rad, 130, H - 60);
+      cave.poisons.push({ x: tx, y: ty, r: 60, t: 0, dur: 4.0, tick: 0.2, dmg: Math.max(4, Math.round(b.dmg * 0.42)), seed: rnd(0, 6) });
+    }
+  } else if (skill === 'barrage') {
+    b.cd = 3.4 * rage;
+    SFX.warn();
+    const ang0 = Math.atan2(p.y - (b.y - 30), p.x - b.x);
+    const n = 12;
+    for (let i = 0; i < n; i++) {
+      const a = ang0 + (i - (n - 1) / 2) * (TAU / n * 0.85);
+      capPush(cave.fireballs, { x: b.x + Math.cos(a) * 18, y: b.y - 30 + Math.sin(a) * 18, vx: Math.cos(a) * 225, vy: Math.sin(a) * 225, r: 8, dmg: Math.max(5, Math.round(b.dmg * 0.75)), t: 0, seed: rnd(0, 6) }, MAX_FIREBALLS);
+    }
+    addTelegraph(p.x, p.y, 46, 0.75, () => {
+      if (scene !== 'cave' || b.dead) return;
+      const a = Math.atan2(cave.player.y - (b.y - 30), cave.player.x - b.x);
+      for (let i = -1; i <= 1; i++) capPush(cave.fireballs, { x: b.x + Math.cos(a + i * 0.12) * 18, y: b.y - 30 + Math.sin(a + i * 0.12) * 18, vx: Math.cos(a + i * 0.12) * 250, vy: Math.sin(a + i * 0.12) * 250, r: 8, dmg: Math.max(5, Math.round(b.dmg * 0.75)), t: 0, seed: rnd(0, 6) }, MAX_FIREBALLS);
+    });
+  } else if (skill === 'freeze') {
+    b.cd = 4.2 * rage;
+    SFX.warn(); floatText(b.x, b.y - 78, '冰封！', '#bfe8ff', 22, 1.0);
+    const ang0 = Math.atan2(p.y - (b.y - 30), p.x - b.x);
+    for (let i = -2; i <= 2; i++) {
+      const a = ang0 + i * 0.16;
+      capPush(cave.fireballs, { x: b.x + Math.cos(a) * 18, y: b.y - 30 + Math.sin(a) * 18, vx: Math.cos(a) * 205, vy: Math.sin(a) * 205, r: 10, dmg: Math.max(4, Math.round(b.dmg * 0.55)), ice: true, t: 0, seed: rnd(0, 6) }, MAX_FIREBALLS);
+    }
+    cave.rings.push({ x: b.x, y: b.y - 20, r: 20, max: 120, t: 0, dur: 0.5, color: '#a8e0ff' });
+  } else if (skill === 'chain') {
+    b.cd = 3.2 * rage;
+    SFX.warn(); floatText(b.x, b.y - 78, '雷链！', '#ffe066', 22, 1.0);
+    const tx = p.x, ty = p.y;
+    addTelegraph(tx, ty, 70, 0.85, () => {
+      if (scene !== 'cave' || b.dead) return;
+      const pp = cave.player;
+      cave.chains.push({ x1: b.x, y1: b.y - 34, x2: pp.x, y2: pp.y - 12, t: 0, dur: 0.38 });
+      SFX.thunder(); cave.shake = Math.max(cave.shake, 9);
+      pxBurst(pp.x, pp.y - 10, ['#fff6c8', '#ffe066', '#ffffff'], 14, { smin: 60, smax: 240, g: 120, sizeMin: 3, sizeMax: 6, lifeMin: 0.2, lifeMax: 0.45 });
+      if (Math.hypot(pp.x - tx, pp.y - ty) < 76) hurtPlayer(Math.round(b.dmg * 1.0));
+    });
+  } else if (skill === 'clone') {
+    b.cd = 5.0 * rage;
+    SFX.warn(); floatText(b.x, b.y - 78, '影分身！', '#c8a8ff', 22, 1.0);
+    for (let i = 0; i < 2; i++) {
+      const chp = Math.round(b.maxhp * 0.05);
+      cave.clones.push({
+        x: clamp(b.x + (i ? 190 : -190), 60, W - 60), y: clamp(b.y + 30, 140, H - 70),
+        t: 0, dur: 6.5, hp: chp, maxhp: chp, dmg: Math.max(4, Math.round(b.dmg * 0.5)),
+        r: 24, h: b.h, key: b.key, tk: b.tk, seed: rnd(0, 6), flash: 0, hitCd: 0.4, chargeT: 0, type: ''
       });
-      b.cd = 3.4;
     }
+  } else if (skill === 'wall') {
+    b.cd = 4.4 * rage;
+    SFX.warn(); floatText(b.x, b.y - 78, '炎墙！', '#ffb07a', 22, 1.0);
+    const dmgW = Math.max(5, Math.round(b.dmg * 0.55));
+    const y1 = clamp(p.y - 125, 110, H - 150), y2 = clamp(p.y + 125, 160, H - 70);
+    cave.walls.push({ x: 0, y: y1, w: W, h: 44, t: 0, dur: 3.0, dmg: dmgW, seed: rnd(0, 6) });
+    cave.walls.push({ x: 0, y: y2, w: W, h: 44, t: 0, dur: 3.0, dmg: dmgW, seed: rnd(0, 6) });
+  } else if (skill === 'leech') {
+    b.cd = 5.2 * rage;
+    SFX.warn(); floatText(b.x, b.y - 78, '吸血！', '#ff9ab0', 22, 1.0);
+    cave.leech = { x: b.x, y: b.y - 30, t: 0, dur: 2.8, tick: 0.3, dmg: Math.max(4, Math.round(b.dmg * 0.38)) };
   } else {
-    const pick = pickOne(['fan', 'ring', 'dash']);
-    if (pick === 'fan') {
-      addTelegraph(p.x, p.y, 54, 0.85, () => { if (scene === 'cave' && !b.dead) bossFan(b); });
-      b.cd = 3.0;
-    } else if (pick === 'ring') {
-      SFX.warn();
-      const base = Math.atan2(p.y - b.y, p.x - b.x);
-      for (let i = 0; i < 5; i++) {
-        const a = base + i * (TAU / 5);
-        const tx = clamp(p.x + Math.cos(a) * 105, 60, W - 60), ty = clamp(p.y + Math.sin(a) * 105, 110, H - 50);
-        addTelegraph(tx, ty, 58, 1.05, () => { if (scene === 'cave' && Math.hypot(p.x - tx, p.y - ty) < 62) hurtPlayer(16); });
-      }
-      b.cd = 3.4;
-    } else {
-      bossDashAt(b, p.x, p.y, 0.85, 0.32, 20);
-      const px = p.x, py = p.y;
-      addTelegraph(px + rnd(-80, 80), py + rnd(-50, 50), 58, 1.2, () => { if (scene === 'cave' && Math.hypot(p.x - px, p.y - py) < 60) hurtPlayer(12); });
+    // ult：全屏红圈 + 召唤
+    b.cd = 5.4 * rage;
+    SFX.warn(); floatText(b.x, b.y - 78, '星陨天罚！', '#d8b0ff', 24, 1.2);
+    const dmgU = Math.max(6, Math.round(b.dmg * 0.85));
+    for (let i = 0; i < 12; i++) {
+      const tx = rnd(60, W - 60), ty = rnd(120, H - 60);
+      addTelegraph(tx, ty, 58, 1.3, () => {
+        if (scene !== 'cave') return;
+        pxBurst(tx, ty, ['#d0a0ff', '#6ac8ff', '#fff2b0', '#ffffff'], 16, { smin: 40, smax: 220, g: 120, sizeMin: 4, sizeMax: 8, lifeMin: 0.25, lifeMax: 0.6 });
+        if (Math.hypot(cave.player.x - tx, cave.player.y - ty) < 62) hurtPlayer(dmgU);
+      });
     }
+    const px = p.x, py = p.y;
+    addTelegraph(px, py, 74, 1.1, () => { if (scene === 'cave' && Math.hypot(cave.player.x - px, cave.player.y - py) < 78) hurtPlayer(dmgU); });
+    bossSummon(b, pickK(), 4);
   }
 }
 function updateBoss(dt) {
@@ -2214,7 +2300,7 @@ function updateBoss(dt) {
   b.cd -= dt;
   if (b.cd <= 0) startBossSkill(b);
   if (b.hitCd <= 0 && Math.hypot(p.x - b.x, p.y - b.y) < b.r + p.r) {
-    b.hitCd = 1.0; hurtPlayer(Math.round(b.dmg * 0.5));
+    b.hitCd = 1.0; hurtPlayer(Math.max(3, Math.round(b.dmg * 0.5)));
   }
 }
 
@@ -2224,11 +2310,12 @@ function killBoss(b) {
   for (const e of cave.enemies) { if (!e.dead) { e.dead = true; burst(e.x, e.y - 10, ['#ffe066', '#ff9a5a'], 8); } }
   cave.enemies = [];
   cave.telegraphs = []; cave.fireballs = []; cave.rings = [];
+  cave.poisons = []; cave.walls = []; cave.chains = []; cave.clones = []; cave.leech = null;
   SFX.bossDie(); cave.shake = 26;
-  const bh = b.h || 270;
+  const bh = b.h || 115;
   addCaveFx('fx-explosion', b.x, b.y - bh * 0.42, 0.55, bh * 1.8);
-  pxBurst(b.x, b.y - bh * 0.4, b.colors || ['#ffe066', '#ff9a3a', '#fff2b0'], 90, { smin: 80, smax: 460, g: 300, sizeMin: 5, sizeMax: 14, lifeMin: 0.5, lifeMax: 1.2, spread: 55 });
-  pxBurst(b.x, b.y - bh * 0.38, ['#ffffff', '#fff2b0', '#ffd24d'], 34, { smin: 60, smax: 330, g: 200, sizeMin: 4, sizeMax: 10, lifeMin: 0.4, lifeMax: 0.9, spread: 45 });
+  pxBurst(b.x, b.y - bh * 0.4, b.colors || ['#ffe066', '#ff9a3a', '#fff2b0'], 70, { smin: 60, smax: 380, g: 300, sizeMin: 4, sizeMax: 11, lifeMin: 0.5, lifeMax: 1.2, spread: 32 });
+  pxBurst(b.x, b.y - bh * 0.38, ['#ffffff', '#fff2b0', '#ffd24d'], 26, { smin: 50, smax: 280, g: 200, sizeMin: 3, sizeMax: 8, lifeMin: 0.4, lifeMax: 0.9, spread: 28 });
   cave.coinRain = [];
   for (let i = 0; i < MAX_COIN_RAIN; i++) cave.coinRain.push({ x: rnd(50, W - 50), y: rnd(-240, -10), vy: rnd(180, 340), vx: rnd(-28, 28), rot: rnd(0, 6), spin: rnd(-7, 7), life: 0, max: 3.4 });
   floatText(b.x, b.y - bh * 0.62, b.name + ' 被击败！', '#ffe066', 30, 1.8);
@@ -2240,6 +2327,7 @@ function killBoss(b) {
     capPush(flyIcons, { key: MATICON[k], x: b.x + rnd(-30, 30), y: b.y - bh * 0.4, tx: 884, ty: 46, t: 0, dur: 0.6 }, MAX_FLY_ICONS);
   }
   floatText(b.x, b.y - bh * 0.5, '掉落大包 ×' + total, '#c8ffb4', 23, 1.7);
+  checkUnlocks();
   // Boss 必掉 2 个宝箱
   for (let i = 0; i < 2; i++) cave.drops.push({ kind: 'chest', type: null, x: b.x + rnd(-46, 46), y: b.y + rnd(-10, 20), z: 16, age: 0, vx: rnd(-60, 60), vy: rnd(-60, 60), vz: rnd(150, 230), landed: false, mag: false, dead: false, seed: rnd(0, 6) });
   S.tp += 1;
@@ -2267,6 +2355,7 @@ function endCave(reason) {
   }
   cave.returned = kept;
   save();
+  checkUnlocks();
   if (reason === 'clear') SFX.win();
   changing = null;
   hero.outfit = 'combat';
@@ -2351,7 +2440,7 @@ function updateCave(dt) {
   const mag0 = Math.hypot(ax, ay);
   if (mag0 > 1) { ax /= mag0; ay /= mag0; }
   // 360 摇杆直接映射速度：无惯性、无加速，抬手即停
-  const spd = 200 * run.spd * clamp(mag0, 0, 1);
+  const spd = (p.frozen > 0 ? 0 : 200) * run.spd * clamp(mag0, 0, 1);
   const px0 = c._lx === undefined ? p.x : c._lx, py0 = c._ly === undefined ? p.y : c._ly;
   if (Math.hypot(ax, ay) > 0.05) {
     p.x = clamp(p.x + ax * spd * dt, 46, W - 46);
@@ -2367,6 +2456,7 @@ function updateCave(dt) {
   c._lx = p.x; c._ly = p.y;
 
   if (p.inv > 0) p.inv -= dt;
+  if (p.frozen > 0) p.frozen -= dt;
   if (p.hurtT > 0) p.hurtT -= dt;
   if (c.shake > 0) c.shake = Math.max(0, c.shake - dt * 34);
   if (c.hurtFlash > 0) c.hurtFlash = Math.max(0, c.hurtFlash - dt);
@@ -2431,7 +2521,7 @@ function updateCave(dt) {
     if (bossAlive && (!targetE || Math.hypot(c.boss.x - p.x, c.boss.y - p.y) < 520)) { tgtX = c.boss.x; tgtY = c.boss.y - (c.boss.h || 270) * 0.4; }
     else { tgtX = targetE.x; tgtY = targetE.y - 14; }
     c.atkCd = 0.5 / run.rate;
-    const base = Math.atan2(tgtY - (p.y - 20), tgtX - p.x);
+    const base = Math.atan2(tgtY - (p.y - 16), tgtX - p.x);
     const n = run.mult;
     for (let i = 0; i < n; i++) {
       const ang = base + (i - (n - 1) / 2) * 0.17;
@@ -2439,7 +2529,7 @@ function updateCave(dt) {
       const crit = Math.random() < run.crit;
       if (crit) dmg *= run.critDmg;
       dmg = Math.round(dmg);
-      capPush(c.shots, { x: p.x + Math.cos(ang) * 18, y: p.y - 20 + Math.sin(ang) * 18, vx: Math.cos(ang) * 660, vy: Math.sin(ang) * 660, dmg, crit, r: 11, t: 0, rot: 0, dead: false }, MAX_SHOTS);
+      capPush(c.shots, { x: p.x + Math.cos(ang) * 14, y: p.y - 16 + Math.sin(ang) * 14, vx: Math.cos(ang) * 660, vy: Math.sin(ang) * 660, dmg, crit, r: 8, t: 0, rot: 0, dead: false }, MAX_SHOTS);
     }
     addCaveFx('fx-slash', p.x + Math.cos(base) * 36, p.y - 22 + Math.sin(base) * 36, 0.16, 56, base);
     SFX.slash();
@@ -2460,6 +2550,17 @@ function updateCave(dt) {
         continue;
       }
     }
+    for (const cl of c.clones) {
+      if (cl.hp <= 0) continue;
+      if (Math.hypot(cl.x - s.x, (cl.y - cl.h * 0.42) - s.y) < cl.r + s.r) {
+        s.dead = true; cl.hp -= s.dmg; cl.flash = 0.16;
+        pxBurst(s.x, s.y, ['#d6b8ff', '#ffffff', '#a07aff'], 6, { smin: 40, smax: 180, g: 180, sizeMin: 3, sizeMax: 6, lifeMin: 0.18, lifeMax: 0.4 });
+        floatText(cl.x + rnd(-8, 8), cl.y - cl.h * 0.7 - 6, String(s.dmg), '#e0d0ff', 18, 0.5);
+        if (cl.hp <= 0) { pxBurst(cl.x, cl.y - cl.h * 0.42, ['#a07aff', '#5a3a9a', '#d6b8ff'], 22, { smin: 60, smax: 260, g: 200, sizeMin: 3, sizeMax: 8, lifeMin: 0.3, lifeMax: 0.7 }); SFX.kill(); }
+        break;
+      }
+    }
+    if (s.dead) continue;
     for (const e of c.enemies) {
       if (e.dead) continue;
       const d = Math.hypot(e.x - s.x, (e.y - e.mh * 0.45) - s.y);
@@ -2510,13 +2611,53 @@ function updateCave(dt) {
   c.telegraphs = c.telegraphs.filter(t => !t.done);
   for (const f of c.fireballs) {
     f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt;
-    if (Math.random() < 0.6) capPush(parts, { x: f.x + rnd(-9, 9), y: f.y + rnd(-9, 9), vx: rnd(-35, 35), vy: rnd(-20, 50), g: -50, t: 0, max: rnd(0.18, 0.42), size: rnd(3, 7), color: pickOne(['#ff7a2a', '#ffd24d', '#ffb03a', '#b0301a']) }, MAX_PARTS);
-    if (Math.hypot(f.x - p.x, f.y - (p.y - 20)) < f.r + p.r) { if (hurtPlayer(f.dmg)) return; f.done = true; }
+    if (Math.random() < 0.6) capPush(parts, { x: f.x + rnd(-9, 9), y: f.y + rnd(-9, 9), vx: rnd(-35, 35), vy: rnd(-20, 50), g: -50, t: 0, max: rnd(0.18, 0.42), size: rnd(3, 7), color: f.ice ? pickOne(['#bfe8ff', '#8ad8ff', '#ffffff', '#4a9ad8']) : pickOne(['#ff7a2a', '#ffd24d', '#ffb03a', '#b0301a']) }, MAX_PARTS);
+    if (Math.hypot(f.x - p.x, f.y - (p.y - 12)) < f.r + p.r) {
+      if (f.ice && p.inv <= 0) { p.frozen = 1.8; floatText(p.x, p.y - 40, '冻结！', '#bfe8ff', 20, 0.9); SFX.ice(); }
+      if (hurtPlayer(f.dmg)) return; f.done = true;
+    }
     if (f.t > 3.6 || f.x < -40 || f.x > W + 40 || f.y < -40 || f.y > H + 40) f.done = true;
   }
   c.fireballs = c.fireballs.filter(f => !f.done);
   for (const r of c.rings) r.t += dt;
   c.rings = c.rings.filter(r => r.t < r.dur);
+  // 毒圈 / 火墙 / 闪电链 / 分身 / 吸血
+  for (const q of c.poisons) {
+    q.t += dt; q.tick -= dt;
+    if (q.tick <= 0 && Math.hypot(p.x - q.x, p.y - q.y) < q.r) { q.tick = 0.75; if (hurtPlayer(q.dmg)) return; }
+  }
+  c.poisons = c.poisons.filter(q => q.t < q.dur);
+  for (const w of c.walls) {
+    w.t += dt;
+    if (p.x > w.x && p.x < w.x + w.w && p.y > w.y && p.y < w.y + w.h) { if (hurtPlayer(w.dmg)) return; }
+  }
+  c.walls = c.walls.filter(w => w.t < w.dur);
+  for (const ch of c.chains) ch.t += dt;
+  c.chains = c.chains.filter(ch => ch.t < ch.dur);
+  for (const cl of c.clones) {
+    cl.t += dt; if (cl.flash > 0) cl.flash -= dt; if (cl.hitCd > 0) cl.hitCd -= dt;
+    if (cl.hp <= 0) continue;
+    const cdx = p.x - cl.x, cdy = p.y - cl.y, cdd = Math.hypot(cdx, cdy) || 1;
+    cl.x += cdx / cdd * 74 * dt; cl.y += cdy / cdd * 74 * dt;
+    if (cdd < cl.r + p.r && cl.hitCd <= 0) { cl.hitCd = 0.9; if (hurtPlayer(cl.dmg)) return; }
+  }
+  c.clones = c.clones.filter(cl => cl.t < cl.dur && cl.hp > 0);
+  if (c.leech) {
+    const L = c.leech, b = c.boss;
+    L.t += dt; L.tick -= dt;
+    if (!b || b.dead || Math.hypot(p.x - L.x, p.y - L.y) > 310) c.leech = null;
+    else {
+      L.x += (b.x - L.x) * Math.min(1, dt * 4); L.y += (b.y - 30 - L.y) * Math.min(1, dt * 4);
+      if (L.tick <= 0) {
+        L.tick = 0.55;
+        if (hurtPlayer(L.dmg)) return;
+        b.hp = Math.min(b.maxhp, b.hp + L.dmg);
+        floatText(b.x, b.y - 72, '+' + L.dmg, '#ff9ab0', 18, 0.6);
+        refreshCaveHud();
+      }
+      if (L.t >= L.dur) c.leech = null;
+    }
+  }
 
   // 掉落：材料 / 爱心 / 宝箱 —— 落地后自动飞向主角
   for (const d of c.drops) {
@@ -2529,7 +2670,7 @@ function updateCave(dt) {
       const dx = p.x - d.x, dy = (p.y - 10) - d.y; const dd = Math.hypot(dx, dy) || 1;
       const step = Math.min(dd, 640 * dt);
       d.x += dx / dd * step; d.y += dy / dd * step;
-      if (dd < 30) {
+      if (dd < 24) {
         d.dead = true;
         if (d.kind === 'heart') {
           p.hp = Math.min(p.maxhp, p.hp + 12);
@@ -2623,11 +2764,12 @@ function drawNinjaHero(p) {
   const row = p.facing === 'down' ? 0 : p.facing === 'up' ? 1 : p.facing === 'left' ? 2 : 3;
   const fr = p.moving ? (Math.floor(time * 9) % 4) : 0;
   const a = p.inv > 0 ? 0.55 : 1;
+  const hh = Math.round(H * 0.07);
   ctx.save(); ctx.globalAlpha = 0.17 * a; ctx.fillStyle = '#1c1208';
-  ctx.beginPath(); ctx.ellipse(p.x, p.y + 1, 15, 4.5, 0, 0, TAU); ctx.fill(); ctx.restore();
+  ctx.beginPath(); ctx.ellipse(p.x, p.y + 1, hh * 0.16, hh * 0.05, 0, 0, TAU); ctx.fill(); ctx.restore();
   if (!info || !im) return;
   const bb = info.bb[row];
-  const h = HERO_H, sc = h / bb.h, dw = bb.w * sc;
+  const h = hh, sc = h / bb.h, dw = bb.w * sc;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   if (a !== 1) ctx.globalAlpha = a;
@@ -2650,10 +2792,32 @@ function drawNinjaFx(key, x, y, t, dur, size, opts) {
   ctx.drawImage(im, fr * info.fw + bb.x0, bb.y0, bb.w, bb.h, -dw / 2, -dh / 2, dw, dh);
   ctx.restore();
 }
+const BOSS_T = {}, BOSS_TW = {};
+function bossTintCanvas(im, col) {
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+  const x = c.getContext('2d');
+  x.drawImage(im, 0, 0);
+  x.globalCompositeOperation = 'multiply'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
+  x.globalCompositeOperation = 'lighter'; x.globalAlpha = 0.22; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height);
+  x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0);
+  return c;
+}
+function buildBossTints() {
+  for (const f of FLOORS) {
+    const b = f.boss; const src = NINJA[b.key]; if (!src) continue;
+    const c = bossTintCanvas(src, b.tint);
+    BOSS_T[b.tk] = c;
+    const w = document.createElement('canvas'); w.width = c.width; w.height = c.height;
+    const wx = w.getContext('2d'); wx.drawImage(c, 0, 0);
+    wx.globalCompositeOperation = 'source-in'; wx.fillStyle = '#ffffff'; wx.fillRect(0, 0, w.width, w.height);
+    BOSS_TW[b.tk] = w;
+  }
+}
 function drawBossSprite(b, alpha, white) {
-  const key = b.key; const info = NINJA_BB[key]; const im = white ? NINJA_W[key] : NINJA[key];
+  const key = b.key; const info = NINJA_BB[key];
+  const im = white ? (BOSS_TW[b.tk] || NINJA_W[key]) : (BOSS_T[b.tk] || NINJA[key]);
   if (!im || !info) return;
-  const h = b.h || 270;
+  const h = b.h || 115;
   const br = Math.sin(time * 2.1 + (b.seed || 0));
   let sy = 1 + 0.03 * br, sx = 1 - 0.018 * br;
   if (b.chargeT > 0) {
@@ -2695,7 +2859,7 @@ function drawMonster(e, alpha, white) {
     // 单图怪（可爱史莱姆）
     const im = white ? MON_W[e.mon] : MON[e.mon];
     if (!im) return;
-    const w = h * im.width / im.height;
+    const w = Math.min(h * im.width / im.height, h * 1.42);
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     if (alpha !== undefined && alpha !== 1) ctx.globalAlpha = alpha;
@@ -2748,6 +2912,34 @@ function drawCave() {
   if (c.shake > 0) ctx.translate(rnd(-c.shake, c.shake) * 0.5, rnd(-c.shake, c.shake) * 0.5);
   ctx.drawImage(caveBgs[c.floor] || caveBgs[1], 0, 0);
   drawTelegraphs();
+  // 毒圈
+  for (const q of c.poisons) {
+    const fade = (q.t < 0.3 ? q.t / 0.3 : (q.dur - q.t < 0.4 ? (q.dur - q.t) / 0.4 : 1));
+    ctx.save();
+    ctx.globalAlpha = 0.42 * fade; ctx.fillStyle = '#4a9a3a';
+    ctx.beginPath(); ctx.ellipse(q.x, q.y, q.r, q.r * 0.72, 0, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 0.85 * fade; ctx.strokeStyle = '#b6ff7a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(q.x, q.y, q.r, q.r * 0.72, 0, 0, TAU); ctx.stroke();
+    ctx.restore();
+    for (let i = 0; i < 4; i++) {
+      const ph = ((time * 0.9 + i * 0.27 + q.seed) % 1);
+      ctx.fillStyle = i % 2 ? '#a6ff7a' : '#3fa84a';
+      ctx.fillRect(q.x + Math.sin(ph * 6 + i * 2) * q.r * 0.6 - 3, q.y - ph * 32 + 8, 6, 6);
+    }
+  }
+  // 火墙
+  for (const w of c.walls) {
+    const fade = Math.min(1, w.t / 0.25) * Math.min(1, (w.dur - w.t) / 0.4);
+    ctx.save(); ctx.globalAlpha = fade;
+    for (let x = 0; x < w.w; x += 22) {
+      const fl = Math.sin(time * 12 + x * 0.08 + w.seed) * 7;
+      const hh = w.h + fl;
+      ctx.fillStyle = '#b0301a'; ctx.fillRect(x, w.y + w.h - hh, 22, hh);
+      ctx.fillStyle = '#ff7a2a'; ctx.fillRect(x + 3, w.y + w.h - hh * 0.8, 16, hh * 0.72);
+      ctx.fillStyle = '#ffd24d'; ctx.fillRect(x + 6, w.y + w.h - hh * 0.45, 10, hh * 0.36);
+    }
+    ctx.restore();
+  }
   // 掉落
   for (const d of c.drops) {
     ctx.fillStyle = 'rgba(0,0,0,.32)';
@@ -2817,6 +3009,17 @@ function drawCave() {
     }
     ctx.restore();
   }
+  // 分身
+  for (const cl of c.clones) {
+    if (cl.hp <= 0) continue;
+    ctx.save(); ctx.fillStyle = 'rgba(10,7,5,.22)';
+    ctx.beginPath(); ctx.ellipse(cl.x, cl.y + 6, cl.r * 1.1, 8, 0, 0, TAU); ctx.fill(); ctx.restore();
+    drawBossSprite(cl, 0.68, false);
+    if (cl.flash > 0) drawBossSprite(cl, clamp(cl.flash / 0.16, 0, 1) * 0.7, true);
+    const cw = 40;
+    ctx.fillStyle = 'rgba(18,10,10,.82)'; ctx.fillRect(cl.x - cw / 2 - 1, cl.y - cl.h - 8, cw + 2, 7);
+    ctx.fillStyle = '#b07aff'; ctx.fillRect(cl.x - cw / 2, cl.y - cl.h - 7, Math.max(1, cw * clamp(cl.hp / cl.maxhp, 0, 1)), 5);
+  }
   // Boss
   if (c.boss && !c.boss.dead) {
     const b = c.boss;
@@ -2827,10 +3030,53 @@ function drawCave() {
     drawBossSprite(b, 1, false);
     if (b.flash > 0) drawBossSprite(b, clamp(b.flash / 0.16, 0, 1) * 0.92, true);
   }
+  // 闪电链
+  for (const ch of c.chains) {
+    const k = clamp(ch.t / ch.dur, 0, 1);
+    ctx.save(); ctx.globalAlpha = 1 - k * 0.7;
+    const segs = 7, pts = [];
+    for (let i = 0; i <= segs; i++) {
+      const tt = i / segs;
+      const jx = i === 0 || i === segs ? 0 : rnd(-18, 18);
+      const jy = i === 0 || i === segs ? 0 : rnd(-14, 14);
+      pts.push({ x: ch.x1 + (ch.x2 - ch.x1) * tt + jx, y: ch.y1 + (ch.y2 - ch.y1) * tt + jy });
+    }
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.strokeStyle = pass ? '#fffbe0' : '#ffe066'; ctx.lineWidth = pass ? 3 : 8;
+      ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // 吸血连线
+  if (c.leech && c.boss && !c.boss.dead) {
+    const L = c.leech;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,90,130,.75)'; ctx.lineWidth = 6;
+    ctx.setLineDash([14, 9]); ctx.lineDashOffset = -time * 60;
+    ctx.beginPath(); ctx.moveTo(L.x, L.y); ctx.lineTo(p.x, p.y - 12); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(255,200,220,.9)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(L.x, L.y); ctx.lineTo(p.x, p.y - 12); ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      const k = (time * 1.4 + i * 0.25) % 1;
+      ctx.fillStyle = i % 2 ? '#ff9ab0' : '#ffd0e0';
+      ctx.fillRect(L.x + (p.x - L.x) * k - 3, L.y + (p.y - 12 - L.y) * k - 3, 6, 6);
+    }
+    ctx.restore();
+  }
   // 玩家（Ninja Adventure 主角 hero-spark）
   drawNinjaHero(p);
+  if (p.frozen > 0) {
+    ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = '#bfe8ff';
+    ctx.beginPath(); ctx.ellipse(p.x, p.y - 22, 15, 24, 0, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 0.9; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y - 22, 15, 24, 0, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
   // 手里剑
-  for (const s of c.shots) icon('shuriken', s.x, s.y, 26, 1, s.rot);
+  for (const s of c.shots) icon('shuriken', s.x, s.y, 18, 1, s.rot);
   // 火焰弹
   for (const f of c.fireballs) {
     const pl = 0.85 + 0.15 * Math.sin(time * 14 + f.seed);
@@ -2925,16 +3171,16 @@ function refreshCaveHud() {
 function refreshHud() {
   $('dayTxt').textContent = S.day;
   $('goldTxt').textContent = S.gold;
-  $('shelfTxt').textContent = totalProd() + '/' + shelfCap();
+  $('shelfTxt').textContent = shelfUsed() + '/' + shelfCap();
   $('phasePill').textContent = shopOpen ? '营业中' : '准备中';
   const tt = $('talentTxt'); if (tt) tt.textContent = S.tp;
   const slv = $('shopLvTxt'); if (slv) slv.textContent = 'Lv.' + (S.shopLv || 1);
   const wt = $('whTxt'); if (wt) wt.textContent = whTotal();
   const ct = $('caveTxt'); if (ct) ct.textContent = caveRunsUsed() + '/' + caveLimit();
   let hint;
-  if (hero.carry.length) hint = '抱着 ' + hero.carry.length + ' 件武器，走到店铺后墙外的后路会自动上架';
+  if (hero.carry.length) hint = '抱着 ' + hero.carry.length + ' 件装备，走到店铺后墙外的后路会自动上架（也可先放回成品箱）';
   else if (shopOpen) hint = '站在柜台后点排队顾客交货 · 去收银台收钱 · 去小屋打烊睡觉';
-  else hint = '进洞采材料 → 后院锻造 → 抱成品去店后上架 → 店内柜台后开业';
+  else hint = '进洞采材料 → 后院锻造 → 点成品箱上架 → 店内柜台后开业';
   $('hintBar').textContent = hint;
   refreshRecipe();
 }
@@ -2956,7 +3202,7 @@ function refreshRecipe() {
     } else {
       el.cost.textContent = '材料：' + parts.join('  ');
       el.price.textContent = '1级卖 ' + r.price + ' 金（2级×2，3级×4）';
-      el.have.textContent = '货架 ' + cnt(r.id, 1) + '·' + cnt(r.id, 2) + '·' + cnt(r.id, 3) + ' · 成品堆 ' + (S.pile[r.id][0] + S.pile[r.id][1] + S.pile[r.id][2]);
+      el.have.textContent = '货架 ' + cnt(r.id, 1) + '·' + cnt(r.id, 2) + '·' + cnt(r.id, 3) + ' · 成品箱 ' + (S.pile[r.id][0] + S.pile[r.id][1] + S.pile[r.id][2]);
     }
     const ok = !locked && canAffordRecipe(r) && !ST[r.st].busy;
     el.b.classList.toggle('off', !ok);
@@ -2964,8 +3210,8 @@ function refreshRecipe() {
   const st = ST.forge;
   $('stationSub').textContent = st.busy
     ? '锻造中：' + RMAP[st.busy.id].name + '…'
-    : '用材料锻造武器，成品进院子里的木箱，走近自动抱起，送到店铺后墙外的后路自动上架';
-  $('shelfNote').textContent = '货架 ' + totalProd() + ' / ' + shelfCap() + (hero.carry.length ? ' · 抱着 ' + hero.carry.length : '');
+    : '用材料锻造装备，成品进院子里的成品箱：点成品箱可自选上架/下架（同种堆叠）；也可抱起送到店铺后墙外自动上架';
+  $('shelfNote').textContent = '货架格 ' + shelfUsed() + '/' + shelfCap() + ' · 件数 ' + totalProd() + (hero.carry.length ? ' · 抱着 ' + hero.carry.length : '');
 }
 function openRecipe(st) {
   if (scene !== 'camp' || modalKind || changing) return;
@@ -2985,6 +3231,114 @@ function openModal(kind, title) {
   $('modal').style.display = 'flex';
 }
 function closeModal() { $('modal').style.display = 'none'; modalKind = null; }
+function shelfPut(type, lvl, n) {
+  let moved = 0;
+  for (let i = 0; i < n; i++) {
+    if (S.pile[type][lvl - 1] <= 0) break;
+    if (cnt(type, lvl) <= 0 && shelfUsed() >= shelfCap()) {
+      toast('货架格满了：' + shelfUsed() + '/' + shelfCap() + ' 格，先下架或升级店铺扩容');
+      SFX.deny(); break;
+    }
+    S.pile[type][lvl - 1]--;
+    pushShelf(type, lvl);
+    moved++;
+  }
+  if (moved) { save(); refreshHud(); }
+  return moved;
+}
+function shelfTake(type, lvl, n) {
+  const take = Math.min(n, cnt(type, lvl));
+  if (take <= 0) return 0;
+  S.prod[type][lvl - 1] -= take;
+  S.pile[type][lvl - 1] += take;
+  SFX.shelf(); save(); refreshHud();
+  return take;
+}
+function shelfPutAll() {
+  let moved = 0;
+  for (const r of RECIPES) for (let l = 1; l <= 3; l++) {
+    while (S.pile[r.id][l - 1] > 0) {
+      if (cnt(r.id, l) <= 0 && shelfUsed() >= shelfCap()) {
+        toast('货架格满了：' + shelfUsed() + '/' + shelfCap() + ' 格');
+        SFX.deny();
+        if (moved) { save(); refreshHud(); }
+        return moved;
+      }
+      S.pile[r.id][l - 1]--;
+      pushShelf(r.id, l);
+      moved++;
+    }
+  }
+  if (moved) { save(); refreshHud(); }
+  return moved;
+}
+function openShelfBin() {
+  if (scene !== 'camp' || changing) return;
+  if (modalKind && modalKind !== 'bin') return;
+  closeRecipe();
+  openModal('bin', '成品箱 · 上架 / 下架');
+  const body = $('modalBody');
+  const sub = document.createElement('div'); sub.className = 'msub';
+  sub.textContent = '货架格 ' + shelfUsed() + ' / ' + shelfCap() + ' 格（随店铺等级扩容 12 / 18 / 24 / 36）· 同种同等级堆叠占 1 格 · 顾客只会买已上架的装备';
+  body.appendChild(sub);
+  const mkRow = (type, lvl, n, onShelf) => {
+    const r = RMAP[type];
+    const row = document.createElement('div'); row.className = 'urow';
+    const ic = iconCvs(r.icon, 36);
+    row.appendChild(ic);
+    const info = document.createElement('div'); info.className = 'uinfo';
+    const nm = document.createElement('div'); nm.className = 'uname';
+    nm.textContent = lvl + '级 ' + r.name + ' ×' + n;
+    const ds = document.createElement('div'); ds.className = 'udesc';
+    ds.textContent = '1级卖 ' + r.price + ' 金（2级×2，3级×4）' + (onShelf ? ' · 已在货架' : ' · 在成品箱');
+    info.appendChild(nm); info.appendChild(ds);
+    row.appendChild(info);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ubuy';
+    if (onShelf) {
+      b.textContent = '下架';
+      b.addEventListener('click', () => { shelfTake(type, lvl, n); openShelfBin(); });
+    } else {
+      b.textContent = '上架';
+      b.addEventListener('click', () => { shelfPut(type, lvl, n); openShelfBin(); });
+    }
+    row.appendChild(b);
+    return row;
+  };
+  const cols = document.createElement('div'); cols.className = 'binCols';
+  const colL = document.createElement('div'); colL.className = 'binCol';
+  const colR = document.createElement('div'); colR.className = 'binCol';
+  const h1 = document.createElement('div'); h1.className = 'binHead';
+  h1.textContent = '货架（' + shelfUsed() + '/' + shelfCap() + ' 格）';
+  colL.appendChild(h1);
+  const on = shelfEntries();
+  const list1 = document.createElement('div'); list1.className = 'uList';
+  if (!on.length) {
+    const e = document.createElement('div'); e.className = 'msub'; e.textContent = '货架是空的，从下面成品箱选装备上架吧';
+    list1.appendChild(e);
+  } else on.forEach(e => list1.appendChild(mkRow(e.type, e.lvl, e.n, true)));
+  colL.appendChild(list1);
+  const h2 = document.createElement('div'); h2.className = 'binHead';
+  let pileTotal = 0; for (const r of RECIPES) for (const c of S.pile[r.id]) pileTotal += c;
+  h2.textContent = '成品箱（共 ' + pileTotal + ' 件）';
+  colR.appendChild(h2);
+  const list2 = document.createElement('div'); list2.className = 'uList';
+  if (!pileTotal) {
+    const e = document.createElement('div'); e.className = 'msub'; e.textContent = '成品箱是空的，去后院锻造炉做装备吧';
+    list2.appendChild(e);
+  } else {
+    for (const r of RECIPES) for (let l = 3; l >= 1; l--) {
+      const n = S.pile[r.id][l - 1];
+      if (n > 0) list2.appendChild(mkRow(r.id, l, n, false));
+    }
+  }
+  colR.appendChild(list2);
+  cols.appendChild(colL); cols.appendChild(colR);
+  body.appendChild(cols);
+  const foot = $('modalFoot');
+  foot.appendChild(bigBtn('全部上架', () => { shelfPutAll(); openShelfBin(); }));
+  foot.appendChild(bigBtn('关闭', closeModal, 'ghost'));
+}
+
 function openWarehouse() {
   if (scene !== 'camp' || modalKind) return;
   closeRecipe();
@@ -3124,7 +3478,6 @@ function upDesc(u) {
   if (u.id === 'dmg') return '手里剑伤害 ' + (12 + 5 * l) + (l < u.max ? ' → ' + (12 + 5 * (l + 1)) : '（已满级）');
   if (u.id === 'spd') return '移动速度 +' + Math.round((Math.pow(1.12, l) - 1) * 100) + '%' + (l < u.max ? ' → +' + Math.round((Math.pow(1.12, l + 1) - 1) * 100) + '%' : '（已满级）');
   if (u.id === 'craft') return '制作时间 -' + Math.round((1 - Math.pow(0.82, l)) * 100) + '%' + (l < u.max ? ' → -' + Math.round((1 - Math.pow(0.82, l + 1)) * 100) + '%' : '（已满级）');
-  if (u.id === 'shelf') return '货架容量 ' + (12 + 4 * l) + (l < u.max ? ' → ' + (12 + 4 * (l + 1)) : '（已满级）');
   return '顾客耐心 ' + (24 + 4 * l) + ' 秒' + (l < u.max ? ' → ' + (24 + 4 * (l + 1)) + ' 秒' : '（已满级）');
 }
 function buildUpgradeModal() {
@@ -3311,12 +3664,12 @@ function openHelp() {
   openModal('help', '忍村杂货铺 · 玩法');
   const body = $('modalBody');
   const lines = [
-    '1. 按住屏幕拖动在营地走路。打怪捡回的材料直接进仓库，点屏幕上方「仓库」按钮看数量；走到后院锻造炉按「锻造」，从仓库扣材料打武器，成品放进铁砧左边的木箱。走近木箱自动抱起（最多 10 件），走到店铺后墙外侧的后路会自动上架到货架；货架满了就卖货或升级货架。',
+    '1. 按住屏幕拖动在营地走路。打怪捡回的材料直接进仓库，点屏幕上方「仓库」按钮看数量；走到后院锻造炉按「锻造」，从仓库扣材料打装备，成品放进铁砧左边的成品箱。点成品箱打开上架界面：左边货架、右边成品箱，选中装备点上架/下架，同种同等级堆叠显示数量；货架格数随店铺等级扩容 12 / 18 / 24 / 36 格。也可以走近成品箱抱起（最多 10 件），走到店铺后墙外侧的后路自动上架。',
     '2. 走进店铺（左端侧门可进）站到柜台后，点「开业」。街上一直有忍者来往，开业后路过的客人有概率停下：一部分走到柜台前排队，一部分进店在货架前逛一逛（头顶冒♪或？），看中后到收银台前等交货，最多同时 3 人在店内。头顶显示想要的武器和耐心条。站在柜台后或收银台附近点顾客交货，钱会飞到店内右边的收银台；走近收银台点「收钱」入账，或者去小屋打烊自动收。',
-    '3. 走近右边小屋点「打烊/睡觉」结束营业，用金币升级 5 项能力，然后进入下一天。打烊弹窗里还能用「金币 + 累计销量」升级店铺 1-4 级，升级后换整张新地图（金光粒子、店铺闪光弹跳、彩带、欢呼音效，2 秒后换图）。累计卖出 + 天数达标会解锁新武器、合成阶数和山洞层数。',
+    '3. 走近右边小屋点「打烊/睡觉」结束营业，用金币升级能力，然后进入下一天。打烊弹窗里还能用「金币 + 累计销量」升级店铺 1-4 级，升级后换整张新地图（金光粒子、店铺闪光弹跳、彩带、欢呼音效，2 秒后换图），货架格扩到 12 / 18 / 24 / 36。解锁不按天数：按累计销量 + 通关层数，节奏更快。',
     '3.5 店铺门口左侧有委托板：每天 3 个委托，要指定武器数量，交货奖励金币翻倍 + 材料，只限当天（打烊后刷新）；点委托板或走近按「委托」查看。',
-    '4. 走近左上山洞选层进洞：简化肉鸽玩法——每层共 5 波，第 5 波是 Boss。按住屏幕 360 度拖动走位，自动攻击最近的怪；每清完一波三选一挑流派强化（攻击 / 攻速 / 多发 / 爆炸 / 回血 / 移速 / 暴击 / 冰霜），强化只在本趟有效、出洞清空，洞内没有局外成长。打怪掉的材料自动飞向你，偶尔掉爱心回血，精英和 Boss 掉宝箱（随机强化或大包材料）；Boss 的红圈技能记得走位躲开。打不过可撤退（材料保留一半）。每天进洞次数随天数增加（第 1-9 天 2 次、10-19 天 3 次、20-29 天 4 次、30 天起 5 次），山洞口和顶部会显示今日次数；开业后不能进洞。',
-    '5. 营地左上的枯树是天赋树：用天赋点按顺序点亮两张通行证——「深洞通行证」解锁 2 层，「熔洞通行证」解锁 3 层；洞内战斗数值只由本趟三选一强化决定。',
+    '4. 走近左上山洞选层进洞：共 10 层，每层 5 波，第 5 波是 Boss；前期先开 1-5 层，通关第 5 层后点亮通行证进入后期 6-10 层。每层掉对应材料：1 铁片 / 2 兽骨 / 3 蓝水晶 / 4 精铁 / 5 火焰石 / 6 寒冰石 / 7 雷电石 / 8 暗影石 / 9 龙骨 / 10 星辰石，依次解锁更贵的 10 种装备。简化肉鸽玩法：按住屏幕 360 度拖动走位，自动攻击最近的怪；每清完一波三选一挑流派强化（攻击 / 攻速 / 多发 / 爆炸 / 回血 / 移速 / 暴击 / 冰霜），只在本趟有效。打怪掉的材料自动飞向你，偶尔掉爱心回血，精英和 Boss 掉宝箱；10 个 Boss 技能各不相同（冲刺 / 召唤 / 毒圈 / 弹幕 / 冰冻 / 雷电链 / 分身 / 火墙 / 吸血 / 全屏红圈），红圈预警记得走位躲开。打不过可撤退（材料保留一半）。',
+    '5. 营地左上的枯树是天赋树：用天赋点按顺序点亮两张通行证——「深洞通行证」可进后期 6-7 层，「熔洞通行证」可进 8-10 层；洞内战斗数值只由本趟三选一强化决定。',
     '金币、天数、库存、天赋、解锁进度都会自动保存。'
   ];
   for (const t of lines) {
@@ -3382,6 +3735,7 @@ function onDown(e) {
     // 营业中点收银台 = 收钱
     if (Math.hypot(p.x - TAP.counter.x, p.y - TAP.counter.y) < TAP.counter.r + 10) { collectCash(); return; }
     if (Math.hypot(p.x - TAP.comm.x, p.y - TAP.comm.y) < TAP.comm.r) { openComm(); return; }
+    if (Math.hypot(p.x - TAP.bin.x, p.y - TAP.bin.y) < TAP.bin.r) { openShelfBin(); return; }
     // 营业中其他位置不触发任何打烊/睡觉提示；只有走到小屋旁点小屋才打烊
     if (Math.hypot(p.x - TAP.house.x, p.y - TAP.house.y) < TAP.house.r) {
       if (heroNearHouse()) endDay();
@@ -3401,6 +3755,7 @@ function onDown(e) {
   if (Math.hypot(p.x - TAP.talent.x, p.y - TAP.talent.y) < TAP.talent.r) { openTalent(); return; }
   if (Math.hypot(p.x - TAP.counter.x, p.y - TAP.counter.y) < TAP.counter.r + 10) { collectCash(); return; }
   if (Math.hypot(p.x - TAP.comm.x, p.y - TAP.comm.y) < TAP.comm.r) { openComm(); return; }
+  if (Math.hypot(p.x - TAP.bin.x, p.y - TAP.bin.y) < TAP.bin.r) { openShelfBin(); return; }
   if (Math.hypot(p.x - TAP.house.x, p.y - TAP.house.y) < TAP.house.r) {
     if (heroNearHouse()) endDay();
     return;
@@ -3527,12 +3882,14 @@ async function boot() {
   if (A.crates) for (const k in A.crates) jobs.push(loadImg(A.crates[k]).then(im => { CRATE[k] = toneImg(im); }));
   if (A.bosses) for (const k in A.bosses) jobs.push(loadImg(A.bosses[k]).then(im => { BOSS[k] = toneImg(im, 1.10); }));
   if (A.monsters) for (const k in A.monsters) jobs.push(loadImg(A.monsters[k]).then(im => { MON[k] = toneImg(im, 1.10); }));
+  if (A.extraIcons) for (const k in A.extraIcons) jobs.push(loadImg(A.extraIcons[k]).then(im => { IMG[k] = im; }));
   if (A.ninja) {
     for (const k in A.ninja.sheets) jobs.push(loadImg(A.ninja.sheets[k].data).then(im => { NINJA[k] = toneImg(im, 1.08); NINJA_FR[k] = { fw: A.ninja.sheets[k].frameWidth, fh: A.ninja.sheets[k].frameHeight }; }));
     if (A.ninja.images) for (const k in A.ninja.images) jobs.push(loadImg(A.ninja.images[k]).then(im => { NINJA_IMG[k] = im; }));
   }
   await Promise.all(jobs);
   ninjaPrep();
+  buildBossTints();
   // 逐个验收人物帧绑定：7 个 NPC 各 3 走路帧 + 1 背面；主角 3 朝向×3 帧 + 3 搬运帧
   for (const p of NPC_KEYS) {
     const ks = (NPC_FRAME_KEYS[p] || []).concat([NPC_BACK_KEYS[p]]);
