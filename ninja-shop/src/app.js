@@ -132,7 +132,7 @@ const BGM_TRACKS = {
   }
 };
 let bgmMode = '', bgmTrack = null, bgmGain = null, bgmTimer = null, bgmStep = 0, bgmNext = 0;
-const BGM_VOL = 0.33; // 约为原来的 0.7 的一半，作为背景不抢戏
+const BGM_VOL = 0.35; // 仓库真音乐背景音量
 function bgmEnsureGain() {
   const a = audio(); if (!a) return null;
   if (!bgmGain) { bgmGain = a.createGain(); bgmGain.gain.value = BGM_VOL; bgmGain.connect(a.destination); }
@@ -190,10 +190,11 @@ function bgmTick() {
 const REAL_BGM = (A && A.bgm) || null;        // { prep, open, cave }
 const REAL_SFX = (A && A.marketSfx) || null;  // { coin, bell, sold }
 const bgmEls = {}; let bgmEl = null;
+let bgmFade = null, bgmFadeLast = 0, bossDrumT = 0;
 function bgmElFor(kind) {
   if (!REAL_BGM || !REAL_BGM[kind]) return null;
   if (!bgmEls[kind]) {
-    try { const el = new Audio(REAL_BGM[kind]); el.loop = true; el.preload = 'auto'; el.volume = BGM_VOL; bgmEls[kind] = el; }
+    try { const el = new Audio(REAL_BGM[kind]); el.loop = true; el.preload = 'auto'; el.volume = 0; bgmEls[kind] = el; }
     catch (e) { return null; }
   }
   return bgmEls[kind];
@@ -217,6 +218,21 @@ function playSample(key, vol) {
     return true;
   } catch (e) { return false; }
 }
+function bgmTargetVol(mode) { return Math.min(1, BGM_VOL * (mode === 'boss' ? 0.42 : 1)); }
+function bgmFadeTo(el, to, dur, then) {
+  if (!el) { if (then) then(); return; }
+  bgmFade = { el, from: el.volume, to, t: 0, dur: Math.max(0.05, dur), then };
+  bgmFadeLast = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+}
+function bgmFadeStep() {
+  if (!bgmFade) return;
+  const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  const dt = Math.min(0.12, (now - bgmFadeLast) / 1000); bgmFadeLast = now;
+  const f = bgmFade; f.t += dt;
+  const k = clamp(f.t / f.dur, 0, 1);
+  try { f.el.volume = Math.max(0, Math.min(1, f.from + (f.to - f.from) * k)); } catch (e) { }
+  if (k >= 1) { const fn = f.then; bgmFade = null; if (fn) fn(); }
+}
 function bgmSet(mode) {
   if (mode === bgmMode) return;
   bgmMode = mode; bgmTrack = BGM_TRACKS[mode] || BGM_TRACKS.camp;
@@ -226,12 +242,24 @@ function bgmSet(mode) {
     if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
     if (bgmGain) { try { bgmGain.gain.value = 0; } catch (e) { } }
     const el = bgmElFor(rk);
+    const target = bgmTargetVol(mode);
     if (el) {
-      if (bgmEl && bgmEl !== el) { try { bgmEl.pause(); bgmEl.currentTime = 0; } catch (e) { } }
-      bgmEl = el;
-      try { el.playbackRate = mode === 'boss' ? 1.15 : 1; } catch (e) { }
-      el.volume = Math.min(1, BGM_VOL * (mode === 'boss' ? 1.15 : 1));
-      if (sfxOn) { const p = el.play(); if (p && p.catch) p.catch(() => { }); }
+      if (el === bgmEl) { // 同一首（山洞 ↔ Boss）：只调音量
+        if (sfxOn) {
+          if (el.paused) { try { el.volume = 0; } catch (e) { } const p = el.play(); if (p && p.catch) p.catch(() => { }); bgmFadeTo(el, target, 1); }
+          else bgmFadeTo(el, target, 0.6);
+        }
+        return;
+      }
+      const old = bgmEl;
+      const startNew = () => {
+        if (old) { try { old.pause(); old.currentTime = 0; } catch (e) { } }
+        bgmEl = el;
+        try { el.playbackRate = 1; el.volume = 0; } catch (e) { }
+        if (sfxOn) { const p = el.play(); if (p && p.catch) p.catch(() => { }); bgmFadeTo(el, target, 1); }
+      };
+      if (old && sfxOn && !old.paused) bgmFadeTo(old, 0, 0.45, startNew); // 先淡出旧曲，再淡入新曲，不叠播
+      else startNew();
       return;
     }
   }
@@ -241,6 +269,7 @@ function bgmSet(mode) {
 function bgmPause() {
   if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
   if (bgmGain) { try { bgmGain.gain.value = 0; } catch (e) { } }
+  bgmFade = null;
   if (bgmEl) { try { bgmEl.pause(); } catch (e) { } }
 }
 function bgmResume() {
@@ -250,9 +279,10 @@ function bgmResume() {
     const el = bgmElFor(rk);
     if (el) {
       bgmEl = el;
-      try { el.playbackRate = bgmMode === 'boss' ? 1.15 : 1; } catch (e) { }
-      el.volume = Math.min(1, BGM_VOL * (bgmMode === 'boss' ? 1.15 : 1));
-      const p = el.play(); if (p && p.catch) p.catch(() => { });
+      try { el.playbackRate = 1; } catch (e) { }
+      const target = bgmTargetVol(bgmMode);
+      if (el.paused) { try { el.volume = 0; } catch (e) { } const p = el.play(); if (p && p.catch) p.catch(() => { }); bgmFadeTo(el, target, 1); }
+      else bgmFadeTo(el, target, 0.4);
       return;
     }
   }
@@ -263,6 +293,7 @@ function bgmResume() {
   bgmTick();
 }
 function updateBgm() {
+  bgmFadeStep();
   if (!sfxOn) { if (bgmTimer || bgmEl) bgmPause(); return; }
   let mode = 'camp';
   if (scene === 'cave') {
@@ -271,6 +302,10 @@ function updateBgm() {
   } else if (shopOpen) mode = 'open';
   if (!AC && !REAL_BGM) return;
   bgmSet(mode);
+  if (mode === 'boss' && REAL_BGM) { // Boss：BGM 压低，叠加鼓点
+    bossDrumT -= 1 / 60;
+    if (bossDrumT <= 0) { bossDrumT = 0.46; SFX.drum(); }
+  } else bossDrumT = 0;
 }
 window.addEventListener('pointerdown', () => {
   audio(); if (!sfxOn) return;
@@ -699,7 +734,7 @@ const SHOP_LV_DEFS = {
     bld: [380, 660, 332, 434], shelfX: [428, 452, 476, 500, 524], shelfBaseY: 444, shelfK: 0.80,
     counter: { x: 572, y: 494, r: 60 }, desk: [516, 476, 628, 516], deskBlockY: 484,
     inner: [392, 652, 438, 534], cut: [392, 332, 260, 106],
-    doorX: 575, openPos: { x: 572, y: 466 }, board: { x: 396, y: 552 },
+    doorX: 575, openPos: { x: 572, y: 466 }, board: { x: 300, y: 548 },
     browseX: [428, 452, 476, 500, 524], browseY: [476, 490],
     slotsX: [420, 462, 504, 546, 588], slotsY: [550, 556],
     checkout: { x: 572, y: 544 }, sign: { x: 520, y: 344 }, stallTap: { x: 520, y: 480, r: 150 }
@@ -709,7 +744,7 @@ const SHOP_LV_DEFS = {
     bld: [390, 700, 328, 436], shelfX: [430, 458, 486, 514, 542], shelfBaseY: 446, shelfK: 0.86,
     counter: { x: 607, y: 492, r: 62 }, desk: [548, 468, 666, 516], deskBlockY: 478,
     inner: [404, 688, 440, 534], cut: [404, 328, 284, 114],
-    doorX: 572, openPos: { x: 607, y: 462 }, board: { x: 404, y: 552 },
+    doorX: 572, openPos: { x: 607, y: 462 }, board: { x: 306, y: 548 },
     browseX: [430, 458, 486, 514, 542], browseY: [476, 490],
     slotsX: [430, 472, 514, 556, 598], slotsY: [550, 556],
     checkout: { x: 607, y: 544 }, sign: { x: 545, y: 342 }, stallTap: { x: 545, y: 480, r: 165 }
@@ -719,7 +754,7 @@ const SHOP_LV_DEFS = {
     bld: [340, 740, 328, 434], shelfX: [400, 442, 484, 526, 568], shelfBaseY: 446, shelfK: 1,
     counter: { x: 650, y: 490, r: 64 }, desk: [588, 462, 715, 516], deskBlockY: 472,
     inner: [356, 730, 440, 534], cut: [356, 328, 376, 114],
-    doorX: 560, openPos: { x: 650, y: 458 }, board: { x: 356, y: 552 },
+    doorX: 560, openPos: { x: 650, y: 458 }, board: { x: 276, y: 548 },
     browseX: [400, 442, 484, 526, 568], browseY: [476, 490],
     slotsX: [430, 472, 514, 556, 598], slotsY: [550, 556],
     checkout: { x: 650, y: 544 }, sign: { x: 540, y: 342 }, stallTap: { x: 540, y: 480, r: 180 }
@@ -729,7 +764,7 @@ const SHOP_LV_DEFS = {
     bld: [312, 760, 328, 434], shelfX: [382, 430, 478, 526, 574], shelfBaseY: 448, shelfK: 1,
     counter: { x: 678, y: 488, r: 66 }, desk: [622, 460, 735, 514], deskBlockY: 472,
     inner: [330, 748, 440, 534], cut: [330, 328, 414, 116],
-    doorX: 575, openPos: { x: 678, y: 456 }, board: { x: 336, y: 552 },
+    doorX: 575, openPos: { x: 678, y: 456 }, board: { x: 248, y: 548 },
     browseX: [382, 430, 478, 526, 574], browseY: [476, 490],
     slotsX: [440, 482, 524, 566, 608], slotsY: [550, 556],
     checkout: { x: 678, y: 544 }, sign: { x: 536, y: 342 }, stallTap: { x: 536, y: 480, r: 195 }
@@ -876,7 +911,16 @@ function drawHeroEntity(x, y, facing, outfit, frame, moving, t, opts) {
   if (facing === 'left') ctx.scale(-1, 1);
   ctx.drawImage(im, -dw / 2, -dh, dw, dh);
   ctx.restore();
-  if (opts.carryCount > 0) tag(x, y - HERO_H - 12, opts.carryCount + ' 件', '#ffe066');
+  if (opts.items && opts.items.length) {
+    const list = opts.items.slice(0, 12);
+    for (let i = 0; i < list.length; i++) {
+      const r = RMAP[list[i].type]; if (!r) continue;
+      const px = x + (i % 2 ? 8 : -8) * (i < 2 ? 0.7 : 1);
+      const py = y - HERO_H * 0.44 - i * 7.5;
+      icon(r.icon, px, py, 18 - i * 0.3, 1, (i % 2 ? 1 : -1) * 0.18);
+    }
+  }
+  if (opts.carryCount > 0) tag(x, y - HERO_H - 14 - Math.min(6, opts.carryCount) * 2, opts.carryCount + ' 件', '#ffe066');
 }
 
 /* ============================ 制作 / 货架 / 搬运 ============================ */
@@ -1153,9 +1197,9 @@ function serveCustomer(c) {
     SFX.coin();
     coinBurst(c.x, c.y - 40, Math.min(8, 2 + c.lvl + (c.big ? 2 : 0) + (take.some(t => t.lvl === RARE_LV) ? 2 : 0)));
     // 金币从顾客头顶飞向收银台
-    const fcN = Math.min(5, 1 + Math.floor(pay / 40));
+    const fcN = Math.min(8, 2 + Math.floor(pay / 32) + (c.big ? 2 : 0));
     for (let i = 0; i < fcN; i++) {
-      capPush(flyIcons, { key: 'coin', x: c.x + rnd(-10, 10), y: c.y - (c.h || NPC_H) - 8, tx: COIN_PILE.x, ty: COIN_PILE.y - 28, t: -i * 0.05, dur: 0.5 }, MAX_FLY_ICONS);
+      capPush(flyIcons, { key: 'coin', x: c.x + rnd(-10, 10), y: c.y - (c.h || NPC_H) - 8, tx: COIN_PILE.x + rnd(-16, 16), ty: COIN_PILE.y - 22 - rnd(0, 12), t: -i * 0.05, dur: 0.5 }, MAX_FLY_ICONS);
     }
     floatText(c.x, c.y - (c.h || NPC_H) - 6, '+' + pay + ' 金', '#ffe066', 24, 1.0);
     if (!same) floatText(c.x, c.y - (c.h || NPC_H) - 30, '售出 ' + partsTxt.join(' + '), '#c8ffb4', 17, 1.0);
@@ -1176,8 +1220,10 @@ function collectCash() {
   const amt = S.pendingGold; S.pendingGold = 0; S.gold += amt;
   SFX.cash();
   floatText(COIN_PILE.x, COIN_PILE.y - 58, '+' + amt + ' 金', '#ffe066', 26, 1.2);
-  const n = Math.min(10, 3 + Math.floor(amt / 25));
-  for (let i = 0; i < n; i++) capPush(flyIcons, { key: 'coin', x: COIN_PILE.x + rnd(-18, 18), y: COIN_PILE.y - 36 + rnd(-10, 10), tx: 188, ty: 42, t: -i * 0.045, dur: 0.55 }, MAX_FLY_ICONS);
+  const n = Math.min(16, 5 + Math.floor(amt / 18));
+  for (let i = 0; i < n; i++) capPush(flyIcons, { key: 'coin', x: COIN_PILE.x + rnd(-22, 22), y: COIN_PILE.y - 14 - rnd(0, 22), tx: 150 + rnd(-12, 12), ty: 36 + rnd(-6, 6), t: -i * 0.04, dur: 0.62 + i * 0.015 }, MAX_FLY_ICONS);
+  const gt = $('goldTxt');
+  if (gt) { gt.classList.remove('bump'); void gt.offsetWidth; gt.classList.add('bump'); }
   save(); refreshHud();
 }
 
@@ -1253,6 +1299,8 @@ function deliverComm(idx) {
   S.gold += o.gold; earnToday += o.gold; soldToday += o.qty; S.sold += o.qty;
   S.mats[o.mat] = (S.mats[o.mat] || 0) + o.matN;
   SFX.cash(); SFX.coin();
+  for (let i = 0; i < 16; i++) capPush(flyIcons, { key: 'coin', x: CUR_LV.board.x + rnd(-18, 18), y: CUR_LV.board.y - 70 + rnd(-10, 10), tx: 150 + rnd(-14, 14), ty: 36 + rnd(-8, 8), t: -i * 0.045, dur: 0.65 + i * 0.02 }, MAX_FLY_ICONS);
+  const gt2 = $('goldTxt'); if (gt2) { gt2.classList.remove('bump'); void gt2.offsetWidth; gt2.classList.add('bump'); }
   toast('委托完成：+' + o.gold + ' 金 + ' + MATNAME[o.mat] + '×' + o.matN);
   checkUnlocks();
   save(); refreshHud();
@@ -1376,6 +1424,7 @@ function updateAct() {
 let streetSpawnT = 1.2;
 function updateCamp(dt) {
   updateShopFx(dt);
+  if (hintHideT > 0) { hintHideT -= dt; if (hintHideT <= 0) { const hb = $('hintBar'); if (hb) hb.classList.remove('show'); } }
   if (hero.jumpT > 0) hero.jumpT = Math.max(0, hero.jumpT - dt);
   if (shelfToastT > 0) shelfToastT -= dt;
   if (changing) {
@@ -1426,6 +1475,7 @@ function updateCamp(dt) {
           hero.jumpT = 1.15;
           rareFx = { t: 0 };
           burst(653, 148, ['#fff6c0', '#ffe066', '#ffb347'], 24);
+          for (let i = 0; i < 14; i++) capPush(flyIcons, { key: 'coin', x: 653 + rnd(-34, 34), y: 148 + rnd(-12, 8), tx: COIN_PILE.x + rnd(-26, 26), ty: COIN_PILE.y - 26 - rnd(0, 18), t: -i * 0.04, dur: 0.62 + i * 0.02 }, MAX_FLY_ICONS);
           floatText(653, 100, '极品！' + RMAP[id].name, '#ffe066', 27, 1.6);
           floatText(653, 126, '卖价翻倍 ×2', '#fff2b0', 20, 1.5);
         } else {
@@ -1578,14 +1628,20 @@ function updateCamp(dt) {
 function drawHotGlow(cx, cy, rx, ry, on) {
   if (!on) return;
   const p = 0.5 + 0.5 * Math.sin(time * 4.2);
-  ctx.save();
-  ctx.globalAlpha = 0.32 + 0.32 * p; ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.ellipse(cx, cy, rx + 4 * p, ry + 2 * p, 0, 0, TAU); ctx.stroke();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, rx * 1.8);
+  g.addColorStop(0, 'rgba(255,238,160,' + (0.30 + 0.20 * p) + ')');
+  g.addColorStop(0.5, 'rgba(255,212,92,' + (0.13 + 0.09 * p) + ')');
+  g.addColorStop(1, 'rgba(255,200,80,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(cx, cy, rx * 1.8, ry * 2.6, 0, 0, TAU); ctx.fill();
   ctx.restore();
-  const ay = cy - ry - 30 - 5 * p;
-  ctx.save(); ctx.fillStyle = '#ffe066'; ctx.strokeStyle = '#3b2412'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(cx, ay + 15); ctx.lineTo(cx - 12, ay); ctx.lineTo(cx + 12, ay); ctx.closePath();
-  ctx.fill(); ctx.stroke(); ctx.restore();
+  for (let i = 0; i < 4; i++) { // 上浮微光点
+    const ph = ((time * 0.5 + i * 0.25) % 1);
+    ctx.save(); ctx.globalAlpha = (1 - ph) * (0.5 + 0.35 * p);
+    ctx.fillStyle = i % 2 ? '#fff6c0' : '#ffe066';
+    ctx.beginPath(); ctx.arc(cx + Math.sin(i * 2.1 + time * 0.8) * rx * 0.72, cy - ph * (ry + 30), 1.8 + 1.3 * (1 - ph), 0, TAU); ctx.fill();
+    ctx.restore();
+  }
 }
 function drawBubbles() {
   for (let i = 0; i < 4; i++) {
@@ -1610,19 +1666,25 @@ function drawContainer(key, x, y, total, showTag) {
   if (showTag) tag(x, y - h - 10, '×' + total);
 }
 function drawFinishedPiles() {
-  // 只有一个成品箱：锻造院子铁砧左边空地（新箱子四档）
-  const total = stationPileTotal('forge');
-  const im = CRATE['crate' + contTierGoods(total)]; if (!im) return;
+  const items = pileEntries('forge');
+  const total = items.length;
   const x = CONT_POS.goodsForge.x, y = CONT_POS.goodsForge.y;
-  const h = Math.round(H * 0.055), w = h * im.width / im.height;
-  ctx.save();
-  ctx.fillStyle = 'rgba(20,12,6,.16)';
-  ctx.beginPath(); ctx.ellipse(x, y - 2, w * 0.42, 5, 0, 0, TAU); ctx.fill();
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(im, x - w / 2, y - h, w, h);
-  ctx.restore();
-  if (total > 0) tag(x, y - h - 11, '×' + total);
-  tag(x, y + 15, '成品箱 · 点上架', '#ffe9b0', 'rgba(28,17,9,.78)', 14);
+  ctx.save(); ctx.fillStyle = 'rgba(20,12,6,.16)';
+  ctx.beginPath(); ctx.ellipse(x, y - 1, 38, 8, 0, 0, TAU); ctx.fill(); ctx.restore();
+  const show = Math.min(items.length, 30);
+  for (let i = 0; i < show; i++) {
+    const it = items[i]; const r = RMAP[it.type];
+    const layer = Math.floor(i / 5), col = i % 5;
+    const jx = Math.sin((i + 1) * 12.9898) * 8, jy = Math.cos((i + 2) * 4.233) * 3;
+    const px = x - 30 + col * 14 + (layer % 2) * 6 + jx;
+    const py = y - 5 - layer * 9 + jy;
+    icon(r.icon, px, py, (it.lvl === RARE_LV ? 21 : 18) - layer * 0.7, 1, Math.sin(i * 7.1) * 0.28);
+  }
+  if (total > 0) {
+    const topY = y - 18 - Math.min(6, Math.ceil(show / 5)) * 9;
+    tag(x, topY, '成品 ×' + total, '#ffe9b0', 'rgba(28,17,9,.82)', 14);
+  }
+  if (Math.hypot(hero.x - x, hero.y - y) < 92) tag(x, y + 16, '抱起来 / 点上架', '#ffe9b0', 'rgba(28,17,9,.78)', 14);
 }
 function drawShelfStock() {
   const ents = shelfEntries();
@@ -1630,66 +1692,67 @@ function drawShelfStock() {
   ents.forEach((e, i) => groups[i % 5].push(e));
   const k = Math.max(0.84, SHELF_ICON_K);
   const x0 = SHELF_X[0], x1 = SHELF_X[SHELF_X.length - 1];
-  const bw = (x1 - x0) + 56 * k, bh = 48 * k;
+  const bw = (x1 - x0) + 56 * k, bh = 58 * k;
   const bx = (x0 + x1) / 2 - bw / 2, by = SHELF_BASE_Y - bh + 8;
   const xs = [0, 1, 2, 3, 4].map(i => x0 - 10 + i * (x1 - x0 + 20) / 4);
-  // 木质货架底板（深木色 + 金边）：让货架和货物在场景里一眼看清
   rr(bx, by, bw, bh, 9); ctx.fillStyle = 'rgba(32,19,9,.82)'; ctx.fill();
   ctx.lineWidth = 3; ctx.strokeStyle = '#ffd98a'; ctx.stroke();
   rr(bx + 4, by + 4, bw - 8, bh - 8, 6); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,217,138,.35)'; ctx.stroke();
-  tag((x0 + x1) / 2, by - 9, '货架 ' + shelfUsed() + '/' + shelfCap(), '#ffe680', 'rgba(34,20,10,.94)', 14);
   if (!ents.length) txt('空 · 点成品箱上架', (x0 + x1) / 2, by + bh / 2 + 1, 13, '#ffe9b0', 'center', '#2a180c');
   groups.forEach((g, gi) => {
     if (!g.length) return;
     const cx = xs[gi];
     const vis = g.slice(0, 2);
-    const cols = vis.length;
-    const size = (cols === 1 ? 36 : 22) * k;
-    const gapX = size * 1.1;
     for (let j = 0; j < vis.length; j++) {
-      const px = cx + (j - (cols - 1) / 2) * gapX;
-      const py = SHELF_BASE_Y - size * 0.5 - 1;
       const e = vis[j];
+      const px = cx + (vis.length === 2 ? (j === 0 ? -7 : 7) : 0);
+      const size = vis.length === 2 ? 13 : 18;
+      const layers = Math.min(8, Math.max(1, e.n));
+      const step = Math.max(7, size * 0.46);
       const b = bounceT[e.type] || 0;
-      let sc = 1, dy = 0;
-      if (b > 0) { const kk = Math.abs(Math.sin(b * Math.PI * 2)); sc = 1 + 0.22 * kk; dy = -5 * kk; }
-      ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = '#120b05';
-      ctx.beginPath(); ctx.ellipse(px, py + size * 0.46, size * 0.46, size * 0.15, 0, 0, TAU); ctx.fill(); ctx.restore();
-      if (e.lvl === RARE_LV) {
-        const gl = 0.62 + 0.38 * Math.sin(time * 5 + j * 1.7 + gi);
-        ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        const gr2 = size * 1.35;
-        const rg = ctx.createRadialGradient(px, py + dy, 2, px, py + dy, gr2);
-        rg.addColorStop(0, 'rgba(255,232,130,' + (0.82 * gl) + ')');
-        rg.addColorStop(0.5, 'rgba(255,176,44,' + (0.45 * gl) + ')');
-        rg.addColorStop(1, 'rgba(255,140,20,0)');
-        ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(px, py + dy, gr2, 0, TAU); ctx.fill();
-        ctx.restore();
+      const bump = b > 0 ? Math.abs(Math.sin(b * Math.PI * 2)) * 6 : 0;
+      ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = '#120b05';
+      ctx.beginPath(); ctx.ellipse(px, SHELF_BASE_Y - 1, size * 0.5, size * 0.16, 0, 0, TAU); ctx.fill(); ctx.restore();
+      for (let l = 0; l < layers; l++) {
+        const yy = SHELF_BASE_Y - size * 0.42 - l * step - bump;
+        const jx = Math.sin((l + 1) * 3.1 + j + gi) * 1.4;
+        if (e.lvl === RARE_LV && l === layers - 1) {
+          const gl = 0.62 + 0.38 * Math.sin(time * 5 + j * 1.7 + gi);
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          const gr2 = size * 1.5;
+          const rg = ctx.createRadialGradient(px, yy, 2, px, yy, gr2);
+          rg.addColorStop(0, 'rgba(255,232,130,' + (0.82 * gl) + ')');
+          rg.addColorStop(0.5, 'rgba(255,176,44,' + (0.45 * gl) + ')');
+          rg.addColorStop(1, 'rgba(255,140,20,0)');
+          ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(px, yy, gr2, 0, TAU); ctx.fill();
+          ctx.restore();
+        }
+        icon(RMAP[e.type].icon, px + jx, yy, size * (1 - l * 0.015), 1, Math.sin(l * 2.3 + j + gi) * 0.10);
       }
-      icon(RMAP[e.type].icon, px, py + dy, size * sc);
+      const topY = SHELF_BASE_Y - size * 0.42 - (layers - 1) * step - bump;
       if (e.lvl === RARE_LV) {
         for (let s2 = 0; s2 < 3; s2++) {
           const a = time * 2.3 + s2 * TAU / 3 + j * 1.4 + gi;
-          const sx = px + Math.cos(a) * size * 0.72, sy = py + dy + Math.sin(a) * size * 0.70;
+          const sx = px + Math.cos(a) * size * 0.72, sy = topY + Math.sin(a) * size * 0.62;
           ctx.save(); ctx.globalAlpha = 0.6 + 0.4 * Math.sin(time * 9 + s2 * 2 + j);
           ctx.fillStyle = s2 === 0 ? '#fffbe0' : '#ffe066';
-          ctx.beginPath(); ctx.arc(sx, sy, 1.9 + (s2 === 0 ? 0.7 : 0), 0, TAU); ctx.fill();
-          ctx.restore();
+          ctx.beginPath(); ctx.arc(sx, sy, 1.9 + (s2 === 0 ? 0.7 : 0), 0, TAU); ctx.fill(); ctx.restore();
         }
-        const bx2 = px + size * 0.40, by2 = py + dy - size * 0.40;
+        const bx2 = px + size * 0.42, by2 = topY - size * 0.42;
         ctx.beginPath(); ctx.arc(bx2, by2, 9, 0, TAU); ctx.fillStyle = '#ffd24d'; ctx.fill();
         ctx.lineWidth = 2; ctx.strokeStyle = '#7a3a08'; ctx.stroke();
         txt('极', bx2, by2 + 1, 11, '#5a2604', 'center', null);
       } else if (e.lvl > 1) {
-        const bx2 = px + size * 0.36, by2 = py + dy - size * 0.36;
+        const bx2 = px + size * 0.40, by2 = topY - size * 0.40;
         ctx.beginPath(); ctx.arc(bx2, by2, 7, 0, TAU);
         ctx.fillStyle = e.lvl === 2 ? '#c9d8e6' : '#ffd24d'; ctx.fill();
         ctx.lineWidth = 2; ctx.strokeStyle = '#3b2412'; ctx.stroke();
         txt(String(e.lvl), bx2, by2 + 1, 10, '#3b2412', 'center', null);
       }
-      txt('×' + e.n, px + size * 0.30, py + dy + size * 0.44, 13, '#fff2c8', 'center', '#2a180c');
+      txt('×' + e.n, px, topY - size * 0.62 - 5, 11, '#fff2c8', 'center', '#2a180c');
     }
   });
+  tag((x0 + x1) / 2, SHELF_BASE_Y + 16, '货架 ' + shelfUsed() + '/' + shelfCap(), '#ffe680', 'rgba(34,20,10,.94)', 13);
   for (const s of shelfFx) {
     const r = 12 + s.t * 70;
     ctx.save(); ctx.globalAlpha = Math.max(0, 1 - s.t / 0.75);
@@ -1715,17 +1778,37 @@ function drawSign() {
   txt(shopOpen ? '营业中' : '休息中', 0, 0, 21, shopOpen ? '#3b2412' : '#f3e3c8', 'center', null);
   ctx.restore();
 }
+function drawCoinPile(x, y, n, size) {
+  const rows = [6, 5, 4, 3, 2, 1];
+  let idx = 0;
+  for (let r = 0; r < rows.length && idx < n; r++) {
+    const cnt = Math.min(rows[r], n - idx);
+    for (let i = 0; i < cnt; i++) {
+      const off = (i - (cnt - 1) / 2) * size * 0.66;
+      const jx = Math.sin((idx + 1) * 12.9898) * size * 0.16;
+      const jy = Math.cos((idx + 2) * 4.233) * size * 0.10;
+      icon('coin', x + off + jx, y - size * 0.42 - r * size * 0.34 + jy, size * (0.94 + 0.1 * Math.sin(idx * 3.7)), 1, Math.sin(idx * 5.1) * 0.32);
+      idx++;
+    }
+  }
+}
 function drawCoinCash() {
   const g = S.pendingGold;
   if (g <= 0) return;
-  const key = g < 80 ? 'coinsSmall' : g < 220 ? 'coinsMid' : 'coinsLarge';
-  const im = PROP[key]; if (!im) return;
-  const hMap = { coinsSmall: 34, coinsMid: 50, coinsLarge: 58 };
-  const h = hMap[key], w = h * im.width / im.height;
-  ctx.save(); ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(im, COIN_PILE.x - w / 2, COIN_PILE.y - h, w, h);
-  ctx.restore();
-  tag(COIN_PILE.x, COIN_PILE.y - h - 10, '待收 +' + g, '#ffe066', 'rgba(40,22,6,.88)');
+  const tier = g < 60 ? 0 : g < 160 ? 1 : g < 400 ? 2 : 3;
+  const nMap = [7, 14, 25, 40], sMap = [12, 14, 16, 18];
+  const n = nMap[tier], sz = sMap[tier];
+  const pileH = sz * (1.1 + Math.min(5, Math.ceil(n / 5)) * 0.34);
+  if (tier >= 2) {
+    const p = 0.5 + 0.5 * Math.sin(time * 4);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const rg = ctx.createRadialGradient(COIN_PILE.x, COIN_PILE.y - pileH * 0.5, 2, COIN_PILE.x, COIN_PILE.y - pileH * 0.5, 40 + tier * 10);
+    rg.addColorStop(0, 'rgba(255,222,96,' + (0.20 + 0.12 * p) + ')'); rg.addColorStop(1, 'rgba(255,200,60,0)');
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(COIN_PILE.x, COIN_PILE.y - pileH * 0.5, 40 + tier * 10, 0, TAU); ctx.fill(); ctx.restore();
+  }
+  drawCoinPile(COIN_PILE.x, COIN_PILE.y + 2, n, sz);
+  const nm = ['小堆', '中堆', '大堆', '金山'][tier];
+  tag(COIN_PILE.x, COIN_PILE.y - pileH - 12, '待收 +' + g + ' · ' + nm, '#ffe066', 'rgba(40,22,6,.9)', 14);
 }
 function drawCraftBars() {
   const st = ST.forge; if (!st.busy) return;
@@ -1914,10 +1997,10 @@ function drawCampHero(t) {
       txt(i % 2 ? '♪' : '✦', sx, sy, i % 2 ? 20 : 17, i % 2 ? '#fff2b0' : '#ffe066', 'center', 'rgba(60,30,8,.88)');
     }
     ctx.restore();
-    drawHeroEntity(hero.x, hero.y - hop, hero.facing, hero.outfit, 0, false, t, { carry, carryCount: hero.carry.length });
+    drawHeroEntity(hero.x, hero.y - hop, hero.facing, hero.outfit, 0, false, t, { carry, carryCount: hero.carry.length, items: hero.carry });
     return;
   }
-  drawHeroEntity(hero.x, hero.y, hero.facing, hero.outfit, hero.walkFrame, hero.moving, t, { carry, carryCount: hero.carry.length });
+  drawHeroEntity(hero.x, hero.y, hero.facing, hero.outfit, hero.walkFrame, hero.moving, t, { carry, carryCount: hero.carry.length, items: hero.carry });
 }
 function heroInShop() {
   const r = CUR_LV.inner;
@@ -3392,22 +3475,27 @@ function refreshCaveHud() {
     d.appendChild(s); lh.appendChild(d);
   }
 }
+let hintHideT = 0; const hintSeen = {};
+function showHintOnce(text) {
+  const el = $('hintBar'); if (!el) return;
+  el.textContent = text; el.classList.add('show'); hintHideT = 2;
+}
 function refreshHud() {
   $('dayTxt').textContent = S.day;
   $('goldTxt').textContent = S.gold;
   $('shelfTxt').textContent = shelfUsed() + '/' + shelfCap();
-  $('phasePill').textContent = shopOpen ? '营业中' : (S.night ? '夜晚' : '准备中');
-  $('phasePill').classList.toggle('night', !shopOpen && !!S.night);
   const tt = $('talentTxt'); if (tt) tt.textContent = S.tp;
   const slv = $('shopLvTxt'); if (slv) slv.textContent = 'Lv.' + (S.shopLv || 1);
   const wt = $('whTxt'); if (wt) wt.textContent = whTotal();
   const ct = $('caveTxt'); if (ct) ct.textContent = caveRunsUsed() + '/' + caveLimit();
-  let hint;
-  if (hero.carry.length) hint = '抱着 ' + hero.carry.length + ' 件装备，走到店铺后墙外的后路会自动上架（也可先放回成品箱）';
-  else if (shopOpen) hint = '站在柜台后点排队顾客交货 · 去收银台收钱 · 去小屋打烊，晚上才能进山洞';
-  else if (S.night) hint = '夜晚：去左上山洞选层（出洞自动睡觉）· 或去小屋直接睡觉';
-  else hint = '白天：后院锻造 → 点货架/成品箱上架 → 店内柜台后开业（晚上打烊后进山洞）';
-  $('hintBar').textContent = hint;
+  const hk = hero.carry.length ? 'carry' : shopOpen ? 'open' : S.night ? 'night' : 'day';
+  if (!hintSeen[hk]) {
+    hintSeen[hk] = 1;
+    showHintOnce(hero.carry.length ? ('抱着 ' + hero.carry.length + ' 件 → 送到店铺后墙后路')
+      : shopOpen ? '点排队顾客交货 · 收银台收钱'
+      : S.night ? '夜晚：可进左上山洞（出洞自动睡觉）'
+      : '后院锻造 → 上架 → 店内开业（晚上打烊进山洞）');
+  }
   refreshRecipe();
 }
 function refreshRecipe() {
@@ -3897,13 +3985,13 @@ function openHelp() {
   openModal('help', '忍村杂货铺 · 玩法');
   const body = $('modalBody');
   const lines = [
-    '1. 按住屏幕拖动在营地走路。打怪捡回的材料直接进仓库，点屏幕上方「仓库」按钮看数量；走到后院锻造炉按「锻造」，从仓库扣材料打装备，成品放进铁砧左边的成品箱。点成品箱或屏幕上方「货架」按钮打开上架台：上面是货架格子，下面是成品箱；点成品箱里的装备卡片整叠上架，点货架上的卡片整叠收回，同种同档堆叠占 1 格，货架格数随店铺等级扩容 12 / 18 / 24 / 36 格。也可以走近成品箱抱起（最多 10 件），走到店铺后墙外侧的后路自动上架。',
+    '1. 按住屏幕拖动在营地走路。打怪捡回的材料直接进仓库，点右上角 ☰ 菜单里的「仓库」看数量；走到后院锻造炉按「锻造」，从仓库扣材料打装备，成品放进铁砧左边的成品箱。点成品箱或屏幕上方「货架」按钮打开上架台：上面是货架格子，下面是成品箱；点成品箱里的装备卡片整叠上架，点货架上的卡片整叠收回，同种同档堆叠占 1 格，货架格数随店铺等级扩容 12 / 18 / 24 / 36 格。也可以走近成品箱抱起（最多 10 件），走到店铺后墙外侧的后路自动上架。',
     '2. 走进店铺（左端侧门可进）站到柜台后，点「开业」。街上一直有忍者来往，开业后路过的客人有概率停下：一部分走到柜台前排队，一部分进店在货架前逛一逛（头顶冒♪或？），看中后到收银台前等交货，最多同时 3 人在店内。头顶显示想要的武器和耐心条。站在柜台后或收银台附近点顾客交货，钱会飞到店内右边的收银台；走近收银台点「收钱」入账，或者去小屋打烊自动收。',
     '3. 走近右边小屋点「打烊」结束营业，进入夜晚：打烊弹窗里可以用「金币 + 累计销量」升级店铺 1-4 级（升级后换整张新地图，金光粒子、彩带、欢呼音效），也可以升级能力。夜晚才能进山洞，出洞后会自动睡觉进入下一天；不想进洞就点「直接睡觉」。解锁不按天数：按累计销量 + 通关层数，节奏更快。',
     '3.5 店铺门口左侧有委托板：每天 3 个委托，要指定武器数量，交货奖励金币翻倍 + 材料，只限当天（打烊后刷新）；点委托板或走近按「委托」查看。',
     '4. 晚上打烊后走近左上山洞选层进洞（白天不开放）：共 10 层，每层 5 波，第 5 波是 Boss；前期先开 1-5 层，通关第 5 层后点亮通行证进入后期 6-10 层。每层掉对应材料：1 铁片 / 2 兽骨 / 3 蓝水晶 / 4 精铁 / 5 火焰石 / 6 寒冰石 / 7 雷电石 / 8 暗影石 / 9 龙骨 / 10 星辰石，依次解锁更贵的 10 种装备。简化肉鸽玩法：按住屏幕 360 度拖动走位，自动攻击最近的怪；每清完一波三选一挑流派强化（攻击 / 攻速 / 多发 / 爆炸 / 回血 / 移速 / 暴击 / 冰霜），只在本趟有效。打怪掉的材料自动飞向你，偶尔掉爱心回血，精英和 Boss 掉宝箱；10 个 Boss 技能各不相同（冲刺 / 召唤 / 毒圈 / 弹幕 / 冰冻 / 雷电链 / 分身 / 火墙 / 吸血 / 全屏红圈），红圈预警记得走位躲开。打不过可撤退（材料保留一半）。',
     '5. 营地左上的枯树是天赋树：用天赋点按顺序点亮两张通行证——「深洞通行证」可进后期 6-7 层，「熔洞通行证」可进 8-10 层；洞内战斗数值只由本趟三选一强化决定。',
-    '6. 锻造偶尔会敲出「极品」装备：卖价翻倍（×2），主角会高兴地跳起来；极品上架后金光环绕，还会吸引更多顾客进店。铁砧上方的小绿条是锻造进度，每敲一下都有叮当声和飞溅火花；升级里的「锻造速度」可以让敲得更快。右上角的「音效 开/关」可随时静音。背景音乐直接使用仓库里的夜市 BGM（准备 / 营业 / 山洞三首循环，Boss 时山洞曲加快），金币 / 开市铃 / 收钱也换成仓库市集音效，其余敲击、火花、技能音效为代码合成。',
+    '6. 锻造偶尔会敲出「极品」装备：卖价翻倍（×2），主角会高兴地跳起来；极品上架后金光环绕，还会吸引更多顾客进店。铁砧上方的小绿条是锻造进度，每敲一下都有叮当声和飞溅火花；升级里的「锻造速度」可以让敲得更快。右上角 ☰ 菜单里的「音效 开/关」可随时静音（同时停 BGM 与音效）。背景音乐直接使用仓库里的夜市 BGM（准备 / 营业 / 山洞三首循环，切换淡入淡出 1 秒，Boss 时压低音量叠加鼓点），金币 / 开市铃 / 收钱也换成仓库市集音效，其余敲击、火花、技能音效为代码合成。',
     '金币、天数、库存、天赋、解锁进度都会自动保存。'
   ];
   for (const t of lines) {
@@ -4073,7 +4161,9 @@ function bindUi() {
   });
   $('rpClose').addEventListener('click', closeRecipe);
   $('helpBtn').addEventListener('click', openHelp);
-  $('whBtn').addEventListener('click', openWarehouse);
+  $('whBtn').addEventListener('click', () => { const hm = $('hudMenu'); if (hm) hm.classList.remove('show'); openWarehouse(); });
+  const mb2 = $('menuBtn'); if (mb2) mb2.addEventListener('click', () => { const hm = $('hudMenu'); if (hm) hm.classList.toggle('show'); });
+  const hmt = $('hmTalent'); if (hmt) hmt.addEventListener('click', () => { const hm = $('hudMenu'); if (hm) hm.classList.remove('show'); openTalent(); });
   const sb = $('shelfBtn'); if (sb) sb.addEventListener('click', openShelfBin);
   const mb = $('muteBtn');
   if (mb) { refreshMuteBtn(); mb.addEventListener('click', toggleSfx); }

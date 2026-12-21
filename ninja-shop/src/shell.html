@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1b1410">
-<title>忍村杂货铺 v28</title>
+<title>忍村杂货铺 v29</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{height:100%;margin:0;background:#15100c;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC","Heiti SC",system-ui,sans-serif}
@@ -15,13 +15,22 @@
   /* ---------- 顶部信息 ---------- */
   #hud{position:absolute;left:14px;top:14px;display:flex;gap:5px;align-items:center;pointer-events:none;z-index:5}
   .pill{display:flex;align-items:center;gap:4px;height:40px;padding:0 9px;border-radius:20px;background:rgba(34,20,10,.86);border:3px solid #ffd98a;color:#fff3d6;font-size:16px;font-weight:800;letter-spacing:.5px;box-shadow:0 4px 0 rgba(0,0,0,.25);white-space:nowrap}
-  .pill b{color:#ffe680;font-size:19px}
+  .pill b{color:#ffe680;font-size:19px;display:inline-block}
+  @keyframes goldBump{0%{transform:scale(1)}35%{transform:scale(1.5);color:#fff6c0}100%{transform:scale(1)}}
+  .pill b.bump{animation:goldBump .5s ease-out}
   .pill.gold{border-color:#ffcf4d;color:#ffe680;padding-left:8px}
   #icGold{width:32px;height:32px;display:block}
   #phasePill{background:rgba(195,60,40,.9);border-color:#ffb59a;color:#fff0e6}
   #phasePill.night{background:rgba(64,52,140,.94);border-color:#b8b0ff;color:#f0ecff}
-  #helpBtn{position:absolute;right:18px;top:16px;width:52px;height:52px;border-radius:50%;border:3px solid #ffd98a;background:rgba(34,20,10,.86);color:#ffe680;font-size:28px;font-weight:900;z-index:6;cursor:pointer;font-family:inherit;box-shadow:0 4px 0 rgba(0,0,0,.25)}
-  #verBadge{position:absolute;right:82px;top:16px;height:52px;padding:0 16px;border-radius:16px;display:flex;align-items:center;background:linear-gradient(#fff07a,#ffc233);border:3px solid #3a1d0a;color:#3a1d0a;font-size:26px;font-weight:900;letter-spacing:2px;z-index:8;box-shadow:0 4px 0 rgba(0,0,0,.35);pointer-events:none}
+  #menuBtn{position:absolute;right:78px;top:16px;width:52px;height:52px;border-radius:50%;border:3px solid #ffd98a;background:rgba(34,20,10,.86);color:#ffe680;font-size:26px;font-weight:900;z-index:6;cursor:pointer;font-family:inherit;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+  #menuBtn:active{transform:translateY(2px)}
+  #hudMenu{position:absolute;right:16px;top:76px;width:216px;display:none;flex-direction:column;gap:7px;padding:10px;border-radius:16px;background:rgba(34,20,10,.95);border:3px solid #ffd98a;z-index:12;box-shadow:0 8px 22px rgba(0,0,0,.45)}
+  #hudMenu.show{display:flex}
+  .hmRow{display:flex;align-items:center;justify-content:space-between;gap:8px;height:38px;padding:0 12px;border-radius:12px;background:rgba(255,217,138,.12);border:2px solid rgba(255,217,138,.35);color:#fff3d6;font-family:inherit;font-size:17px;font-weight:800}
+  button.hmRow{cursor:pointer}
+  .hmRow b{color:#ffe680;font-size:18px}
+  #helpBtn{position:absolute;right:16px;top:16px;width:52px;height:52px;border-radius:50%;border:3px solid #ffd98a;background:rgba(34,20,10,.86);color:#ffe680;font-size:28px;font-weight:900;z-index:6;cursor:pointer;font-family:inherit;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+  #verBadge{position:absolute;right:136px;top:16px;height:52px;padding:0 16px;border-radius:16px;display:flex;align-items:center;background:linear-gradient(#fff07a,#ffc233);border:3px solid #3a1d0a;color:#3a1d0a;font-size:26px;font-weight:900;letter-spacing:2px;z-index:8;box-shadow:0 4px 0 rgba(0,0,0,.35);pointer-events:none}
   body.cave #verBadge{right:auto;left:18px;top:112px}
 
   /* ---------- 互动按钮 ---------- */
@@ -31,7 +40,8 @@
   #actBtn.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
   #actBtn:active{transform:translateX(-50%) translateY(4px);box-shadow:0 2px 0 #2a180c,inset 0 3px 0 rgba(255,255,255,.4)}
   body.cave #actBtn{display:none}
-  #hintBar{position:absolute;left:18px;bottom:18px;max-width:380px;padding:9px 16px;border-radius:16px;background:rgba(34,20,10,.8);border:2px solid #ffd98a;color:#fff3d6;font-size:19px;font-weight:700;line-height:1.35;z-index:5;pointer-events:none}
+  #hintBar{position:absolute;left:50%;top:96px;transform:translateX(-50%) translateY(-6px);padding:6px 14px;border-radius:14px;background:rgba(34,20,10,.74);border:2px solid rgba(255,217,138,.72);color:#fff3d6;font-size:16px;font-weight:800;z-index:5;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;white-space:nowrap}
+  #hintBar.show{opacity:1;transform:translateX(-50%)}
 
   /* ---------- 炼药 / 锻造面板 ---------- */
   #recipePanel{position:absolute;left:50%;bottom:14px;transform:translateX(-50%) translateY(20px);width:900px;padding:12px 18px 16px;border-radius:22px;background:rgba(46,27,14,.96);border:4px solid #ffd98a;color:#fff3d6;z-index:9;opacity:0;pointer-events:none;transition:transform .14s,opacity .14s;box-shadow:0 10px 30px rgba(0,0,0,.5)}
@@ -54,7 +64,7 @@
   /* ---------- 山洞 HUD ---------- */
   #caveHud{position:absolute;inset:0;display:none;pointer-events:none;z-index:5}
   body.cave #caveHud{display:block}
-  body.cave #hud,body.cave #hintBar,body.cave #helpBtn,body.cave #recipePanel,body.cave #muteBtn{display:none}
+  body.cave #hud,body.cave #hintBar,body.cave #helpBtn,body.cave #recipePanel,body.cave #muteBtn,body.cave #menuBtn,body.cave #hudMenu{display:none}
   #hpWrap{position:absolute;left:20px;top:16px;width:320px}
   .hpbar{height:28px;border-radius:14px;background:#2a1614;border:3px solid #ffd98a;overflow:hidden;box-shadow:0 4px 0 rgba(0,0,0,.3)}
   .hpfill{height:100%;width:100%;background:linear-gradient(#ff8a78,#d8332a);transition:width .12s linear}
@@ -150,7 +160,7 @@
   .tConn{width:6px;height:11px;background:#c9b184;border-radius:3px;flex:none}
   .tConn.on{background:#e0a020}
 
-  #whBtn,#muteBtn,#shelfBtn{pointer-events:auto;cursor:pointer;font-family:inherit}
+  #whBtn,#muteBtn,#shelfBtn,#menuBtn,#hmTalent{pointer-events:auto;cursor:pointer;font-family:inherit}
   #caveInfo{position:absolute;left:18px;top:70px;z-index:5;pointer-events:none;display:flex;align-items:center;gap:5px;height:34px;padding:0 14px;border-radius:17px;background:rgba(34,20,10,.72);border:2px solid rgba(255,217,138,.72);color:#fff3d6;font-size:17px;font-weight:800;letter-spacing:1px}
   #caveInfo b{color:#ffe680;font-size:19px}
   #whBtn:active,#muteBtn:active,#shelfBtn:active{transform:translateY(2px)}
@@ -191,15 +201,17 @@
       <div class="pill">第 <b id="dayTxt">1</b> 天</div>
       <div class="pill gold"><canvas id="icGold" width="72" height="72"></canvas><b id="goldTxt">0</b></div>
       <button class="pill" id="shelfBtn" type="button">货架 <b id="shelfTxt">0/12</b></button>
-      <div class="pill">天赋 <b id="talentTxt">0</b></div>
-      <div class="pill">店铺 <b id="shopLvTxt">Lv.1</b></div>
-      <div class="pill" id="phasePill">准备中</div>
-      <button class="pill" id="whBtn" type="button">仓库 <b id="whTxt">0</b></button>
-      <button class="pill" id="muteBtn" type="button">音效 开</button>
     </div>
-    <div id="caveInfo">今晚进洞 <b id="caveTxt">0/2</b></div>
+    <button id="menuBtn" type="button">☰</button>
     <button id="helpBtn" type="button">?</button>
-    <div id="verBadge">v28</div>
+    <div id="verBadge">v29</div>
+    <div id="hudMenu">
+      <button class="hmRow" id="hmTalent" type="button">天赋 <b id="talentTxt">0</b></button>
+      <div class="hmRow">店铺 <b id="shopLvTxt">Lv.1</b></div>
+      <button class="hmRow" id="whBtn" type="button">仓库 <b id="whTxt">0</b></button>
+      <button class="hmRow" id="muteBtn" type="button">音效 开</button>
+      <div class="hmRow">今晚进洞 <b id="caveTxt">0/2</b></div>
+    </div>
 
     <button id="actBtn" class="big" type="button"></button>
     <div id="hintBar">进洞采材料 → 后院锻造 → 点成品箱上架 → 店内柜台后开业</div>
