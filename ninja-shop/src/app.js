@@ -66,8 +66,8 @@ const SFX = {
   craft() { tone(760, 1080, 0.1, 'square', 0.038); },
   ding() { tone(1320, 1320, 0.09, 'triangle', 0.07); tone(1760, 1760, 0.16, 'triangle', 0.06, 0.06); },
   merge() { [880, 1320, 1760, 2340].forEach((f, i) => tone(f, f, 0.09, 'triangle', 0.06, i * 0.055)); },
-  coin() { tone(1560, 2093, 0.06, 'triangle', 0.05); tone(2093, 2637, 0.08, 'triangle', 0.04, 0.045); },
-  cash() { tone(1568, 1568, 0.11, 'triangle', 0.065); tone(2093, 2093, 0.19, 'triangle', 0.05, 0.06); noiseBurst(0.09, 0.022, 2600, 0.02); },
+  coin() { if (playSample('coin', 0.42)) return; tone(1560, 2093, 0.06, 'triangle', 0.05); tone(2093, 2637, 0.08, 'triangle', 0.04, 0.045); },
+  cash() { if (playSample('sold', 0.5)) return; tone(1568, 1568, 0.11, 'triangle', 0.065); tone(2093, 2093, 0.19, 'triangle', 0.05, 0.06); noiseBurst(0.09, 0.022, 2600, 0.02); },
   carry() { tone(400, 600, 0.09, 'triangle', 0.042); noiseBurst(0.06, 0.035, 650); },
   shelf() { tone(520, 760, 0.055, 'triangle', 0.035); noiseBurst(0.045, 0.022, 900); },
   sign() { noiseBurst(0.18, 0.08, 500); tone(190, 120, 0.15, 'square', 0.05, 0.05); },
@@ -88,7 +88,7 @@ const SFX = {
     [0, 0.07, 0.14, 0.21, 0.28, 0.35].forEach((d, i) => tone(1400 + i * 170, 2250 + i * 150, 0.085, 'triangle', 0.04, 0.18 + d));
   },
   talent() { [784, 1046, 1318, 1568].forEach((f, i) => tone(f, f, 0.13, 'sine', 0.058, i * 0.065)); noiseBurst(0.07, 0.03, 2600); },
-  openBell() { [880, 1175, 1568, 1976].forEach((f, i) => tone(f, f, 0.22, 'triangle', 0.07, i * 0.085)); noiseBurst(0.1, 0.025, 3400, 0.01); },
+  openBell() { if (playSample('bell', 0.6)) return; [880, 1175, 1568, 1976].forEach((f, i) => tone(f, f, 0.22, 'triangle', 0.07, i * 0.085)); noiseBurst(0.1, 0.025, 3400, 0.01); },
   closeBell() { [1175, 880, 660, 494].forEach((f, i) => tone(f, f, 0.18, 'triangle', 0.06, i * 0.09)); noiseBurst(0.14, 0.035, 600, 0.08); },
   craftDone() { tone(520, 760, 0.08, 'square', 0.04); tone(1040, 1560, 0.12, 'triangle', 0.06, 0.05); noiseBurst(0.06, 0.05, 1800, 0.02); },
   hammer() { noiseBurst(0.035, 0.06, 5400); tone(1950, 1480, 0.07, 'triangle', 0.05); tone(2900, 2400, 0.12, 'sine', 0.032, 0.008); tone(175, 92, 0.055, 'square', 0.032); },
@@ -186,18 +186,76 @@ function bgmTick() {
     bgmNext += stepDur;
   }
 }
+/* ---------- 仓库真实音频（夜市 BGM + 市集音效）：存在时优先播放真实音频，缺失时回退到上面的代码合成 ---------- */
+const REAL_BGM = (A && A.bgm) || null;        // { prep, open, cave }
+const REAL_SFX = (A && A.marketSfx) || null;  // { coin, bell, sold }
+const bgmEls = {}; let bgmEl = null;
+function bgmElFor(kind) {
+  if (!REAL_BGM || !REAL_BGM[kind]) return null;
+  if (!bgmEls[kind]) {
+    try { const el = new Audio(REAL_BGM[kind]); el.loop = true; el.preload = 'auto'; el.volume = BGM_VOL; bgmEls[kind] = el; }
+    catch (e) { return null; }
+  }
+  return bgmEls[kind];
+}
+function bgmRealMode(mode) {
+  if (!REAL_BGM) return '';
+  if (mode === 'open') return 'open';
+  if (mode === 'cave' || mode === 'boss') return 'cave';
+  return 'prep';
+}
+const sfxLastT = {};
+function playSample(key, vol) {
+  if (!sfxOn || !REAL_SFX || !REAL_SFX[key]) return false;
+  const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  if (sfxLastT[key] && now - sfxLastT[key] < 110) return true; // 防同一样本叠音
+  sfxLastT[key] = now;
+  try {
+    const el = new Audio(REAL_SFX[key]);
+    el.volume = Math.max(0, Math.min(1, (vol === undefined ? 0.55 : vol) * SFX_GAIN * 1.5));
+    const p = el.play(); if (p && p.catch) p.catch(() => { });
+    return true;
+  } catch (e) { return false; }
+}
 function bgmSet(mode) {
   if (mode === bgmMode) return;
   bgmMode = mode; bgmTrack = BGM_TRACKS[mode] || BGM_TRACKS.camp;
   bgmStep = 0; bgmNext = (AC ? AC.currentTime : 0) + 0.08;
+  const rk = bgmRealMode(mode);
+  if (rk) {
+    if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+    if (bgmGain) { try { bgmGain.gain.value = 0; } catch (e) { } }
+    const el = bgmElFor(rk);
+    if (el) {
+      if (bgmEl && bgmEl !== el) { try { bgmEl.pause(); bgmEl.currentTime = 0; } catch (e) { } }
+      bgmEl = el;
+      try { el.playbackRate = mode === 'boss' ? 1.15 : 1; } catch (e) { }
+      el.volume = Math.min(1, BGM_VOL * (mode === 'boss' ? 1.15 : 1));
+      if (sfxOn) { const p = el.play(); if (p && p.catch) p.catch(() => { }); }
+      return;
+    }
+  }
+  if (bgmEl) { try { bgmEl.pause(); bgmEl.currentTime = 0; } catch (e) { } bgmEl = null; }
   if (sfxOn && AC) { bgmEnsureGain(); if (!bgmTimer) bgmTimer = setInterval(bgmTick, 60); bgmTick(); }
 }
 function bgmPause() {
   if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
   if (bgmGain) { try { bgmGain.gain.value = 0; } catch (e) { } }
+  if (bgmEl) { try { bgmEl.pause(); } catch (e) { } }
 }
 function bgmResume() {
   if (!sfxOn) return;
+  const rk = bgmRealMode(bgmMode);
+  if (rk) {
+    const el = bgmElFor(rk);
+    if (el) {
+      bgmEl = el;
+      try { el.playbackRate = bgmMode === 'boss' ? 1.15 : 1; } catch (e) { }
+      el.volume = Math.min(1, BGM_VOL * (bgmMode === 'boss' ? 1.15 : 1));
+      const p = el.play(); if (p && p.catch) p.catch(() => { });
+      return;
+    }
+  }
   const a = audio(); if (!a) return;
   bgmEnsureGain(); if (bgmGain) bgmGain.gain.value = BGM_VOL;
   if (!bgmTimer) bgmTimer = setInterval(bgmTick, 60);
@@ -205,16 +263,20 @@ function bgmResume() {
   bgmTick();
 }
 function updateBgm() {
-  if (!sfxOn) { if (bgmTimer) bgmPause(); return; }
-  if (!AC) return;
+  if (!sfxOn) { if (bgmTimer || bgmEl) bgmPause(); return; }
   let mode = 'camp';
   if (scene === 'cave') {
     const c = cave;
     mode = (c.boss && !c.boss.dead && (c.state === 'boss' || c.bossIntroT > 0)) ? 'boss' : 'cave';
   } else if (shopOpen) mode = 'open';
+  if (!AC && !REAL_BGM) return;
   bgmSet(mode);
 }
-window.addEventListener('pointerdown', () => { audio(); if (sfxOn && AC && !bgmTimer) bgmResume(); }, { passive: true });
+window.addEventListener('pointerdown', () => {
+  audio(); if (!sfxOn) return;
+  if (REAL_BGM) { if (!bgmEl || bgmEl.paused) bgmResume(); }
+  else if (AC && !bgmTimer) bgmResume();
+}, { passive: true });
 
 /* ============================ 素材加载 ============================ */
 const IMG = {}, IMGR = {}, PROP = {}, WALK_IMG = {}, NPC_IMG = {}, CONT = {}, CRATE = {}, SHEET_W = {}, BOSS = {}, BOSS_W = {}, MON = {}, MON_W = {};
@@ -3841,7 +3903,7 @@ function openHelp() {
     '3.5 店铺门口左侧有委托板：每天 3 个委托，要指定武器数量，交货奖励金币翻倍 + 材料，只限当天（打烊后刷新）；点委托板或走近按「委托」查看。',
     '4. 晚上打烊后走近左上山洞选层进洞（白天不开放）：共 10 层，每层 5 波，第 5 波是 Boss；前期先开 1-5 层，通关第 5 层后点亮通行证进入后期 6-10 层。每层掉对应材料：1 铁片 / 2 兽骨 / 3 蓝水晶 / 4 精铁 / 5 火焰石 / 6 寒冰石 / 7 雷电石 / 8 暗影石 / 9 龙骨 / 10 星辰石，依次解锁更贵的 10 种装备。简化肉鸽玩法：按住屏幕 360 度拖动走位，自动攻击最近的怪；每清完一波三选一挑流派强化（攻击 / 攻速 / 多发 / 爆炸 / 回血 / 移速 / 暴击 / 冰霜），只在本趟有效。打怪掉的材料自动飞向你，偶尔掉爱心回血，精英和 Boss 掉宝箱；10 个 Boss 技能各不相同（冲刺 / 召唤 / 毒圈 / 弹幕 / 冰冻 / 雷电链 / 分身 / 火墙 / 吸血 / 全屏红圈），红圈预警记得走位躲开。打不过可撤退（材料保留一半）。',
     '5. 营地左上的枯树是天赋树：用天赋点按顺序点亮两张通行证——「深洞通行证」可进后期 6-7 层，「熔洞通行证」可进 8-10 层；洞内战斗数值只由本趟三选一强化决定。',
-    '6. 锻造偶尔会敲出「极品」装备：卖价翻倍（×2），主角会高兴地跳起来；极品上架后金光环绕，还会吸引更多顾客进店。铁砧上方的小绿条是锻造进度，每敲一下都有叮当声和飞溅火花；升级里的「锻造速度」可以让敲得更快。右上角的「音效 开/关」可随时静音。',
+    '6. 锻造偶尔会敲出「极品」装备：卖价翻倍（×2），主角会高兴地跳起来；极品上架后金光环绕，还会吸引更多顾客进店。铁砧上方的小绿条是锻造进度，每敲一下都有叮当声和飞溅火花；升级里的「锻造速度」可以让敲得更快。右上角的「音效 开/关」可随时静音。背景音乐直接使用仓库里的夜市 BGM（准备 / 营业 / 山洞三首循环，Boss 时山洞曲加快），金币 / 开市铃 / 收钱也换成仓库市集音效，其余敲击、火花、技能音效为代码合成。',
     '金币、天数、库存、天赋、解锁进度都会自动保存。'
   ];
   for (const t of lines) {
