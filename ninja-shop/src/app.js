@@ -104,7 +104,9 @@ const SFX = {
   explode() { noiseBurst(0.26, 0.2, 420); tone(135, 42, 0.28, 'sine', 0.16); tone(70, 38, 0.2, 'square', 0.055); },
   chest() { [660, 880, 1175, 1568, 1976].forEach((f, i) => tone(f, f, 0.11, 'triangle', 0.085, i * 0.055)); noiseBurst(0.09, 0.04, 3200, 0.02); tone(330, 330, 0.2, 'sine', 0.05, 0.02); },
   aug() { [523, 784, 1046, 1318].forEach((f, i) => tone(f, f, 0.12, 'triangle', 0.09, i * 0.065)); noiseBurst(0.05, 0.03, 3200, 0.01); },
-  heal() { tone(784, 1046, 0.12, 'sine', 0.06); tone(1046, 1318, 0.12, 'sine', 0.05, 0.07); }
+  heal() { tone(784, 1046, 0.12, 'sine', 0.06); tone(1046, 1318, 0.12, 'sine', 0.05, 0.07); },
+  shatter() { noiseBurst(0.12, 0.09, 5600); tone(1350, 900, 0.07, 'triangle', 0.05); tone(1750, 1200, 0.08, 'triangle', 0.04, 0.05); noiseBurst(0.1, 0.04, 900, 0.03); },
+  gate() { noiseBurst(0.34, 0.13, 520); tone(110, 190, 0.34, 'square', 0.05); tone(190, 300, 0.28, 'triangle', 0.04, 0.16); }
 };
 
 /* ============================ BGM（代码合成循环旋律） ============================ */
@@ -1605,7 +1607,7 @@ function renderTalentModal() {
   body.appendChild(sub);
   const wrap = document.createElement('div'); wrap.className = 'talentWrap';
   const view = document.createElement('div'); view.className = 'talentView';
-  const cv = document.createElement('canvas'); cv.id = 'talentCv'; cv.width = 880; cv.height = 474;
+  const cv = document.createElement('canvas'); cv.id = 'talentCv'; cv.width = 880; cv.height = 424;
   view.appendChild(cv);
   const zoom = document.createElement('div'); zoom.className = 'talentZoom';
   const mkZ = (t, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.addEventListener('click', fn); zoom.appendChild(b); };
@@ -1614,10 +1616,12 @@ function renderTalentModal() {
   const info = document.createElement('div'); info.className = 'talentInfo'; info.id = 'talentInfo';
   wrap.appendChild(info);
   body.appendChild(wrap);
-  talentView = { cv, ctx: cv.getContext('2d'), k: 0.6, px: 0, py: 36, sel: null, w: 880, h: 474, pulse: null };
-  mkZ('+', () => { talentView.k = Math.min(1.7, talentView.k * 1.18); });
-  mkZ('−', () => { talentView.k = Math.max(0.45, talentView.k / 1.18); });
-  mkZ('⟳', () => { talentView.k = 0.6; talentView.px = 0; talentView.py = 36; });
+  const pop = document.createElement('div'); pop.className = 'talentPop'; pop.id = 'talentPop'; pop.style.display = 'none';
+  view.appendChild(pop);
+  talentView = { cv, ctx: cv.getContext('2d'), k: 0.6, px: 0, py: 36, sel: null, w: 880, h: 424, pulse: null, pop };
+  mkZ('+', () => { hideTalentPop(); talentView.k = Math.min(1.7, talentView.k * 1.18); });
+  mkZ('−', () => { hideTalentPop(); talentView.k = Math.max(0.45, talentView.k / 1.18); });
+  mkZ('⟳', () => { hideTalentPop(); talentView.k = 0.6; talentView.px = 0; talentView.py = 36; });
   bindTalentView(cv);
   updateTalentInfo();
   $('modalFoot').innerHTML = '';
@@ -1659,6 +1663,7 @@ function bindTalentView(cv) {
       const dx = e.clientX - sx, dy = e.clientY - sy;
       if (Math.hypot(dx, dy) > 5) moved = true;
       if (moved) {
+        if (tv.pop && tv.pop.style.display !== 'none') { tv.pop.style.display = 'none'; tv.sel = null; updateTalentInfo(); }
         const r = cv.getBoundingClientRect(); const sc = tv.w / r.width;
         tv.px = px0 + dx * sc / tv.k; tv.py = py0 + dy * sc / tv.k;
         talentClampPan();
@@ -1680,7 +1685,8 @@ function bindTalentView(cv) {
     cv.classList.remove('drag');
     if (pts.size === 0 && !moved) {
       const id = hit(p);
-      if (id !== null) { tv.sel = id; updateTalentInfo(); }
+      if (id !== null) { tv.sel = id; showTalentPop(); }
+      else { tv.sel = null; hideTalentPop(); }
     }
   };
   cv.addEventListener('pointerup', up);
@@ -1694,49 +1700,82 @@ function bindTalentView(cv) {
     talentClampPan();
   }, { passive: false });
 }
+function hideTalentPop() {
+  const tv = talentView; if (!tv || !tv.pop) return;
+  tv.pop.style.display = 'none'; tv.pop.innerHTML = ''; tv.sel = null;
+  updateTalentInfo();
+}
+function talentOpenReason(t, lv, open, cost) {
+  if (lv >= t.max) return { txt: '已满级', dis: true };
+  if (!open) return { txt: '先点亮相邻的上一级节点', dis: true };
+  if (S.tp < cost) return { txt: '天赋点不足（需 ' + cost + ' 点）', dis: true };
+  return { txt: '确认加点（-' + cost + ' 点）', dis: false };
+}
+function showTalentPop() {
+  const tv = talentView; if (!tv || !tv.pop) return;
+  const pop = tv.pop, id = tv.sel;
+  if (id === null || id === undefined) { pop.style.display = 'none'; return; }
+  pop.innerHTML = '';
+  const nm = document.createElement('div'); nm.className = 'tpNm';
+  const lvEl = document.createElement('div'); lvEl.className = 'tpLv';
+  const ds = document.createElement('div'); ds.className = 'tpDs';
+  const xBtn = document.createElement('button'); xBtn.type = 'button'; xBtn.className = 'tpX'; xBtn.textContent = '×';
+  xBtn.addEventListener('click', (e) => { e.stopPropagation(); hideTalentPop(); });
+  pop.appendChild(xBtn); pop.appendChild(nm); pop.appendChild(lvEl); pop.appendChild(ds);
+  let nx = 0, ny = 0;
+  if (id === '') {
+    nm.textContent = '杂货铺（起点）';
+    lvEl.textContent = '经营之道的根';
+    ds.textContent = '从这里分出战斗 / 经营 / 后勤三条分支。天赋点由打 Boss、首次通关、累计击杀获得。';
+  } else {
+    const t = TALENTS.find(x => x.id === id); if (!t) { pop.style.display = 'none'; return; }
+    const lv = talentLv(id), open = talentNodeOpen(id), cost = talentCost(t);
+    nm.textContent = t.name;
+    lvEl.textContent = '等级 ' + lv + ' / ' + t.max + ' · 加点花费 ' + cost + ' 点 · 现有 ' + S.tp + ' 点';
+    ds.textContent = t.desc;
+    const info = talentOpenReason(t, lv, open, cost);
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tpBtn';
+    btn.textContent = info.txt; btn.disabled = info.dis;
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!buyTalent(t)) return;
+      showTalentPop();
+    });
+    pop.appendChild(btn);
+    const p = { x: tv.w / 2 + (t.x + tv.px) * tv.k, y: tv.h / 2 + (t.y + tv.py + 70) * tv.k };
+    nx = p.x - 118; ny = p.y + 34;
+  }
+  const pw = 236, ph = pop.offsetHeight || 168;
+  nx = Math.max(8, Math.min(tv.w - pw - 8, nx));
+  ny = Math.max(6, Math.min(tv.h - ph - 6, ny));
+  pop.style.left = nx + 'px'; pop.style.top = ny + 'px';
+  pop.style.display = 'block';
+  updateTalentInfo();
+}
+function buyTalent(t) {
+  if (!t) return false;
+  const cur = talentLv(t.id);
+  if (cur >= t.max) return false;
+  if (!talentNodeOpen(t.id)) { toast('先点亮相邻的上一级节点'); SFX.deny(); return false; }
+  const need = talentCost(t);
+  if (S.tp < need) { toast('天赋点不够（需 ' + need + ' 点），去打 Boss 或累计击杀'); SFX.deny(); return false; }
+  S.tp -= need; S.talents.push(t.id);
+  if (talentView) talentView.pulse = { id: t.id, t: 0, cost: need };
+  SFX.talent(); save(); refreshHud();
+  toast('点亮天赋：' + t.name + (t.max > 1 ? ' Lv.' + talentLv(t.id) : ''));
+  const sub = document.querySelector('#modalBody .msub'); if (sub) sub.textContent = talentSubText();
+  if (talentView && t.id === 'caveRun') { /* 进洞次数立即生效：上限读天赋实时值 */ }
+  return true;
+}
 function updateTalentInfo() {
   const tv = talentView, el = $('talentInfo'); if (!tv || !el) return;
   el.innerHTML = '';
-  const id = tv.sel;
   const tx = document.createElement('div'); tx.className = 'tiTxt';
   const nm = document.createElement('div'); nm.className = 'tiNm';
   const ds = document.createElement('div'); ds.className = 'tiDs';
   tx.appendChild(nm); tx.appendChild(ds); el.appendChild(tx);
-  if (!id) {
-    nm.textContent = '点一个节点查看说明';
-    ds.textContent = '点亮相邻节点才会解锁下一层；分支越深越贵（1-4 点）';
-    return;
-  }
-  if (id === '') {
-    nm.textContent = '杂货铺（起点）';
-    ds.textContent = '经营之道的根，从这里分出战斗 / 经营 / 后勤三条分支';
-    return;
-  }
-  const t = TALENTS.find(x => x.id === id), lv = talentLv(id), full = lv >= t.max, open = talentNodeOpen(id);
-  const cost = talentCost(t);
-  nm.textContent = t.name + (t.max > 1 ? '  Lv.' + lv + '/' + t.max : (lv ? '  已点亮' : '')) + '  · 需 ' + cost + ' 点';
-  ds.textContent = t.desc;
-  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tiBtn';
-  if (full) { btn.textContent = '已满级'; btn.disabled = true; }
-  else if (!open) { btn.textContent = '未解锁'; btn.disabled = true; }
-  else if (S.tp < cost) { btn.textContent = '天赋点不足（需 ' + cost + ' 点）'; btn.disabled = true; }
-  else {
-    btn.textContent = '确认点亮（' + cost + ' 点）';
-    btn.addEventListener('click', () => {
-      const cur = talentLv(t.id);
-      if (cur >= t.max) return;
-      if (!talentNodeOpen(t.id)) return;
-      const need = talentCost(t);
-      if (S.tp < need) { toast('天赋点不够（需 ' + need + ' 点），去打 Boss 或累计击杀'); SFX.deny(); return; }
-      S.tp -= need; S.talents.push(t.id);
-      if (talentView) talentView.pulse = { id: t.id, t: 0, cost: need };
-      SFX.talent(); save(); refreshHud();
-      toast('点亮天赋：' + t.name + (t.max > 1 ? ' Lv.' + talentLv(t.id) : ''));
-      const sub = document.querySelector('#modalBody .msub'); if (sub) sub.textContent = talentSubText();
-      updateTalentInfo();
-    });
-  }
-  el.appendChild(btn);
+  nm.textContent = '点节点弹出说明，自己决定加哪条分支';
+  ds.textContent = '按弹窗里的「确认加点」才会点亮并立即生效；点亮相邻节点才解锁下一层（越深越贵 1-4 点）';
 }
 function drawTalentTree(t) {
   const tv = talentView; if (!tv) return;
@@ -2774,7 +2813,7 @@ function openFloorModal() {
     const nm = document.createElement('div'); nm.className = 'floorName';
     nm.textContent = f.id + ' 层 · ' + f.name;
     const ds = document.createElement('div'); ds.className = 'floorDesc';
-    ds.textContent = '掉落：' + (MATNAME[f.drops[0][0]] || '材料') + ' · 随机 6-7 房';
+    ds.textContent = '掉落：' + (MATNAME[f.drops[0][0]] || '材料');
     info.appendChild(nm); info.appendChild(ds);
     if (!ok) {
       const lk = document.createElement('div'); lk.className = 'floorLock';
@@ -2808,7 +2847,7 @@ function beginDive(floor) {
   SFX.change();
 }
 
-/* ============================ 山洞房间地图（元气骑士式，每层随机 5-7 房） ============================ */
+/* ============================ 山洞房间地图（元气骑士式；房间数 1层4 → 5层8，之后每层+1） ============================ */
 const ROOM_R = { x0: 64, x1: W - 64, y0: 114, y1: H - 58 };
 const ROOM_DOORS = {
   N: { x: 512, y: ROOM_R.y0, inside: { x: 512, y: ROOM_R.y0 + 52 } },
@@ -2816,102 +2855,194 @@ const ROOM_DOORS = {
   W: { x: ROOM_R.x0, y: 414, inside: { x: ROOM_R.x0 + 64, y: 414 } },
   E: { x: ROOM_R.x1, y: 414, inside: { x: ROOM_R.x1 - 64, y: 414 } }
 };
+// 墙体立面厚度（全部画在房间边界内侧；外侧是暗岩壁）
+const ROOM_WALL = { top: 24, side: 16, bot: 18 };
+// 每层主题：地砖/墙砖只从仓库 tilesets 按 16×16（floor 为 24×24）整块裁剪，整数倍放大平铺，不拉伸
 const CAVE_THEMES = {
-  1: { ts: 'dungeon', fc: [8, 8], fov: 'rgba(60,28,12,.24)', tint: 'rgba(20,10,6,.12)', wall: '#241812', rim: '#9a6238', fallback: '#b8753c', deco: [[0, 0, 26, 24], [96, 4, 24, 24]] },
-  2: { ts: 'dungeon', fc: [184, 8], fov: 'rgba(20,20,74,.48)', tint: 'rgba(8,10,40,.32)', wall: '#14162a', rim: '#4a5a9a', fallback: '#a8725a', deco: [[30, 22, 24, 22], [96, 4, 24, 24]] },
-  3: { ts: 'temple', fc: [8, 232], fov: 'rgba(196,166,112,.26)', tint: 'rgba(80,60,30,.12)', wall: '#352e24', rim: '#c8a878', fallback: '#d8c8a8', deco: [[8, 2, 42, 48], [198, 206, 52, 28]] },
-  4: { ts: 'desert', fc: [8, 120], fov: 'rgba(224,172,84,.28)', tint: 'rgba(120,80,20,.14)', wall: '#3a2c1c', rim: '#d0a050', fallback: '#c09050', deco: [[168, 58, 58, 42], [270, 104, 44, 38]] },
-  5: { ts: 'volcano', fc: [184, 120], fov: 'rgba(186,62,20,.34)', tint: 'rgba(80,10,0,.20)', wall: '#281512', rim: '#d05a2a', fallback: '#8a5a40', deco: [[64, 40, 82, 44], [0, 0, 44, 44]] },
-  6: { ts: 'temple', fc: [8, 232], fov: 'rgba(86,160,224,.36)', tint: 'rgba(20,60,100,.18)', wall: '#1c2a38', rim: '#7ac0e8', fallback: '#b8d8e8', deco: [[8, 2, 42, 48], [198, 206, 52, 28]] },
-  7: { ts: 'volcano', fc: [184, 8], fov: 'rgba(204,172,30,.36)', tint: 'rgba(60,40,0,.20)', wall: '#282214', rim: '#e0c040', fallback: '#b0a050', deco: [[64, 40, 82, 44], [0, 0, 44, 44]] },
-  8: { ts: 'dungeon', fc: [8, 8], fov: 'rgba(72,20,92,.52)', tint: 'rgba(20,6,30,.30)', wall: '#1a1022', rim: '#7a4a9a', fallback: '#8a5a7a', deco: [[0, 0, 26, 24], [30, 22, 24, 22]] },
-  9: { ts: 'desert', fc: [184, 120], fov: 'rgba(172,122,42,.30)', tint: 'rgba(60,40,10,.20)', wall: '#2c2416', rim: '#c8a050', fallback: '#a88a50', deco: [[168, 58, 58, 42], [270, 104, 44, 38]] },
-  10: { ts: 'temple', fc: [8, 232], fov: 'rgba(122,92,224,.42)', tint: 'rgba(30,20,80,.28)', wall: '#1c1630', rim: '#9a80e8', fallback: '#b8a8e8', deco: [[8, 2, 42, 48], [198, 206, 52, 28]] }
+  1: { name: '地牢', floor: { src: 'floor', sx: 96, sy: 0, sw: 24, sh: 24 }, tint: 'rgba(255,150,70,.08)', wall: { src: 'temple', sx: 32, sy: 160, sw: 16, sh: 16 }, wallTint: 'rgba(104,46,16,.52)', base: '#2a170c', inner: '#150b05', rim: '#c8863c', glow: '255,174,84', fog: 'rgba(36,14,4,.24)' },
+  2: { name: '地牢深处', floor: { src: 'temple', sx: 48, sy: 176, sw: 16, sh: 16 }, tint: 'rgba(36,70,150,.46)', wall: { src: 'temple', sx: 32, sy: 160, sw: 16, sh: 16 }, wallTint: 'rgba(18,28,70,.62)', base: '#0a0e1e', inner: '#060812', rim: '#5a78c8', glow: '122,162,255', fog: 'rgba(8,14,46,.34)' },
+  3: { name: '神殿', floor: { src: 'temple', sx: 32, sy: 160, sw: 16, sh: 16 }, tint: 'rgba(255,224,160,.06)', wall: { src: 'temple', sx: 32, sy: 160, sw: 16, sh: 16 }, wallTint: 'rgba(96,66,32,.58)', base: '#2a2014', inner: '#161008', rim: '#e0c080', glow: '255,226,160', fog: 'rgba(60,40,14,.18)' },
+  4: { name: '沙漠铁匠', floor: { src: 'temple', sx: 32, sy: 176, sw: 16, sh: 16 }, tint: 'rgba(232,164,52,.36)', wall: { src: 'temple', sx: 32, sy: 160, sw: 16, sh: 16 }, wallTint: 'rgba(128,78,24,.54)', base: '#33240e', inner: '#1c1207', rim: '#e8ac50', glow: '255,196,98', fog: 'rgba(96,54,10,.20)' },
+  5: { name: '火山', floor: { src: 'volcano', sx: 0, sy: 48, sw: 16, sh: 16 }, tint: 'rgba(132,28,8,.50)', wall: { src: 'volcano', sx: 32, sy: 48, sw: 16, sh: 16 }, wallTint: 'rgba(64,12,4,.44)', base: '#1a0907', inner: '#0d0403', rim: '#e05a2a', glow: '255,122,58', fog: 'rgba(84,12,0,.26)' },
+  6: { name: '冰霜神殿', floor: { src: 'temple', sx: 48, sy: 160, sw: 16, sh: 16 }, tint: 'rgba(40,110,160,.44)', wall: { src: 'temple', sx: 32, sy: 160, sw: 16, sh: 16 }, wallTint: 'rgba(16,48,66,.62)', base: '#0a1822', inner: '#050c14', rim: '#7ac8f0', glow: '160,224,255', fog: 'rgba(10,40,70,.26)' },
+  7: { name: '熔金库', floor: { src: 'volcano', sx: 16, sy: 48, sw: 16, sh: 16 }, tint: 'rgba(170,110,10,.46)', wall: { src: 'volcano', sx: 32, sy: 48, sw: 16, sh: 16 }, wallTint: 'rgba(70,46,8,.50)', base: '#221806', inner: '#110c03', rim: '#f0c040', glow: '255,224,96', fog: 'rgba(80,50,0,.22)' },
+  8: { name: '暗影回廊', floor: { src: 'temple', sx: 48, sy: 176, sw: 16, sh: 16 }, tint: 'rgba(92,28,130,.50)', wall: { src: 'temple', sx: 32, sy: 160, sw: 16, sh: 16 }, wallTint: 'rgba(34,14,56,.62)', base: '#120a1c', inner: '#0a0512', rim: '#9a6ae0', glow: '192,144,255', fog: 'rgba(26,8,44,.30)' },
+  9: { name: '沙暴遗迹', floor: { src: 'floor', sx: 96, sy: 0, sw: 24, sh: 24 }, tint: 'rgba(150,90,30,.34)', wall: { src: 'temple', sx: 32, sy: 160, sw: 16, sh: 16 }, wallTint: 'rgba(96,60,22,.56)', base: '#2a1c0c', inner: '#160e05', rim: '#d0a050', glow: '255,200,112', fog: 'rgba(70,40,8,.22)' },
+  10: { name: '星辰殿', floor: { src: 'volcano', sx: 0, sy: 48, sw: 16, sh: 16 }, tint: 'rgba(60,40,150,.52)', wall: { src: 'volcano', sx: 32, sy: 48, sw: 16, sh: 16 }, wallTint: 'rgba(22,16,64,.58)', base: '#0e0a22', inner: '#070514', rim: '#9a86f0', glow: '200,184,255', fog: 'rgba(18,10,56,.28)' }
 };
 const cavePat = {}, caveStages = {};
+function themeTileCanvas(tt, tint) {
+  const sheet = IMG.tilesets && IMG.tilesets[tt.src]; if (!sheet) return null;
+  const cv = document.createElement('canvas'); cv.width = 48; cv.height = 48;
+  const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.drawImage(sheet, tt.sx, tt.sy, tt.sw, tt.sh, 0, 0, 48, 48);
+  if (tint) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = tint; g.fillRect(0, 0, 48, 48); g.globalCompositeOperation = 'source-over'; }
+  return cv;
+}
 function buildFloorPat(floor) {
   const t = CAVE_THEMES[floor] || CAVE_THEMES[1];
-  const fl = IMG.tilesets && IMG.tilesets.floor; if (!fl) return null;
-  const tile = document.createElement('canvas'); tile.width = 48; tile.height = 48;
-  const g = tile.getContext('2d'); g.imageSmoothingEnabled = false;
-  g.drawImage(fl, t.fc[0], t.fc[1], 24, 24, 0, 0, 48, 48);
-  g.globalCompositeOperation = 'source-atop'; g.fillStyle = t.fov; g.fillRect(0, 0, 48, 48);
-  cavePat[floor] = ctx.createPattern(tile, 'repeat');
+  if (!cavePat[floor]) cavePat[floor] = themeTileCanvas(t.floor, t.tint);
   return cavePat[floor];
 }
 function buildCaveStage(floor) {
   const t = CAVE_THEMES[floor] || CAVE_THEMES[1];
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
-  x.fillStyle = t.wall; x.fillRect(0, 0, W, H);
   const R = ROOM_R, rw = R.x1 - R.x0, rh = R.y1 - R.y0;
-  const pat = cavePat[floor] || buildFloorPat(floor);
+  const WT = ROOM_WALL.top, WS = ROOM_WALL.side, WB = ROOM_WALL.bot;
+  const floorCv = buildFloorPat(floor);
+  const wallCv = themeTileCanvas(t.wall, t.wallTint);
+  const wallPat = wallCv ? x.createPattern(wallCv, 'repeat') : null;
+  // 1) 房间外：暗岩壁底
+  x.fillStyle = t.inner; x.fillRect(0, 0, W, H);
+  if (wallPat) { x.save(); x.globalAlpha = 0.32; x.fillStyle = wallPat; x.fillRect(0, 0, W, H); x.restore(); }
+  let vg = x.createRadialGradient(W / 2, H / 2, 240, W / 2, H / 2, 640);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.60)');
+  x.fillStyle = vg; x.fillRect(0, 0, W, H);
+  // 2) 地砖：48×48 整数倍平铺（24→×2、16→×3），整块对齐，带砖缝倒角与轻微明暗变化
   x.save(); x.beginPath(); x.rect(R.x0, R.y0, rw, rh); x.clip();
-  if (pat) { x.fillStyle = pat; x.fillRect(R.x0, R.y0, rw, rh); }
-  else { x.fillStyle = t.fallback; x.fillRect(R.x0, R.y0, rw, rh); }
-  x.fillStyle = t.tint; x.fillRect(R.x0, R.y0, rw, rh);
-  x.strokeStyle = 'rgba(20,10,6,.13)'; x.lineWidth = 2;
-  for (let xx = R.x0; xx <= R.x1; xx += 48) { x.beginPath(); x.moveTo(xx, R.y0); x.lineTo(xx, R.y1); x.stroke(); }
-  for (let yy = R.y0; yy <= R.y1; yy += 48) { x.beginPath(); x.moveTo(R.x0, yy); x.lineTo(R.x1, yy); x.stroke(); }
-  x.fillStyle = 'rgba(0,0,0,.30)';
-  x.fillRect(R.x0, R.y0, rw, 10); x.fillRect(R.x0, R.y1 - 10, rw, 10); x.fillRect(R.x0, R.y0, 10, rh); x.fillRect(R.x1 - 10, R.y0, 10, rh);
-  // wallsimple 四方石框装饰
-  const ws = IMG.tilesets && IMG.tilesets.wallsimple;
-  if (ws) {
-    x.globalAlpha = 0.45; const q = 52;
-    for (const p of [[R.x0 + 18, R.y0 + 18], [R.x1 - 18 - q, R.y0 + 18], [R.x0 + 18, R.y1 - 18 - q], [R.x1 - 18 - q, R.y1 - 18 - q]]) x.drawImage(ws, 0, 0, 40, 40, p[0], p[1], q, q);
-    x.globalAlpha = 1;
-  }
+  if (floorCv) {
+    for (let gy = 0, py = R.y0; py < R.y1; gy++, py += 48) {
+      for (let gx = 0, px = R.x0; px < R.x1; gx++, px += 48) {
+        x.drawImage(floorCv, px, py);
+        const hv = (gx * 7 + gy * 13) % 5;
+        if (hv === 0) { x.fillStyle = 'rgba(0,0,0,.07)'; x.fillRect(px, py, 48, 48); }
+        else if (hv === 3) { x.fillStyle = 'rgba(255,255,255,.035)'; x.fillRect(px, py, 48, 48); }
+        x.fillStyle = 'rgba(0,0,0,.11)'; x.fillRect(px, py, 48, 2); x.fillRect(px, py, 2, 48);
+        x.fillStyle = 'rgba(255,255,255,.055)'; x.fillRect(px + 2, py + 2, 46, 1); x.fillRect(px + 2, py + 2, 1, 46);
+      }
+    }
+  } else { x.fillStyle = t.base; x.fillRect(R.x0, R.y0, rw, rh); }
+  // 主题薄雾 + 中心亮 / 四角暗
+  x.fillStyle = t.fog; x.fillRect(R.x0, R.y0, rw, rh);
+  const lg = x.createRadialGradient(512, 430, 50, 512, 430, 520);
+  lg.addColorStop(0, 'rgba(255,255,255,.05)'); lg.addColorStop(0.55, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(0,0,0,.36)');
+  x.fillStyle = lg; x.fillRect(R.x0, R.y0, rw, rh);
+  // 墙投到地面的阴影（厚墙的落差感）
+  let sg = x.createLinearGradient(0, R.y0, 0, R.y0 + 56);
+  sg.addColorStop(0, 'rgba(0,0,0,.64)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = sg; x.fillRect(R.x0, R.y0, rw, 56);
+  sg = x.createLinearGradient(0, R.y1, 0, R.y1 - 40);
+  sg.addColorStop(0, 'rgba(0,0,0,.50)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = sg; x.fillRect(R.x0, R.y1 - 40, rw, 40);
+  sg = x.createLinearGradient(R.x0, 0, R.x0 + 50, 0);
+  sg.addColorStop(0, 'rgba(0,0,0,.58)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = sg; x.fillRect(R.x0, R.y0, 50, rh);
+  sg = x.createLinearGradient(R.x1, 0, R.x1 - 50, 0);
+  sg.addColorStop(0, 'rgba(0,0,0,.58)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = sg; x.fillRect(R.x1 - 50, R.y0, 50, rh);
+  // 3) 墙体立面：上/下/左/右四条厚墙，顶面高光 → 立面砖 → 底边暗线
+  const gv = (x0, y0, x1, y1, stops) => { const gg = x.createLinearGradient(x0, y0, x1, y1); stops.forEach(s2 => gg.addColorStop(s2[0], s2[1])); return gg; };
+  // 上墙
+  x.fillStyle = wallPat || t.base; x.fillRect(R.x0, R.y0, rw, WT);
+  x.fillStyle = gv(0, R.y0, 0, R.y0 + WT, [[0, 'rgba(255,255,255,.22)'], [0.32, 'rgba(255,255,255,.02)'], [1, 'rgba(0,0,0,.50)']]); x.fillRect(R.x0, R.y0, rw, WT);
+  // 下墙
+  x.fillStyle = wallPat || t.base; x.fillRect(R.x0, R.y1 - WB, rw, WB);
+  x.fillStyle = gv(0, R.y1 - WB, 0, R.y1, [[0, 'rgba(255,255,255,.10)'], [0.4, 'rgba(0,0,0,.18)'], [1, 'rgba(0,0,0,.58)']]); x.fillRect(R.x0, R.y1 - WB, rw, WB);
+  // 左墙
+  x.fillStyle = wallPat || t.base; x.fillRect(R.x0, R.y0 + WT, WS, rh - WT - WB);
+  x.fillStyle = gv(R.x0, 0, R.x0 + WS, 0, [[0, 'rgba(255,255,255,.15)'], [0.42, 'rgba(0,0,0,.20)'], [1, 'rgba(0,0,0,.54)']]); x.fillRect(R.x0, R.y0 + WT, WS, rh - WT - WB);
+  // 右墙
+  x.fillStyle = wallPat || t.base; x.fillRect(R.x1 - WS, R.y0 + WT, WS, rh - WT - WB);
+  x.fillStyle = gv(R.x1 - WS, 0, R.x1, 0, [[0, 'rgba(0,0,0,.52)'], [0.55, 'rgba(0,0,0,.16)'], [1, 'rgba(255,255,255,.12)']]); x.fillRect(R.x1 - WS, R.y0 + WT, WS, rh - WT - WB);
+  // 四角转角石：整块封住，压暗 + 内沿高光，绝不露半块砖
+  const cap = (ax, ay, w, h) => {
+    x.fillStyle = wallPat || t.base; x.fillRect(ax, ay, w, h);
+    x.fillStyle = 'rgba(0,0,0,.42)'; x.fillRect(ax, ay, w, h);
+    x.fillStyle = 'rgba(255,255,255,.20)'; x.fillRect(ax, ay, w, 2); x.fillRect(ax, ay, 2, h);
+    x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(ax, ay + h - 2, w, 2); x.fillRect(ax + w - 2, ay, 2, h);
+  };
+  cap(R.x0, R.y0, WS + 8, WT + 6);
+  cap(R.x1 - WS - 8, R.y0, WS + 8, WT + 6);
+  cap(R.x0, R.y1 - WB - 6, WS + 8, WB + 6);
+  cap(R.x1 - WS - 8, R.y1 - WB - 6, WS + 8, WB + 6);
+  // 内沿：粗暗线 + 主题色细高光（门会压在上面）
+  x.strokeStyle = 'rgba(6,3,2,.9)'; x.lineWidth = 5;
+  x.strokeRect(R.x0 + WS, R.y0 + WT, rw - WS * 2, rh - WT - WB);
+  x.strokeStyle = t.rim; x.globalAlpha = 0.55; x.lineWidth = 2;
+  x.strokeRect(R.x0 + WS + 4, R.y0 + WT + 4, rw - WS * 2 - 8, rh - WT - WB - 8);
+  x.globalAlpha = 1;
   x.restore();
-  // 内墙边线
-  x.strokeStyle = t.rim; x.lineWidth = 5; x.strokeRect(R.x0, R.y0, rw, rh);
-  x.strokeStyle = 'rgba(0,0,0,.55)'; x.lineWidth = 3; x.strokeRect(R.x0 - 4, R.y0 - 4, rw + 8, rh + 8);
-  // 当前主题素材库装饰（放在房间上方两角）
-  const im = IMG.tilesets && IMG.tilesets[t.ts];
-  if (im) {
-    t.deco.forEach((d, i) => {
-      const dw = d[2] * 1.7, dh = d[3] * 1.7;
-      const dx = i === 0 ? R.x0 + 26 : R.x1 - 26 - dw, dy = R.y0 + 54;
-      x.globalAlpha = 0.92; x.drawImage(im, d[0], d[1], d[2], d[3], dx, dy, dw, dh); x.globalAlpha = 1;
-    });
+  // 4) 房间外沿粗框
+  x.strokeStyle = 'rgba(4,2,1,.92)'; x.lineWidth = 8; x.strokeRect(R.x0 - 4, R.y0 - 4, rw + 8, rh + 8);
+  x.strokeStyle = t.rim; x.globalAlpha = 0.5; x.lineWidth = 2; x.strokeRect(R.x0 - 7, R.y0 - 7, rw + 14, rh + 14); x.globalAlpha = 1;
+  // 5) 上墙两盏壁灯光晕（只做光斑，不放家具）
+  for (const lx of [R.x0 + 128, R.x1 - 128]) {
+    const fl = x.createRadialGradient(lx, R.y0 + 10, 2, lx, R.y0 + 10, 116);
+    fl.addColorStop(0, 'rgba(' + t.glow + ',0.50)'); fl.addColorStop(0.35, 'rgba(' + t.glow + ',0.15)'); fl.addColorStop(1, 'rgba(' + t.glow + ',0)');
+    x.fillStyle = fl; x.fillRect(lx - 116, R.y0 - 44, 232, 220);
+    x.fillStyle = 'rgba(20,10,4,.55)'; x.fillRect(lx - 6, R.y0 + 2, 12, 4);
+    x.fillStyle = '#fff0c0'; x.fillRect(lx - 3, R.y0 + 6, 6, 8);
+    x.fillStyle = 'rgba(' + t.glow + ',0.95)'; x.fillRect(lx - 5, R.y0 + 10, 10, 6);
   }
   caveStages[floor] = c;
   return c;
 }
+function caveRoomCount(floor) { return Math.max(4, Math.min(14, floor + 3)); } // 1层4、2层5、3层6、4层7、5层8，6层起继续加房（上限14）
 function genCaveRooms(floor) {
   const rooms = [];
-  const add = (type, gx, gy) => { const id = rooms.length; rooms.push({ id, type, gx, gy, doors: [], cleared: type === 'start' || type === 'shop' || type === 'chest' || type === 'altar', visited: false, used: false, enters: 0, obstacles: null, tier: 0 }); return id; };
+  const add = (type, gx, gy) => { const id = rooms.length; rooms.push({ id, type, gx, gy, doors: [], cleared: type === 'start' || type === 'shop' || type === 'chest' || type === 'altar', visited: false, used: false, enters: 0, obstacles: null, tier: 0, openT: 0 }); return id; };
   const link = (a, b, da, db) => { rooms[a].doors.push({ dir: da, to: b }); rooms[b].doors.push({ dir: db, to: a }); };
-  const sid = add('start', 0, 1), bid = add('battle', 2, 1);
-  let aid = -1, did = -1;
-  if (Math.random() < 0.75) aid = add('battle', 1, 1);
-  if (Math.random() < 0.70) did = add('battle', 3, 1);
-  if (aid < 0 && did < 0) aid = add('battle', 1, 1); // 至少 2 个战斗房
-  const spid = add(pickOne(['shop', 'chest', 'altar']), 2, 0);
-  const elid = add('elite', 2, 2);
-  const bsid = add('boss', 4, 1);
-  if (aid >= 0) { link(sid, aid, 'E', 'W'); link(aid, bid, 'E', 'W'); } else link(sid, bid, 'E', 'W');
-  if (did >= 0) { link(bid, did, 'E', 'W'); link(did, bsid, 'E', 'W'); } else link(bid, bsid, 'E', 'W');
-  link(bid, spid, 'N', 'S');
-  link(bid, elid, 'S', 'N');
-  link(elid, bsid, 'E', 'S'); // 精英支路可直达 Boss
+  const N = caveRoomCount(floor);
+  const hasElite = N >= 5;
+  const nb = hasElite ? N - 4 : 1; // 战斗房数量：其余为入口/精英/支路/Boss
+  const sid = add('start', 0, 1);
+  const bids = [];
+  for (let i = 0; i < nb; i++) bids.push(add('battle', 1 + i, 1));
+  const bsid = add('boss', nb + 1, 1);
+  const spid = add(pickOne(['shop', 'chest', 'altar']), 1, 0);
+  let elid = -1;
+  if (hasElite) elid = add('elite', nb, 2);
+  // 主路：入口 → 战斗房… → Boss
+  let prev = sid;
+  for (const b of bids) { link(prev, b, 'E', 'W'); prev = b; }
+  link(prev, bsid, 'E', 'W');
+  // 分支：第一间战斗房向北通商人/宝箱/祭坛（可先绕支路再回主路）
+  link(bids[0], spid, 'N', 'S');
+  // 精英房在最后一间战斗房南侧；清完精英可东门抄捷径直达 Boss 南门
+  if (hasElite) { link(bids[nb - 1], elid, 'S', 'N'); link(elid, bsid, 'E', 'S'); }
   rooms.forEach(r => { r.tier = r.type === 'boss' ? 3 : r.type === 'elite' ? 2 : r.type === 'battle' ? 1 : 0; });
   return rooms;
+}
+// 易碎品/宝箱/铁栅门：全部直接切 tilesets 的 16×16 整格（element / nature）
+const CAVE_ITEMS = {
+  jar: { src: 'element', sx: 32, sy: 16, sw: 16, sh: 16, w: 36, h: 38, hp: 8, shards: ['#e07a3a', '#f6b070', '#9a4a18', '#ffe2c0'], name: '陶罐' },
+  crate: { src: 'element', sx: 0, sy: 0, sw: 16, sh: 16, w: 40, h: 40, hp: 12, shards: ['#b8783c', '#7a4a22', '#e0a860', '#ffd8a0'], name: '木箱' },
+  rock: { src: 'nature', sx: 240, sy: 224, sw: 32, sh: 32, w: 46, h: 44, hp: 20, shards: ['#9aa0a8', '#5a626c', '#cfd6dc', '#ffe066'], name: '石头' }
+};
+const GATE_SPR = { sx: 16, sy: 176, sw: 16, sh: 16 }; // element 行11列1：拱形铁栅栏门
+const CHEST_SPR = { sx: 48, sy: 16, sw: 16, sh: 16 }; // element 行1列3：完整宝箱
+function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a.toFixed(3) + ')'; }
+function drawTileSprite(key, spr, dx, dy, dw, dh) {
+  const sheet = IMG.tilesets && IMG.tilesets[key]; if (!sheet) return false;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(sheet, spr.sx, spr.sy, spr.sw, spr.sh, dx, dy, dw, dh);
+  return true;
 }
 function genRoomObstacles(room) {
   if (room.obstacles) return room.obstacles;
   const arr = [];
-  const n = room.type === 'boss' ? 2 : (room.type === 'battle' || room.type === 'elite') ? 2 + Math.floor(Math.random() * 2) : 0;
-  for (let tries = 0; arr.length < n && tries < 40; tries++) {
-    const kind = Math.random() < 0.5 ? 'rock' : 'crate';
-    const w = kind === 'rock' ? 46 : 36, h = kind === 'rock' ? 38 : 36;
-    const x = rnd(ROOM_R.x0 + 96, ROOM_R.x1 - 96), y = rnd(ROOM_R.y0 + 120, ROOM_R.y1 - 96);
-    if (Math.hypot(x - 512, y - 420) < 130) continue;
-    if (room.type !== 'start' && room.type !== 'boss' && Math.hypot(x - 512, y - 410) < 120) continue;
-    let ok = true;
-    for (const o of arr) if (Math.hypot(o.x - x, o.y - y) < 96) ok = false;
-    if (!ok) continue;
-    arr.push({ x, y, w, h, hp: kind === 'rock' ? 18 : 11, maxhp: kind === 'rock' ? 18 : 11, kind, dead: false, flash: 0, seed: rnd(0, 6) });
+  const combat = room.type === 'battle' || room.type === 'elite' || room.type === 'boss';
+  const n = room.type === 'boss' ? 3 : combat ? 4 + Math.floor(Math.random() * 3) : room.type === 'start' ? 0 : 2;
+  const kinds = [];
+  const pool = ['jar', 'jar', 'crate', 'crate', 'rock'];
+  for (let i = 0; i < n; i++) kinds.push(i < 3 ? ['jar', 'crate', 'rock'][i] : pool[Math.floor(Math.random() * pool.length)]);
+  for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const tmp = kinds[i]; kinds[i] = kinds[j]; kinds[j] = tmp; }
+  for (const kind of kinds) {
+    const it = CAVE_ITEMS[kind];
+    let placed = null;
+    for (let tries = 0; tries < 80 && !placed; tries++) {
+      const x = rnd(ROOM_R.x0 + 84, ROOM_R.x1 - 84), y = rnd(ROOM_R.y0 + 78, ROOM_R.y1 - 60);
+      if (Math.abs(x - 512) < 92) continue; // 留出南北门通道与房间中轴
+      if (Math.abs(y - 414) < 58) continue; // 留出东西门通道
+      if (Math.hypot(x - 512, y - 408) < 150) continue; // 留出房间中心（宝箱/祭坛/商人）
+      if (Math.hypot(x - 512, y - ROOM_R.y1 + 140) < 110) continue; // 出生落点
+      let ok = true;
+      for (const o of arr) if (Math.hypot(o.x - x, o.y - y) < 92) ok = false;
+      if (ok) placed = { x, y };
+    }
+    if (!placed) continue;
+    arr.push({ x: placed.x, y: placed.y, w: it.w, h: it.h, hp: it.hp, maxhp: it.hp, kind, dead: false, flash: 0, seed: rnd(0, 6), shake: 0 });
   }
   room.obstacles = arr;
   return arr;
@@ -2919,7 +3050,7 @@ function genRoomObstacles(room) {
 function roomBlocked(x, y, r) {
   for (const o of cave.obstacles) {
     if (o.dead) continue;
-    const dx = (x - o.x) / (o.w * 0.46 + r), dy = (y - (o.y - o.h * 0.38)) / (o.h * 0.44 + r);
+    const dx = (x - o.x) / (o.w * 0.44 + r), dy = (y - (o.y - o.h * 0.38)) / (o.h * 0.42 + r);
     if (dx * dx + dy * dy < 1) return true;
   }
   return false;
@@ -2939,28 +3070,34 @@ function rollRareDrop(x, y) {
 function breakObstacle(o) {
   if (o.dead) return;
   o.dead = true;
-  const cols = o.kind === 'rock' ? ['#8a8a96', '#5a5a68', '#c8c8d4', '#ffd24d'] : ['#b8783c', '#7a4a22', '#e0a860', '#ffd24d'];
-  pxBurst(o.x, o.y - o.h * 0.4, cols, 18, { smin: 60, smax: 260, g: 320, sizeMin: 4, sizeMax: 9, lifeMin: 0.3, lifeMax: 0.7 });
-  dustBurst(o.x, o.y - 2, 6);
-  SFX.explode();
-  const coin = o.kind === 'rock' ? 2 : 1;
+  const it = CAVE_ITEMS[o.kind] || CAVE_ITEMS.crate;
+  // 碎片粒子（罐片/木屑/碎石）+ 灰尘
+  pxBurst(o.x, o.y - o.h * 0.42, it.shards, 26, { smin: 70, smax: 300, g: 420, sizeMin: 4, sizeMax: 11, lifeMin: 0.3, lifeMax: 0.75 });
+  dustBurst(o.x, o.y - 4, 8);
+  if (o.kind === 'jar') SFX.shatter();
+  else SFX.explode();
+  const coin = o.kind === 'rock' ? 2 : (o.kind === 'jar' ? 2 : 1);
   S.gold += coin; floatText(o.x, o.y - o.h - 8, '+' + coin + ' 金', '#ffe066', 20, 0.9);
   const mat = rollDrop();
   spawnDropAt(mat, 'mat', o.x, o.y - 10);
+  if (o.kind === 'jar' && Math.random() < 0.25) spawnDropAt(mat, 'mat', o.x, o.y - 10);
+  const heartP = o.kind === 'jar' ? 0.18 : o.kind === 'crate' ? 0.10 : 0.08;
+  if (Math.random() < heartP) spawnDropAt(null, 'heart', o.x, o.y - 10);
   rollRareDrop(o.x, o.y - 10);
   save(); refreshHud();
 }
 function damageObstacle(o, dmg) {
   if (o.dead) return;
-  o.hp -= dmg; o.flash = 0.14;
-  pxBurst(o.x + rnd(-6, 6), o.y - o.h * 0.4, o.kind === 'rock' ? ['#c8c8d4', '#8a8a96'] : ['#e0a860', '#b8783c'], 4, { smin: 40, smax: 160, g: 200, sizeMin: 3, sizeMax: 5, lifeMin: 0.15, lifeMax: 0.35 });
+  o.hp -= dmg; o.flash = 0.14; o.shake = 0.16;
+  const it = CAVE_ITEMS[o.kind] || CAVE_ITEMS.crate;
+  pxBurst(o.x + rnd(-6, 6), o.y - o.h * 0.42, it.shards.slice(0, 2), 4, { smin: 40, smax: 160, g: 200, sizeMin: 3, sizeMax: 5, lifeMin: 0.15, lifeMax: 0.35 });
   if (o.hp <= 0) breakObstacle(o);
   else SFX.hit();
 }
 function roomLabel(type) { return ({ start: '入口', battle: '战斗房', elite: '精英房', boss: 'Boss 房', shop: '商人房', chest: '宝箱房', altar: '祭坛房' })[type] || '房间'; }
 function roomClear() {
   const c = cave, room = c.room; if (!room || room.cleared) return;
-  room.cleared = true;
+  room.cleared = true; room.openT = 0.001;
   const f = FLOORS[c.floor - 1];
   if (room.type === 'battle' || room.type === 'elite') {
     c.state = 'cleared';
@@ -2981,6 +3118,9 @@ function roomClear() {
   } else {
     c.state = 'room';
   }
+  // 铁栅门开启：音效 + 门口灰尘
+  SFX.gate();
+  for (const d of room.doors) { const D = ROOM_DOORS[d.dir]; if (D) dustBurst(D.x + (d.dir === 'W' ? 12 : d.dir === 'E' ? -12 : 0), D.y + (d.dir === 'N' ? 12 : d.dir === 'S' ? -12 : 0), 6); }
 }
 function enterCaveRoom(idx, fromDoor) {
   const c = cave, room = c.rooms[idx]; if (!room) return;
@@ -2989,6 +3129,7 @@ function enterCaveRoom(idx, fromDoor) {
   c.bannerT = 0; c.bossIntroT = 0; c.pendingAug = 0; c.pendingAugT = 0; c.autoEvent = null;
   c.obstacles = genRoomObstacles(room);
   c.doorCd = 0.55; c.roomFade = 0.38;
+  if (room.cleared && !(room.openT > 0)) room.openT = 1;
   const p = c.player;
   const ds = fromDoor !== undefined && fromDoor !== null ? room.doors.find(d => d.to === fromDoor) : null;
   if (ds) { const pos = ROOM_DOORS[ds.dir].inside; p.x = pos.x; p.y = pos.y; }
@@ -3134,100 +3275,218 @@ function giveChestRoom(room) {
   }
   save(); refreshHud(); refreshCaveHud();
 }
+/* ---------- 门牌标志：Boss 骷髅牌 + 红光；支路小图标 ---------- */
+const SKULL_M = ['..#######..', '.#########.', '###########', '###.....###', '###.....###', '###########', '.####.####.', '..#######..', '..##.#.##..', '..##.#.##..', '...#####...', '....###....'];
+function drawSkull(cx, cy, sc) {
+  const ox = cx - 11 * sc / 2, oy = cy - 12 * sc / 2;
+  for (let r = 0; r < SKULL_M.length; r++) for (let c2 = 0; c2 < 11; c2++) {
+    if (SKULL_M[r][c2] !== '#') continue;
+    ctx.fillStyle = (r === 3 || r === 4) ? '#2a0a0a' : '#fff0dc';
+    if (r === 3 || r === 4) continue;
+    ctx.fillRect(ox + c2 * sc, oy + r * sc, sc + 0.5, sc + 0.5);
+  }
+  ctx.fillStyle = '#2a0a0a'; ctx.fillRect(ox + 3 * sc, oy + 3 * sc, 5 * sc, 2 * sc);
+}
+function doorSignPos(D, dir) {
+  if (dir === 'N') return { x: D.x, y: ROOM_R.y0 + 88 };
+  if (dir === 'S') return { x: D.x, y: ROOM_R.y1 - 88 };
+  if (dir === 'W') return { x: ROOM_R.x0 + 92, y: D.y - 60 };
+  return { x: ROOM_R.x1 - 92, y: D.y - 60 };
+}
+function drawBossDoorSign(D, dir) {
+  const p = doorSignPos(D, dir);
+  const pu = 0.5 + 0.5 * Math.sin(time * 5);
+  const w = 116, h = 48, x = p.x - w / 2, y = p.y - h / 2;
+  ctx.save();
+  const g = ctx.createRadialGradient(p.x, p.y, 6, p.x, p.y, 92);
+  g.addColorStop(0, 'rgba(255,70,50,' + (0.30 + 0.24 * pu).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,40,20,0)');
+  ctx.fillStyle = g; ctx.fillRect(p.x - 96, p.y - 96, 192, 192);
+  rr(x, y, w, h, 9); ctx.fillStyle = 'rgba(36,8,8,.95)'; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = pu > 0.5 ? '#ff7a62' : '#d83a2a'; ctx.stroke();
+  rr(x + 4, y + 4, w - 8, h - 8, 5); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,180,150,.42)'; ctx.stroke();
+  drawSkull(x + 27, p.y, 1.65);
+  txt('BOSS', x + 50, p.y - 1, 23, '#ffe0d0', 'left', 'rgba(24,4,4,.95)');
+  // 指向门的小红箭头
+  const ang = Math.atan2(D.y - p.y, D.x - p.x);
+  ctx.save(); ctx.translate(p.x + Math.cos(ang) * 70, p.y + Math.sin(ang) * 54); ctx.rotate(ang);
+  ctx.fillStyle = '#ff6a54'; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-7, -10); ctx.lineTo(-7, 10); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(40,6,6,.9)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+}
+function drawSpecialDoorSign(D, dir, spec) {
+  const p = doorSignPos(D, dir);
+  const pu = 0.5 + 0.5 * Math.sin(time * 4 + 1);
+  const w = 42, h = 36, x = p.x - w / 2, y = p.y - h / 2;
+  ctx.save();
+  const g = ctx.createRadialGradient(p.x, p.y, 4, p.x, p.y, 58);
+  g.addColorStop(0, hexA(spec.col, 0.20 + 0.14 * pu)); g.addColorStop(1, hexA(spec.col, 0));
+  ctx.fillStyle = g; ctx.fillRect(p.x - 60, p.y - 60, 120, 120);
+  rr(x, y, w, h, 7); ctx.fillStyle = 'rgba(24,14,8,.94)'; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = spec.col; ctx.stroke();
+  txt(spec.ch, p.x, p.y - 1, 22, spec.txt, 'center', 'rgba(14,8,4,.95)');
+  const ang = Math.atan2(D.y - p.y, D.x - p.x);
+  ctx.save(); ctx.translate(p.x + Math.cos(ang) * 42, p.y + Math.sin(ang) * 38); ctx.rotate(ang);
+  ctx.fillStyle = spec.col; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-6, -8); ctx.lineTo(-6, 8); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  ctx.restore();
+}
 function drawCaveRoomStage(c) {
   if (!caveStages[c.floor]) buildCaveStage(c.floor);
+  const t = CAVE_THEMES[c.floor] || CAVE_THEMES[1];
   ctx.drawImage(caveStages[c.floor], 0, 0);
   const room = c.room; if (!room) return;
   const locked = !room.cleared;
-  // 门
+  const openK = room.cleared ? clamp(room.openT === undefined ? 1 : room.openT, 0, 1) : 0;
+  const sheet = IMG.tilesets && IMG.tilesets.element;
+  const rooms = c.rooms || [];
   for (const d of room.doors) {
     const D = ROOM_DOORS[d.dir]; if (!D) continue;
+    const toT = rooms[d.to] ? rooms[d.to].type : 'battle';
+    const isBoss = toT === 'boss';
+    const spec = toT === 'shop' ? { ch: '商', col: '#ffd24d', txt: '#fff0b8' } : toT === 'chest' ? { ch: '宝', col: '#ffa640', txt: '#ffe0a0' } : toT === 'altar' ? { ch: '祭', col: '#c880ff', txt: '#f2d4ff' } : null;
+    let cx, cy, rot;
+    if (d.dir === 'N') { cx = D.x; cy = ROOM_R.y0 + 8; rot = 0; }
+    else if (d.dir === 'S') { cx = D.x; cy = ROOM_R.y1 - 8; rot = Math.PI; }
+    else if (d.dir === 'W') { cx = ROOM_R.x0 + 8; cy = D.y; rot = -Math.PI / 2; }
+    else { cx = ROOM_R.x1 - 8; cy = D.y; rot = Math.PI / 2; }
+    // Boss 房门：红光（先铺在门口地面/墙上，进门前一眼看清）
+    if (isBoss) {
+      const pu = 0.55 + 0.45 * Math.sin(time * 5);
+      ctx.save();
+      const gl = ctx.createRadialGradient(cx, cy, 4, cx, cy, 112);
+      gl.addColorStop(0, 'rgba(255,70,50,' + (0.40 + 0.24 * pu).toFixed(3) + ')');
+      gl.addColorStop(0.55, 'rgba(220,40,30,' + (0.08 + 0.12 * pu).toFixed(3) + ')');
+      gl.addColorStop(1, 'rgba(180,20,20,0)');
+      ctx.fillStyle = gl; ctx.fillRect(cx - 116, cy - 116, 232, 232);
+      // 地面警示红光条（朝房间内侧）
+      const ix = d.dir === 'W' ? 1 : d.dir === 'E' ? -1 : 0, iy = d.dir === 'N' ? 1 : d.dir === 'S' ? -1 : 0;
+      const gx0 = cx + ix * 40 - (iy ? 30 : 0), gy0 = cy + iy * 40 - (ix ? 30 : 0);
+      ctx.fillStyle = 'rgba(255,60,40,' + (0.10 + 0.10 * pu).toFixed(3) + ')';
+      if (ix) ctx.fillRect(Math.min(cx, cx + ix * 86), cy - 30, 46, 60); else ctx.fillRect(cx - 30, Math.min(cy, cy + iy * 86), 60, 46);
+      ctx.restore();
+    }
     ctx.save();
-    if (d.dir === 'N' || d.dir === 'S') {
-      ctx.fillStyle = locked ? '#1a120c' : '#0c0a0e'; ctx.fillRect(D.x - 46, D.y - 13, 92, 26);
-      ctx.strokeStyle = locked ? '#6a4a2a' : '#c8924a'; ctx.lineWidth = 4; ctx.strokeRect(D.x - 46, D.y - 13, 92, 26);
-      if (locked) { ctx.strokeStyle = '#8a5a34'; ctx.lineWidth = 5; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(D.x + i * 22, D.y - 12); ctx.lineTo(D.x + i * 22, D.y + 12); ctx.stroke(); } }
-      else { const bob = Math.sin(time * 5) * 3; ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.moveTo(D.x, D.y + (d.dir === 'N' ? -8 : 8) + bob * (d.dir === 'N' ? 1 : -1)); ctx.lineTo(D.x - 12, D.y + (d.dir === 'N' ? 6 : -6) + bob * (d.dir === 'N' ? 1 : -1)); ctx.lineTo(D.x + 12, D.y + (d.dir === 'N' ? 6 : -6) + bob * (d.dir === 'N' ? 1 : -1)); ctx.closePath(); ctx.fill(); }
-    } else {
-      ctx.fillStyle = locked ? '#1a120c' : '#0c0a0e'; ctx.fillRect(D.x - 13, D.y - 46, 26, 92);
-      ctx.strokeStyle = locked ? '#6a4a2a' : '#c8924a'; ctx.lineWidth = 4; ctx.strokeRect(D.x - 13, D.y - 46, 26, 92);
-      if (locked) { ctx.strokeStyle = '#8a5a34'; ctx.lineWidth = 5; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(D.x - 12, D.y + i * 22); ctx.lineTo(D.x + 12, D.y + i * 22); ctx.stroke(); } }
-      else { const bob = Math.sin(time * 5) * 3; ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.moveTo(D.x + (d.dir === 'W' ? -8 : 8) + bob * (d.dir === 'W' ? 1 : -1), D.y); ctx.lineTo(D.x + (d.dir === 'W' ? 6 : -6) + bob * (d.dir === 'W' ? 1 : -1), D.y - 12); ctx.lineTo(D.x + (d.dir === 'W' ? 6 : -6) + bob * (d.dir === 'W' ? 1 : -1), D.y + 12); ctx.closePath(); ctx.fill(); }
+    ctx.translate(cx, cy); ctx.rotate(rot);
+    // 石门框（厚框）
+    rr(-28, -28, 56, 56, 5); ctx.fillStyle = t.inner; ctx.fill();
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(8,4,2,.95)'; ctx.stroke();
+    ctx.lineWidth = 2; ctx.strokeStyle = isBoss ? '#ff7a6a' : t.rim; ctx.globalAlpha = 0.85; ctx.stroke(); ctx.globalAlpha = 1;
+    // 门洞
+    rr(-23, -23, 46, 46, 3); ctx.fillStyle = '#070403'; ctx.fill();
+    // 铁栅栏门（清怪后向上收进墙里）
+    ctx.save();
+    ctx.beginPath(); ctx.rect(-23, -23, 46, 46); ctx.clip();
+    const slide = (1 - Math.pow(1 - openK, 3)) * 50;
+    if (sheet) { ctx.imageSmoothingEnabled = false; ctx.drawImage(sheet, GATE_SPR.sx, GATE_SPR.sy, GATE_SPR.sw, GATE_SPR.sh, -24, -25 - slide, 48, 48); }
+    else { ctx.fillStyle = '#6a5030'; for (let i = -2; i <= 2; i++) ctx.fillRect(i * 9 - 2, -25 - slide, 5, 50); }
+    ctx.restore();
+    // 已开门：门洞透光 + 指向门外的箭头
+    if (openK > 0.75) {
+      const pu = 0.6 + 0.4 * Math.sin(time * 5);
+      const dg = ctx.createLinearGradient(0, -23, 0, 23);
+      dg.addColorStop(0, 'rgba(' + t.glow + ',' + (0.46 * pu).toFixed(3) + ')');
+      dg.addColorStop(1, 'rgba(' + t.glow + ',0)');
+      ctx.fillStyle = dg; ctx.fillRect(-23, -23, 46, 46);
+      const bob = Math.sin(time * 5) * 3;
+      ctx.fillStyle = '#ffe066';
+      ctx.beginPath(); ctx.moveTo(0, -18 + bob); ctx.lineTo(-10, -3 + bob); ctx.lineTo(-3, -3 + bob); ctx.lineTo(-3, 12 + bob); ctx.lineTo(3, 12 + bob); ctx.lineTo(3, -3 + bob); ctx.lineTo(10, -3 + bob); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(60,30,6,.9)'; ctx.lineWidth = 2; ctx.stroke();
     }
     ctx.restore();
+    // 门牌标志
+    if (isBoss) drawBossDoorSign(D, d.dir);
+    else if (spec) drawSpecialDoorSign(D, d.dir, spec);
   }
   if (locked) {
-    const r = room;
-    // 房间上锁标记
-    ctx.save(); ctx.globalAlpha = 0.9;
-    const tt = (r.type === 'elite' ? '精英房' : r.type === 'boss' ? 'Boss 房' : '战斗房') + ' · 清怪开门';
-    const tw = 172; rr(512 - tw / 2, ROOM_R.y0 + 26, tw, 30, 8); ctx.fillStyle = 'rgba(26,14,8,.82)'; ctx.fill(); ctx.strokeStyle = '#c8924a'; ctx.lineWidth = 2; ctx.stroke();
-    txt(tt, 512, ROOM_R.y0 + 41, 17, '#ffe0a8', 'center', null);
+    // 上锁提示牌（放到左上内墙边，不挡门和 Boss 骷髅牌）
+    ctx.save();
+    const tt = (room.type === 'elite' ? '精英房' : room.type === 'boss' ? 'Boss 房' : '战斗房') + ' · 清怪开门';
+    const tw = 176, tx = ROOM_R.x0 + ROOM_WALL.side + 14, ty = ROOM_R.y0 + ROOM_WALL.top + 12;
+    rr(tx, ty, tw, 30, 8); ctx.fillStyle = 'rgba(26,14,8,.86)'; ctx.fill(); ctx.strokeStyle = '#c8924a'; ctx.lineWidth = 2; ctx.stroke();
+    txt(tt, tx + tw / 2, ty + 15, 16, '#ffe0a8', 'center', null);
     ctx.restore();
   }
 }
 function drawCaveObstacles() {
   for (const o of cave.obstacles) {
     if (o.dead) continue;
+    const it = CAVE_ITEMS[o.kind] || CAVE_ITEMS.crate;
+    if (o.shake > 0) o.shake = Math.max(0, o.shake - 1 / 60);
     ctx.save();
-    if (o.flash > 0) { o.flash -= 1 / 60; ctx.globalAlpha = 0.6; }
-    ctx.fillStyle = 'rgba(10,6,4,.28)';
-    ctx.beginPath(); ctx.ellipse(o.x, o.y - 2, o.w * 0.46, 7, 0, 0, TAU); ctx.fill();
-    const im = o.kind === 'rock' ? IMG.rock : IMG.crate;
-    if (im) { ctx.imageSmoothingEnabled = false; ctx.drawImage(im, o.x - o.w / 2, o.y - o.h, o.w, o.h); }
-    else { ctx.fillStyle = o.kind === 'rock' ? '#7a7a86' : '#a86a30'; ctx.fillRect(o.x - o.w / 2, o.y - o.h, o.w, o.h); }
+    const sx = o.shake > 0 ? Math.sin(time * 70 + o.seed) * 3 : 0;
+    ctx.fillStyle = 'rgba(8,4,2,.34)';
+    ctx.beginPath(); ctx.ellipse(o.x, o.y - 2, o.w * 0.44, 7, 0, 0, TAU); ctx.fill();
+    const dx = o.x - o.w / 2 + sx, dy = o.y - o.h;
+    const ok = drawTileSprite(it.src, it, dx, dy, o.w, o.h);
+    if (!ok) { ctx.fillStyle = '#8a8a96'; ctx.fillRect(dx, dy, o.w, o.h); }
+    if (o.flash > 0) {
+      o.flash = Math.max(0, o.flash - 1 / 60);
+      ctx.globalAlpha = clamp(o.flash / 0.14, 0, 1) * 0.75;
+      ctx.globalCompositeOperation = 'lighter';
+      drawTileSprite(it.src, it, dx, dy, o.w, o.h);
+    }
     ctx.restore();
-    if (o.hp < o.maxhp) { const w = o.w * 0.7; ctx.fillStyle = 'rgba(18,10,10,.8)'; ctx.fillRect(o.x - w / 2 - 1, o.y - o.h - 12, w + 2, 7); ctx.fillStyle = '#ffb04d'; ctx.fillRect(o.x - w / 2, o.y - o.h - 11, w * clamp(o.hp / o.maxhp, 0, 1), 5); }
+    if (o.hp < o.maxhp) { const w = o.w * 0.72; ctx.fillStyle = 'rgba(18,10,10,.82)'; ctx.fillRect(o.x - w / 2 - 1, o.y - o.h - 12, w + 2, 7); ctx.fillStyle = o.kind === 'rock' ? '#c8d0d8' : '#ffb04d'; ctx.fillRect(o.x - w / 2, o.y - o.h - 11, w * clamp(o.hp / o.maxhp, 0, 1), 5); }
   }
 }
 function drawCaveRoomProps(c) {
   const room = c.room; if (!room) return;
-  const px = 512, py = 408;
+  const px = 512, py = 410;
   ctx.save();
   if (room.type === 'shop') {
-    ctx.fillStyle = 'rgba(10,6,4,.28)'; ctx.beginPath(); ctx.ellipse(px, py + 4, 74, 13, 0, 0, TAU); ctx.fill();
-    rr(px - 90, py - 50, 180, 54, 8); ctx.fillStyle = '#8a5a30'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#3b2412'; ctx.stroke();
-    ctx.fillStyle = 'rgba(255,228,170,.22)'; ctx.fillRect(px - 84, py - 46, 168, 5);
+    ctx.fillStyle = 'rgba(10,6,4,.30)'; ctx.beginPath(); ctx.ellipse(px, py + 4, 76, 13, 0, 0, TAU); ctx.fill();
+    rr(px - 92, py - 50, 184, 54, 8); ctx.fillStyle = '#8a5a30'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#3b2412'; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,228,170,.22)'; ctx.fillRect(px - 86, py - 46, 172, 5);
     const im = NPC_IMG[NPC_FRAME_KEYS.blue[0]];
     if (im) { ctx.imageSmoothingEnabled = false; const h = 100, w = h * im.width / im.height; ctx.drawImage(im, px - w / 2, py - 52 - h + 44, w, h); }
     txt('山洞商人', px, py - 122, 20, '#ffe9a8', 'center', 'rgba(20,12,6,.85)');
   } else if (room.type === 'chest') {
-    ctx.fillStyle = 'rgba(10,6,4,.28)'; ctx.beginPath(); ctx.ellipse(px, py + 4, 42, 10, 0, 0, TAU); ctx.fill();
-    if (!room.used) { ctx.globalAlpha = 0.3 + 0.14 * Math.sin(time * 5); ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.arc(px, py - 22, 46, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
-    const lb = NINJA_IMG.lootbox;
-    if (lb) { ctx.imageSmoothingEnabled = false; ctx.drawImage(lb, px - 52, py - 54 + (room.used ? -4 : Math.sin(time * 3) * 2), 104, 46); }
-    else { rr(px - 44, py - 48, 88, 44, 8); ctx.fillStyle = room.used ? '#8a7a5a' : '#c8924a'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#3b2412'; ctx.stroke(); }
-    if (!room.used) txt('走近开启', px, py - 68, 18, '#ffe9a8', 'center', 'rgba(20,12,6,.85)');
+    ctx.fillStyle = 'rgba(10,6,4,.30)'; ctx.beginPath(); ctx.ellipse(px, py + 6, 46, 10, 0, 0, TAU); ctx.fill();
+    if (!room.used) { const pu = 0.28 + 0.14 * Math.sin(time * 5); ctx.globalAlpha = pu; ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.arc(px, py - 26, 54, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
+    // 完整宝箱：element 行1列3 整格 16×16，×3 放大，不切半
+    const bob = room.used ? 0 : Math.sin(time * 3) * 2;
+    const ok = drawTileSprite('element', CHEST_SPR, px - 27, py - 54 + bob, 54, 54);
+    if (!ok) { rr(px - 44, py - 48, 88, 44, 8); ctx.fillStyle = room.used ? '#8a7a5a' : '#c8924a'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#3b2412'; ctx.stroke(); }
+    if (!room.used) txt('走近开启', px, py - 72, 18, '#ffe9a8', 'center', 'rgba(20,12,6,.85)');
   } else if (room.type === 'altar') {
-    ctx.fillStyle = 'rgba(10,6,4,.28)'; ctx.beginPath(); ctx.ellipse(px, py + 6, 62, 12, 0, 0, TAU); ctx.fill();
-    rr(px - 52, py - 12, 104, 26, 6); ctx.fillStyle = '#5a4a3e'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#2a1a12'; ctx.stroke();
-    rr(px - 38, py - 52, 76, 44, 6); ctx.fillStyle = '#7a6556'; ctx.fill(); ctx.stroke();
-    const ws = IMG.tilesets && IMG.tilesets.wallsimple;
-    if (ws) { ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 0.7; ctx.drawImage(ws, 0, 0, 40, 40, px - 30, py - 52, 60, 40); ctx.globalAlpha = 1; }
+    ctx.fillStyle = 'rgba(10,6,4,.30)'; ctx.beginPath(); ctx.ellipse(px, py + 6, 64, 12, 0, 0, TAU); ctx.fill();
+    // 祭坛底座（用神殿石砖纹理）
+    const ws = IMG.tilesets && IMG.tilesets.temple;
+    rr(px - 54, py - 12, 108, 26, 6); ctx.fillStyle = '#5a4a3e'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#2a1a12'; ctx.stroke();
+    if (ws) { ctx.save(); ctx.beginPath(); rr(px - 40, py - 58, 80, 50, 6); ctx.clip(); for (let yy = py - 58; yy < py - 8; yy += 48) ctx.drawImage(ws, 32, 160, 16, 16, px - 40, yy, 48, 48); ctx.restore(); rr(px - 40, py - 58, 80, 50, 6); ctx.lineWidth = 4; ctx.strokeStyle = '#2a1a12'; ctx.stroke(); }
     const gl = 0.55 + 0.35 * Math.sin(time * 4);
-    ctx.globalAlpha = gl; ctx.fillStyle = '#ff5a4a'; ctx.beginPath(); ctx.arc(px, py - 58, 17, 0, TAU); ctx.fill();
-    ctx.globalAlpha = 1; ctx.strokeStyle = '#ffd0c0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px, py - 58, 17, 0, TAU); ctx.stroke();
-    txt(room.used ? '祭坛已沉寂' : '献血祭坛（走近）', px, py - 84, 19, '#ffd8c8', 'center', 'rgba(24,10,8,.85)');
+    ctx.globalAlpha = gl; ctx.fillStyle = '#ff5a4a'; ctx.beginPath(); ctx.arc(px, py - 62, 17, 0, TAU); ctx.fill();
+    ctx.globalAlpha = 1; ctx.strokeStyle = '#ffd0c0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px, py - 62, 17, 0, TAU); ctx.stroke();
+    txt(room.used ? '祭坛已沉寂' : '献血祭坛（走近）', px, py - 88, 19, '#ffd8c8', 'center', 'rgba(24,10,8,.85)');
   }
   ctx.restore();
 }
 function drawCaveMinimap(c) {
   const rooms = c.rooms; if (!rooms || !rooms.length) return;
-  const X = W - 160, Y = 12, MW = 146, MH = 114;
+  let maxGx = 0, maxGy = 0, minGy = 3;
+  for (const r of rooms) { if (r.gx > maxGx) maxGx = r.gx; if (r.gy > maxGy) maxGy = r.gy; if (r.gy < minGy) minGy = r.gy; }
+  const cols = maxGx + 1, rows = maxGy - minGy + 1;
+  const cw = 14, ch = 13, gapX = 20, gapY = 26;
+  const MW = Math.max(150, 16 + cols * gapX), MH = Math.max(92, 20 + rows * gapY);
+  const X = W - MW - 14, Y = 12;
+  const px = gx => X + 10 + gx * gapX, py = gy => Y + 10 + (gy - minGy) * gapY;
   ctx.save();
-  ctx.fillStyle = 'rgba(26,16,8,.86)'; rr(X, Y, MW, MH, 10); ctx.fill();
+  ctx.fillStyle = 'rgba(26,16,8,.88)'; rr(X, Y, MW, MH, 10); ctx.fill();
   ctx.lineWidth = 3; ctx.strokeStyle = '#c8924a'; ctx.stroke();
-  const cw = 22, ch = 17, gapX = 26, gapY = 30;
-  const px = gx => X + 12 + gx * gapX, py = gy => Y + 9 + gy * gapY;
   // 连线（只画已探索/相邻）
   for (const r of rooms) {
     if (!r.visited) continue;
     for (const d of r.doors) {
-      const o = rooms[d.to]; if (r.id > d.to) continue;
+      const o = rooms[d.to]; if (!o || r.id > d.to) continue;
       const ax = px(r.gx) + cw / 2, ay = py(r.gy) + ch / 2, bx = px(o.gx) + cw / 2, by = py(o.gy) + ch / 2;
       ctx.strokeStyle = o.visited ? 'rgba(255,214,120,.8)' : 'rgba(150,130,100,.45)';
       ctx.lineWidth = 2; ctx.setLineDash(o.visited ? [] : [3, 3]);
-      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      ctx.beginPath();
+      if (r.gx !== o.gx && r.gy !== o.gy) { // 精英→Boss 捷径：折线
+        ctx.moveTo(ax, ay); ctx.lineTo(bx, ay); ctx.lineTo(bx, by);
+      } else { ctx.moveTo(ax, ay); ctx.lineTo(bx, by); }
+      ctx.stroke();
     }
   }
   ctx.setLineDash([]);
@@ -3242,7 +3501,7 @@ function drawCaveMinimap(c) {
     ctx.lineWidth = cur ? 3 : 2; ctx.strokeStyle = cur ? '#ffe066' : 'rgba(16,8,4,.85)'; ctx.stroke();
     if (r.visited) {
       const mark = r.type === 'start' ? '入' : r.type === 'boss' ? '王' : r.type === 'elite' ? '精' : r.type === 'shop' ? '商' : r.type === 'chest' ? '宝' : r.type === 'altar' ? '祭' : '战';
-      ctx.fillStyle = r.cleared ? '#2a160a' : '#ffe9b8'; ctx.font = '900 12px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = r.cleared ? '#2a160a' : '#ffe9b8'; ctx.font = '900 11px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(mark, x + cw / 2, y + ch / 2 + 0.5);
     }
     ctx.globalAlpha = 1;
@@ -3727,6 +3986,7 @@ function updateCave(dt) {
   if (c.bannerT > 0) c.bannerT -= dt;
   if (c.bossIntroT > 0) c.bossIntroT = Math.max(0, c.bossIntroT - dt);
   if (c.doorCd > 0) c.doorCd = Math.max(0, c.doorCd - dt);
+  if (c.room && c.room.cleared && (c.room.openT || 0) < 1) c.room.openT = Math.min(1, (c.room.openT || 0) + dt / 0.5);
   if (c.roomFade > 0) c.roomFade = Math.max(0, c.roomFade - dt);
   for (const cr of c.cracks) cr.age += dt;
   c.cracks = c.cracks.filter(cr => cr.age < cr.dur);
@@ -3815,10 +4075,16 @@ function updateCave(dt) {
   c.atkCd -= dt;
   const targetE = nearestEnemy(p.x, p.y);
   const bossAlive = c.boss && !c.boss.dead;
-  if (c.atkCd <= 0 && (targetE || bossAlive)) {
+  let targetO = null;
+  if (!targetE && !bossAlive) { // 没怪时自动打最近的罐子/木箱/石头，清完房也能打碎
+    let bestO = 300;
+    for (const o of c.obstacles) { if (o.dead) continue; const dd = Math.hypot(o.x - p.x, o.y - (p.y - 10)); if (dd < bestO) { bestO = dd; targetO = o; } }
+  }
+  if (c.atkCd <= 0 && (targetE || bossAlive || targetO)) {
     let tgtX, tgtY;
     if (bossAlive && (!targetE || Math.hypot(c.boss.x - p.x, c.boss.y - p.y) < 520)) { tgtX = c.boss.x; tgtY = c.boss.y - (c.boss.h || 270) * 0.4; }
-    else { tgtX = targetE.x; tgtY = targetE.y - 14; }
+    else if (targetE) { tgtX = targetE.x; tgtY = targetE.y - 14; }
+    else { tgtX = targetO.x; tgtY = targetO.y - targetO.h * 0.42; }
     c.atkCd = 0.5 / run.rate;
     const base = Math.atan2(tgtY - (p.y - 16), tgtX - p.x);
     const n = run.mult;
@@ -4272,8 +4538,7 @@ function drawCave() {
       ctx.globalAlpha = 0.3 + 0.14 * Math.sin(time * 5 + d.seed);
       ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.arc(d.x, d.y - d.z - 8, 24, 0, TAU); ctx.fill();
       ctx.globalAlpha = 1;
-      if (NINJA_IMG.lootbox) { ctx.imageSmoothingEnabled = false; ctx.drawImage(NINJA_IMG.lootbox, d.x - 24, d.y - d.z - 26 + Math.sin(time * 4 + d.seed) * 2, 48, 21); }
-      else icon('coin', d.x, d.y - d.z - 8, 30);
+      if (!drawTileSprite('element', CHEST_SPR, d.x - 22, d.y - d.z - 44 + Math.sin(time * 4 + d.seed) * 2, 44, 44)) icon('coin', d.x, d.y - d.z - 8, 30);
     } else {
       ctx.globalAlpha = 0.22 + 0.1 * Math.sin(time * 5 + d.seed);
       ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.arc(d.x, d.y - d.z - 4, 19, 0, TAU); ctx.fill();
@@ -5067,7 +5332,7 @@ function openHelp() {
     '2. 点右下角木牌「开业」开始营业（再点变「打烊」，打烊后变「睡觉」，一块木牌三个状态轮换）。开业前街上只有路人走过，开业后每 4-7 秒来一个路人，货架有货时至少三成停下：一部分到柜台前排队，一部分进店在货架前逛，看中后自动成交（也可点顾客立即交货），钱飞到收银台；走近收银台点「收钱」入账，或者打烊自动收。',
     '3. 点右下角木牌「打烊」结束营业进入夜晚，弹窗里可以升级能力（花费已收紧，要攒钱）。店铺升级在右上角 ☰ 菜单「店铺」里：1→2 需累计卖出 30 件 + 300 金，2→3 需 90 件 + 900 金，3→4 需 200 件 + 2500 金；达标会发光，点升级扣金币换整张新地图（金光纸屑欢呼 2 秒），货架容量 12/18/24/36。',
     '3.5 店铺门口左侧有委托板：每天 3 个委托（只出已解锁装备、不重复），带客人头像和一句话；有普通、限时急单（5 分钟）、神秘委托（交付后揭晓重奖）、极品委托（只要 4 档极品）、连环委托（交完第 1 环追加第 2 环）、节日大单（大量同款），交货给金币 + 材料，只限当天（打烊后刷新）；点委托板或走近按「委托」查看。',
-    '4. 走近左上山洞选层进洞（白天晚上都能进，营业中要先打烊）：每天可进 2 次，随天数或店铺等级提升到 3-5 次；共 10 层，每层随机生成 6-7 个房间：入口、2-3 个战斗房、精英房、Boss 房，以及商人 / 宝箱 / 祭坛随机 1 个；清完一房会开 2-4 个门选方向（精英房可抄近路直达 Boss），右上角小地图标已探索房间。进战斗/精英房会锁门，清怪自动开门，并三选一挑流派或产出强化（攻击 / 攻速 / 多重 / 爆炸 / 雷电 / 冰冻 / 吸血 / 分身，或材料 +50% / 宝箱率 / 爱心）。商人用金币买本层材料包 / 爱心药 / 随机极品；宝箱房走近开材料包或成品；祭坛献血换本趟强化；精英掉下一层稀有材料；每层小概率掉后面层稀有材料（下一层 2%，下下 0.5%）。房间里有可打碎的石头木箱，掉材料金币。Boss 掉大材料包 + 天赋点并解锁下层装备；10 个 Boss 技能各不相同（冲刺 / 召唤 / 毒圈 / 弹幕 / 冰冻 / 雷电链 / 分身 / 火墙 / 吸血 / 全屏红圈），红圈预警记得走位躲开。打不过可撤退（材料保留一半）。',
+    '4. 走近左上山洞选层进洞（白天晚上都能进，营业中要先打烊）：每天可进 2 次，随天数或店铺等级提升到 3-5 次；共 10 层，房间数随层数增加（1 层 4 房、2 层 5 房、3 层 6 房、4 层 7 房、5 层 8 房，6 层起每层再加 1 间）：入口、若干战斗房、精英房、Boss 房，以及商人 / 宝箱 / 祭坛随机 1 个；清完一房会开 2-4 个门选方向（精英房可抄近路直达 Boss），右上角小地图标已探索房间。Boss 房门有骷髅牌 + 红光，商人 / 宝箱 / 祭坛门有小图标门牌；门是铁栅栏，清完怪会收进墙里打开。进战斗/精英房会锁门，清怪自动开门，并三选一挑流派或产出强化（攻击 / 攻速 / 多重 / 爆炸 / 雷电 / 冰冻 / 吸血 / 分身，或材料 +50% / 宝箱率 / 爱心）。商人用金币买本层材料包 / 爱心药 / 随机极品；宝箱房走近开材料包或成品；祭坛献血换本趟强化；精英掉下一层稀有材料；每层小概率掉后面层稀有材料（下一层 2%，下下 0.5%）。房间里有可打碎的陶罐、木箱、石头（打碎溅碎片），掉材料、金币，还可能掉爱心。Boss 掉大材料包 + 天赋点并解锁下层装备；10 个 Boss 技能各不相同（冲刺 / 召唤 / 毒圈 / 弹幕 / 冰冻 / 雷电链 / 分身 / 火墙 / 吸血 / 全屏红圈），红圈预警记得走位躲开。打不过可撤退（材料保留一半）。',
     '5. 营地左上的枯树是网状天赋树：40 个节点 / 76 级分战斗（攻击/攻速/暴击/移速/生命/吸血/范围/宝箱嗅觉/满载而归/破甲/寻宝）、经营（锻造速度/品质/极品溢价/客流/耐心/货架扩容/货架加层/委托奖励/店铺折扣/招牌）、后勤（每日进洞/小帮工学徒·伙计·掌柜/帮工勤快/仓库扩容/村子建设/季节活动/采集术/拾取术/省料/茶摊/钱串）三条分支；点亮相邻节点才解锁下一层，分支越深越贵（节点右上角数字是花费，1-4 点），点节点看说明再确认点亮，点亮时节点发光跳字、立刻生效；点亮越多树越茂盛。',
     '6. 锻造偶尔会敲出「极品」装备：卖价翻倍（×2），主角会高兴地跳起来；极品上架后金光环绕，还会吸引更多顾客进店。铁砧上方的小绿条是锻造进度，每敲一下都有叮当声和飞溅火花；升级里的「锻造速度」可以让敲得更快。右上角 ☰ 菜单里的「音效 开/关」可随时静音（同时停 BGM 与音效）。店铺背景音乐用仓库里的夜市 BGM（准备 / 营业两首循环，音量约为原来的三分之一，切换淡入淡出 1 秒）；进洞停 BGM 只留战斗音效（打击 / 爆炸 / 拾取 / 升级 / 宝箱做多做爽）；金币、卖货、收钱用短促的仓库市集音效。',
     '7. 装备全部摆在店铺货架里；不再用代码画长桌等家具，日后换大货架素材再接。',

@@ -98,3 +98,11 @@
 - 用法：`floor` 裁 24×24 干净地砖再 2 倍平铺做房间地面（按层染色）；`wallsimple` 取左上 40×40 方框做四角石框和祭坛底座；`dungeon` 取小物件裁块、`temple` 取柱子/水池、`desert` 取灌木/岩石、`volcano` 取岩块/熔岩块，作为房间上方装饰；后续换主题只改 `CAVE_THEMES[floor]` 的 `ts/fc/fov/tint/deco`，不要用代码手绘家具。
 - 障碍（石头/木箱）继续用像素素材 `IMG.rock` / `IMG.crate`；小怪与 Boss 仍只用 `ninja` 素材库行走图（Boss 放大 + `BOSS_T` 换色）。
 - 山洞不再是一次性刷 5 波竞技场；不要恢复旧的 `caveBgs` 纯色/噪点背景，也不要用代码画墙砖。
+
+
+## v35 备注（2026-12-22）
+- 仓库 `src/art/tilesets-data.js` 更新后共 8 张：`desert/volcano/temple/floor/dungeon/wallsimple/element/nature`（全部内嵌 `assets.tilesets` → `IMG.tilesets`）。新增 `element` 256×240（16×15 格，每格 16×16 物件：陶罐/木箱/桶/桌/书架等）与 `nature` 384×336（树/灌木/岩石）。
+- `element` 常用整格坐标（列,行 → 像素 x,y）：木箱 `(0,0)`=0,0；大陶罐 `(2,1)`=32,16；宝箱 `(3,1)`=48,16（整只，不切半）；铁栅栏门 `(1,11)`=16,176（拱形，做四向门时在 canvas 里旋转）。`nature` 灰石 `(240,224,32,32)`。
+- 用法：`drawTileSprite('element', spr, dx, dy, dw, dh)` 按整格裁切并整数倍（×3=48px；灰石 32→48）nearest 放大，不切半、不非等比拉伸。`CAVE_ITEMS`/`GATE_SPR`/`CHEST_SPR` 在 `app5.js`。
+- 地砖只能整块平铺：`CAVE_THEMES[f].floor` 用 `temple (32,160)/(48,160)/(32,176)/(48,176)` 16×16 或 `volcano (0,48)/(16,48)` 16×16、`floor (96,0)` 24×24（48px）；墙砖用 `temple (32,160)` 或 `volcano (32,48)` 16×16 染色。`floor` 其余 24px 块有边缘/图案不齐，不要乱切；`wallsimple` 不再叠四角（旧 v34 用法已弃用），墙改由 `buildCaveStage` 画立面厚度 + 阴影 + 转角石块。
+- 不再用代码画家具/怪物；房间道具（商人桌、宝箱、祭坛）可以用 canvas 画底座/光效，但宝箱必须用素材整图。

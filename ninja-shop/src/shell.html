@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1b1410">
-<title>忍村杂货铺 v34</title>
+<title>忍村杂货铺 v35</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{height:100%;margin:0;background:#15100c;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC","Heiti SC",system-ui,sans-serif}
@@ -164,6 +164,17 @@
   .commTag.festival{background:#c04a6a}
   .commCd{font-size:14px;font-weight:900;color:#b0452a;margin-top:2px}
   .urow.expired{opacity:.55}
+
+  /* ---------- v35 天赋加点弹窗 / 山洞重做 ---------- */
+  .talentPop{position:absolute;z-index:6;width:236px;padding:10px 12px 12px;border-radius:12px;border:3px solid #7a3a12;background:linear-gradient(#fff9ea,#f2dcae);color:#3a1d0a;box-shadow:0 6px 0 rgba(40,20,8,.45),inset 0 0 0 2px rgba(255,228,160,.6),0 0 18px rgba(255,190,80,.35);text-align:left}
+  .talentPop.show{display:block}
+  .talentPop .tpNm{font-size:19px;font-weight:900;color:#4a2408;line-height:1.2;padding-right:20px}
+  .talentPop .tpLv{font-size:14px;font-weight:800;color:#a15a10;margin-top:2px}
+  .talentPop .tpDs{font-size:14px;font-weight:700;color:#6b4318;line-height:1.35;margin:5px 0 8px}
+  .talentPop .tpBtn{width:100%;font-family:inherit;font-size:18px;font-weight:900;padding:8px 0;border-radius:9px;border:2px solid #4a2410;background:linear-gradient(#ffe07a,#f2a52b);color:#3a1d0a;cursor:pointer;box-shadow:0 3px 0 #3b2412}
+  .talentPop .tpBtn:disabled{background:#d9cbb0;color:#8a7a62;box-shadow:0 3px 0 #b3a488;cursor:default}
+  .talentPop .tpBtn:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #3b2412}
+  .talentPop .tpX{position:absolute;right:5px;top:2px;border:0;background:none;font-family:inherit;font-size:20px;font-weight:900;color:#8a5a2a;cursor:pointer;line-height:1;padding:2px 5px}
   /* ---------- 选层 ---------- */
   .floorList{display:flex;flex-direction:column;gap:8px;margin:6px 0;max-height:470px;overflow-y:auto;padding-right:4px}
   .floorRow{display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:12px;background:repeating-linear-gradient(92deg,rgba(90,50,20,.07) 0 4px,rgba(255,255,255,0) 4px 11px),linear-gradient(180deg,#f6e8c8,#e4ca9c);border:3px solid #a9763c;box-shadow:inset 0 2px 0 rgba(255,250,230,.65),inset 0 -3px 0 rgba(120,76,36,.18),0 2px 0 rgba(80,45,18,.28)}
@@ -190,7 +201,7 @@
   .tConn{width:5px;height:5px;background:#c9b184;border-radius:3px;flex:none}
   .tConn.on{background:#e0a020}
   .talentWrap{display:flex;flex-direction:column;gap:8px}
-  .talentView{position:relative;width:100%;height:474px;border-radius:10px;overflow:hidden;border:3px solid #8a5a2a;background:#efe2c6;box-shadow:inset 0 0 30px rgba(120,80,40,.18)}
+  .talentView{position:relative;width:100%;height:424px;border-radius:10px;overflow:hidden;border:3px solid #8a5a2a;background:#efe2c6;box-shadow:inset 0 0 30px rgba(120,80,40,.18)}
   #talentCv{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
   #talentCv.drag{cursor:grabbing}
   .talentZoom{position:absolute;right:8px;top:8px;display:flex;gap:5px;z-index:2}
@@ -247,7 +258,7 @@
     </div>
     <button id="menuBtn" type="button">☰</button>
     <button id="helpBtn" type="button">?</button>
-    <div id="verBadge">v34</div>
+    <div id="verBadge">v35</div>
     <div id="hudMenu">
       <button class="hmRow" id="hmTalent" type="button">天赋 <b id="talentTxt">0</b></button>
       <button class="hmRow" id="hmShop" type="button">店铺 <b id="shopLvTxt">Lv.1</b></button>
