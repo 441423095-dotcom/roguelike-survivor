@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1b1410">
-<title>忍村杂货铺 v29</title>
+<title>忍村杂货铺 v30</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{height:100%;margin:0;background:#15100c;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC","Heiti SC",system-ui,sans-serif}
@@ -78,7 +78,7 @@
 
   /* ---------- 弹窗 ---------- */
   #modal{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,6,4,.66);z-index:20}
-  .modal-box{width:740px;max-height:704px;overflow:auto;padding:16px 26px 14px;border-radius:26px;background:linear-gradient(#fff7e2,#ffe8b8);border:5px solid #3b2412;color:#3a1d0a;box-shadow:0 12px 0 rgba(0,0,0,.35)}
+  .modal-box{width:740px;max-height:730px;overflow:auto;padding:16px 26px 14px;border-radius:26px;background:linear-gradient(#fff7e2,#ffe8b8);border:5px solid #3b2412;color:#3a1d0a;box-shadow:0 12px 0 rgba(0,0,0,.35)}
   #modalTitle{font-size:36px;font-weight:900;text-align:center;letter-spacing:2px;color:#4a2408}
   .msub{font-size:21px;font-weight:700;color:#6b4318;text-align:center;margin:5px 0 8px;line-height:1.35}
   .lootGrid{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin:6px 0 6px}
@@ -147,17 +147,17 @@
 
   /* ---------- 天赋树 ---------- */
   .tWrap{display:flex;flex-direction:column;align-items:center;margin:2px 0 4px}
-  .tNode{display:flex;align-items:center;gap:12px;width:580px;padding:7px 12px;border-radius:15px;border:3px solid #b9a27a;background:rgba(255,255,255,.45);color:#7a6a52;font-family:inherit;cursor:default;text-align:left;filter:grayscale(.7);opacity:.82}
+  .tNode{display:flex;align-items:center;gap:10px;width:580px;padding:2px 10px;border-radius:15px;border:3px solid #b9a27a;background:rgba(255,255,255,.45);color:#7a6a52;font-family:inherit;cursor:default;text-align:left;filter:grayscale(.7);opacity:.82}
   .tNode.can{cursor:pointer;background:linear-gradient(#fff6df,#ffe1a3);border-color:#b3701a;color:#3a1d0a;filter:none;opacity:1;box-shadow:0 3px 0 #2a180c}
   .tNode.lit{cursor:default;background:linear-gradient(#fff1b8,#ffd75e);border-color:#8a4d0c;color:#3a1d0a;filter:none;opacity:1;box-shadow:inset 0 3px 0 rgba(255,255,255,.5)}
   .tNode.can:active{transform:translateY(2px);box-shadow:0 1px 0 #2a180c}
-  .tNode .tNo{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:900;background:rgba(0,0,0,.12);flex:none}
+  .tNode .tNo{width:27px;height:27px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:900;background:rgba(0,0,0,.12);flex:none}
   .tNode.lit .tNo{background:#8a4d0c;color:#fff3c4}
   .tNode .tTxt{flex:1;min-width:0}
-  .tNode .tNm{font-size:21px;font-weight:900;line-height:1.2}
-  .tNode .tDs{font-size:15px;font-weight:700;line-height:1.3}
-  .tNode .tSt{font-size:16px;font-weight:900;color:#a15a10;flex:none}
-  .tConn{width:6px;height:11px;background:#c9b184;border-radius:3px;flex:none}
+  .tNode .tNm{font-size:17px;font-weight:900;line-height:1.18}
+  .tNode .tDs{font-size:12.5px;font-weight:700;line-height:1.22}
+  .tNode .tSt{font-size:14px;font-weight:900;color:#a15a10;flex:none}
+  .tConn{width:5px;height:5px;background:#c9b184;border-radius:3px;flex:none}
   .tConn.on{background:#e0a020}
 
   #whBtn,#muteBtn,#shelfBtn,#menuBtn,#hmTalent{pointer-events:auto;cursor:pointer;font-family:inherit}
@@ -204,7 +204,7 @@
     </div>
     <button id="menuBtn" type="button">☰</button>
     <button id="helpBtn" type="button">?</button>
-    <div id="verBadge">v29</div>
+    <div id="verBadge">v30</div>
     <div id="hudMenu">
       <button class="hmRow" id="hmTalent" type="button">天赋 <b id="talentTxt">0</b></button>
       <div class="hmRow">店铺 <b id="shopLvTxt">Lv.1</b></div>
@@ -678,10 +678,20 @@ const UNLOCK_DEFS = [
 ];
 const isUnlocked = id => { if (S.allUnlocked) return true; const u = UNLOCK_DEFS.find(x => x.id === id); return !u || u.test(); };
 const TALENTS = [
-  { id: 'hp20', name: '深洞通行证', desc: '点亮后可进入后期山洞 6-7 层' },
-  { id: 'aoedmg', name: '熔洞通行证', desc: '点亮后可进入后期山洞 8-10 层' }
+  { id: 'craftSpd', name: '锻造速度', desc: '单件锻造时间 -10%/级', max: 2 },
+  { id: 'craftQual', name: '锻造品质', desc: '极品概率 +5%/级', max: 3 },
+  { id: 'traffic', name: '客流 +', desc: '街上行人更多，进店意愿 +10%/级', max: 2 },
+  { id: 'patience', name: '顾客耐心', desc: '顾客耐心 +20%/级', max: 2 },
+  { id: 'shelfCap', name: '货架扩容', desc: '货架格 +3', max: 1 },
+  { id: 'rarePrice', name: '极品溢价', desc: '极品卖价翻倍基础上再 +25%（×2.5）', max: 1 },
+  { id: 'caveRun', name: '每日进洞 +1', desc: '每天可多进 1 次山洞', max: 1 },
+  { id: 'helperApp', name: '小帮工 · 学徒', desc: '自动把成品抱上货架', max: 1 },
+  { id: 'helperClerk', name: '小帮工 · 伙计', desc: '自动收银，待收金币自动入账', max: 1 },
+  { id: 'helperMaster', name: '小帮工 · 掌柜', desc: '自动锻造低阶装备（消耗材料）', max: 1 }
 ];
-const hasTalent = id => S.talents.indexOf(id) >= 0;
+const talentLv = id => S.talents.filter(x => x === id).length;
+const hasTalent = id => talentLv(id) > 0;
+const TALENT_MAX = TALENTS.reduce((m, t) => m + t.max, 0);
 
 const UPG = [
   { id: 'dmg', name: '武器伤害', base: 45, inc: 1.55, max: 8 },
@@ -721,7 +731,17 @@ function loadState() {
     for (const k in d.up) d.up[k] = Math.max(0, (s.up && s.up[k]) | 0);
     d.sold = Math.max(0, s.sold | 0);
     d.tp = Math.max(0, s.tp | 0);
-    if (Array.isArray(s.talents)) d.talents = s.talents.filter(id => TALENTS.some(t => t.id === id));
+    if (Array.isArray(s.talents)) {
+      // 旧存档：两张通行证已改为通关自动解锁，已点过的折算成天赋点返还
+      const legacy = s.talents.filter(id => id === 'hp20' || id === 'aoedmg').length;
+      if (legacy) d.tp += legacy;
+      const tally = {};
+      for (const id of s.talents) {
+        const t = TALENTS.find(x => x.id === id);
+        if (t) tally[id] = Math.min(t.max, (tally[id] || 0) + 1);
+      }
+      for (const id in tally) for (let i = 0; i < tally[id]; i++) d.talents.push(id);
+    }
     if (Array.isArray(s.firstClear)) for (let i = 0; i < 10; i++) d.firstClear[i] = !!s.firstClear[i];
     d.kills = Math.max(0, s.kills | 0);
     d.killsClaimed = Math.max(0, s.killsClaimed | 0);
@@ -743,7 +763,7 @@ sfxOn = S.sfx !== false;
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
 const cnt = (t, l) => (S.prod[t] && S.prod[t][l - 1]) || 0;
 function totalProd() { let n = 0; for (const t in S.prod) for (const c of S.prod[t]) n += c; return n; }
-const shelfCap = () => [0, 12, 18, 24, 36][Math.min(4, Math.max(1, S.shopLv || 1))];
+const shelfCap = () => [0, 12, 18, 24, 36][Math.min(4, Math.max(1, S.shopLv || 1))] + 3 * talentLv('shelfCap');
 function shelfEntries() {
   const list = [];
   for (const r of RECIPES) for (let l = 1; l <= 4; l++) if (cnt(r.id, l) > 0) list.push({ type: r.id, lvl: l, n: cnt(r.id, l) });
@@ -769,7 +789,7 @@ function checkUnlocks(silent) {
 }
 function unlockedRecipes() { return RECIPES.filter(r => !r.unlock || isUnlocked(r.unlock)); }
 function whTotal() { let n = 0; for (const m of MATS) n += S.mats[m.k] || 0; return n; }
-function caveLimit() { const d = S.day; return d >= 30 ? 5 : d >= 20 ? 4 : d >= 10 ? 3 : 2; }
+function caveLimit() { const d = S.day; const base = d >= 30 ? 5 : d >= 20 ? 4 : d >= 10 ? 3 : 2; return base + (hasTalent('caveRun') ? 1 : 0); }
 function caveRunsUsed() {
   if (S.caveRunsDay !== S.day) { S.caveRuns = 0; S.caveRunsDay = S.day; }
   return S.caveRuns;
@@ -1208,7 +1228,7 @@ function tryCraft(id) {
     toast('材料不够：' + miss.join('、')); SFX.deny(); return;
   }
   for (const m in r.cost) S.mats[m] -= r.cost[m];
-  st.busy = { id, t: 0, dur: r.time * 1.22 * Math.pow(0.82, S.up.craft), hitT: 0.24 };
+  st.busy = { id, t: 0, dur: r.time * 1.22 * Math.pow(0.82, S.up.craft) * Math.pow(0.9, talentLv('craftSpd')), hitT: 0.24 };
   SFX.craft(); save(); refreshRecipe(); refreshHud();
   floatText(540, 88, '锻造中…', '#ffe9a8', 20, 0.7);
 }
@@ -1374,7 +1394,8 @@ function stopChance() {
   const fill = clamp(shelfUsed() / Math.max(1, shelfCap()), 0, 1);
   const unl = clamp((unlockedRecipes().length / RECIPES.length - 0.2) / 0.8, 0, 1);
   const rareB = shelfPerfectCount() > 0 ? 0.12 : 0; // 极品上架发光，吸引更多顾客进店
-  return clamp(0.30 + 0.25 * fill + 0.15 * unl + rareB, 0.30, 0.82);
+  const trafficB = 0.10 * talentLv('traffic'); // 客流天赋：进店意愿提升
+  return clamp(0.30 + 0.25 * fill + 0.15 * unl + rareB + trafficB, 0.30, 0.86);
 }
 function spawnWalker() {
   // 同屏 NPC 顾客上限 5（街上来往+排队+店内+离店全部计入）
@@ -1403,7 +1424,7 @@ function chooseOrder(c) {
   const rec = pickOne(poolR);
   const big = Math.random() < 0.12;
   c.type = rec.id; c.lvl = lvl; c.big = big; c.qty = big ? 2 : 1;
-  c.maxPat = (34 + 6 * S.up.pat) * (big ? 0.85 : 1);
+  c.maxPat = (34 + 6 * S.up.pat) * (1 + 0.2 * talentLv('patience')) * (big ? 0.85 : 1);
   c.patience = c.maxPat;
   c.pay = Math.round(rec.price * Math.pow(2, lvl - 1) * (1 + 0.15 * (S.day - 1)) * c.qty * (big ? 1.2 : 1));
 }
@@ -1451,7 +1472,7 @@ function serveCustomer(c) {
     const partsTxt = [];
     for (const t of take) {
       S.prod[c.type][t.lvl - 1] -= t.n;
-      const baseMul = t.lvl === RARE_LV ? 2 : Math.pow(2, t.lvl - 1);
+      const baseMul = t.lvl === RARE_LV ? 2 * (1 + 0.25 * talentLv('rarePrice')) : Math.pow(2, t.lvl - 1);
       const unit = Math.round(RMAP[c.type].price * baseMul * (1 + 0.15 * (S.day - 1)) * (c.big ? 1.2 : 1));
       pay += unit * t.n; units += t.n;
       if (t.lvl !== c.lvl) same = false;
@@ -1598,60 +1619,133 @@ function drawCommissionBoard() {
 
 /* ============================ 天赋树 ============================ */
 function talentCount() { return S.talents.length; }
-function talentTreeState() { const n = talentCount(); return n >= 2 ? 'talentLush' : n >= 1 ? 'talentSprout' : 'talentWithered'; }
+function talentTreeState() { const n = talentCount(); return n >= 7 ? 'talentLush' : n >= 3 ? 'talentSprout' : 'talentWithered'; }
+function talentNodeOpen(i) { return i === 0 || talentLv(TALENTS[i - 1].id) > 0; }
 function canBuyNextTalent() {
   if (S.tp <= 0) return false;
   for (let i = 0; i < TALENTS.length; i++) {
-    if (hasTalent(TALENTS[i].id)) continue;
-    return i === 0 || hasTalent(TALENTS[i - 1].id);
+    const t = TALENTS[i];
+    if (talentLv(t.id) >= t.max) continue;
+    return talentNodeOpen(i);
   }
   return false;
 }
 function openTalent() {
   if (scene !== 'camp' || modalKind) return;
   closeRecipe();
-  openModal('talent', '天赋树 · 山洞通行证');
+  openModal('talent', '天赋树 · 经营之道');
   renderTalentModal();
+  const mb = document.querySelector('.modal-box'); if (mb) mb.scrollTop = 0;
 }
 function renderTalentModal() {
   const body = $('modalBody'); body.innerHTML = '';
   const sub = document.createElement('div'); sub.className = 'msub';
-  const stageTxt = { talentWithered: '干枯（0 节点）', talentSprout: '发芽（1 节点）', talentLush: '茂盛（2 节点）' }[talentTreeState()];
-  sub.textContent = '天赋点 ' + S.tp + ' · 已点亮 ' + talentCount() + ' / ' + TALENTS.length + ' · 树状态：' + stageTxt;
+  const stageTxt = { talentWithered: '干枯（0-2 级）', talentSprout: '发芽（3-6 级）', talentLush: '茂盛（7+ 级）' }[talentTreeState()];
+  sub.textContent = '天赋点 ' + S.tp + ' · 已点亮 ' + talentCount() + ' / ' + TALENT_MAX + ' 级 · 树状态：' + stageTxt;
   body.appendChild(sub);
   const wrap = document.createElement('div'); wrap.className = 'tWrap';
   TALENTS.forEach((t, i) => {
-    const lit = hasTalent(t.id);
-    const prevOk = i === 0 || hasTalent(TALENTS[i - 1].id);
-    const can = !lit && prevOk && S.tp > 0;
+    const lv = talentLv(t.id);
+    const lit = lv > 0, full = lv >= t.max;
+    const prevOk = talentNodeOpen(i);
+    const can = !full && prevOk && S.tp > 0;
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'tNode' + (lit ? ' lit' : can ? ' can' : '');
+    b.className = 'tNode' + (full ? ' lit' : lit ? ' can' : can ? ' can' : '');
     const no = document.createElement('div'); no.className = 'tNo'; no.textContent = String(i + 1);
     const tx = document.createElement('div'); tx.className = 'tTxt';
-    const nm = document.createElement('div'); nm.className = 'tNm'; nm.textContent = t.name;
+    const nm = document.createElement('div'); nm.className = 'tNm'; nm.textContent = t.name + (t.max > 1 ? ' Lv.' + lv + '/' + t.max : (lit ? ' ✓' : ''));
     const ds = document.createElement('div'); ds.className = 'tDs'; ds.textContent = t.desc;
     tx.appendChild(nm); tx.appendChild(ds);
     const stt = document.createElement('div'); stt.className = 'tSt';
-    stt.textContent = lit ? '已点亮' : (!prevOk ? '未解锁' : (S.tp > 0 ? '可点亮' : '点数不足'));
+    stt.textContent = full ? '已满级' : !prevOk ? '未解锁' : (S.tp > 0 ? (lit ? '可升级' : '可点亮') : (lit ? 'Lv.' + lv + '/' + t.max : '点数不足'));
     b.appendChild(no); b.appendChild(tx); b.appendChild(stt);
     b.addEventListener('click', () => {
-      if (lit) return;
-      if (!prevOk) { toast('要先点亮前一个节点'); SFX.deny(); return; }
+      const cur = talentLv(t.id);
+      if (cur >= t.max) return;
+      if (!talentNodeOpen(i)) { toast('要先点亮前一个节点'); SFX.deny(); return; }
       if (S.tp <= 0) { toast('天赋点不够，去打 Boss 或累计击杀'); SFX.deny(); return; }
       S.tp--; S.talents.push(t.id);
       SFX.talent(); save(); refreshHud(); renderTalentModal();
-      toast('点亮天赋：' + t.name);
+      toast('点亮天赋：' + t.name + (t.max > 1 ? ' Lv.' + (cur + 1) : ''));
     });
     wrap.appendChild(b);
     if (i < TALENTS.length - 1) {
-      const conn = document.createElement('div'); conn.className = 'tConn' + (lit ? ' on' : '');
+      const conn = document.createElement('div'); conn.className = 'tConn' + (talentLv(t.id) > 0 ? ' on' : '');
       wrap.appendChild(conn);
     }
   });
   body.appendChild(wrap);
   $('modalFoot').innerHTML = '';
   $('modalFoot').appendChild(bigBtn('关闭', closeModal));
+}
+
+/* ============================ 小帮工（经营天赋） ============================ */
+let helperT = 0, helperT2 = 0, helperT3 = 0;
+const helperAnim = { app: 0, clerk: 0, master: 0 };
+const HELPER_DEFS = {
+  app: { tid: 'helperApp', label: '学徒', person: 'farmer', face: 1 },
+  clerk: { tid: 'helperClerk', label: '伙计', person: 'pink', face: -1 },
+  master: { tid: 'helperMaster', label: '掌柜', person: 'monk', face: 1 }
+};
+function helperPos(k) {
+  if (k === 'app') return { x: 622, y: 240 };
+  if (k === 'clerk') return { x: CUR_LV.checkout.x + 82, y: CUR_LV.checkout.y + 26 };
+  return { x: 700, y: 214 };
+}
+function autoShelfOne() {
+  const ents = pileEntries('forge');
+  for (const it of ents) {
+    if (cnt(it.type, it.lvl) <= 0 && shelfUsed() >= shelfCap()) continue;
+    S.pile[it.type][it.lvl - 1]--;
+    pushShelf(it.type, it.lvl);
+    const sx = SHELF_X[SHELF_TYPES.indexOf(it.type) % 5];
+    capPush(flyIcons, { key: RMAP[it.type].icon, x: 604, y: 214, tx: sx, ty: 412, t: 0, dur: 0.55 }, MAX_FLY_ICONS);
+    save(); refreshHud();
+    return true;
+  }
+  return false;
+}
+function autoForgeLow() {
+  const st = ST.forge;
+  if (st.busy) return false;
+  const cands = RECIPES.filter(r => r.st === 'forge' && recipeUnlocked(r) && canAffordRecipe(r)).sort((a, b) => a.price - b.price);
+  const r = cands[0];
+  if (!r) return false;
+  for (const m in r.cost) S.mats[m] -= r.cost[m];
+  st.busy = { id: r.id, t: 0, dur: r.time * 1.22 * Math.pow(0.82, S.up.craft) * Math.pow(0.9, talentLv('craftSpd')), hitT: 0.24 };
+  SFX.craft(); save(); refreshRecipe(); refreshHud();
+  floatText(653, 96, '掌柜锻造：' + r.name, '#ffe9a8', 18, 0.9);
+  return true;
+}
+function updateHelpers(dt) {
+  for (const k in helperAnim) if (helperAnim[k] > 0) helperAnim[k] = Math.max(0, helperAnim[k] - dt);
+  if (talentLv('helperApp')) {
+    helperT -= dt;
+    if (helperT <= 0) { helperT = 2.4; if (autoShelfOne()) helperAnim.app = 0.5; }
+  }
+  if (talentLv('helperClerk')) {
+    helperT2 -= dt;
+    if (helperT2 <= 0) { helperT2 = 1.8; if (S.pendingGold > 0) { collectCash(); helperAnim.clerk = 0.5; } }
+  }
+  if (talentLv('helperMaster') && !S.night) {
+    helperT3 -= dt;
+    if (helperT3 <= 0) { helperT3 = 4.5; if (autoForgeLow()) helperAnim.master = 0.5; }
+  }
+}
+function drawHelper(k, t) {
+  if (!talentLv(HELPER_DEFS[k].tid)) return;
+  const d = HELPER_DEFS[k], p = helperPos(k);
+  const im = NPC_IMG[NPC_FRAME_KEYS[d.person][0]];
+  if (!im) return;
+  const a = helperAnim[k], hop = a > 0 ? Math.abs(Math.sin(a * Math.PI * 4)) * 5 : 0;
+  ctx.save(); ctx.fillStyle = 'rgba(16,10,6,.22)';
+  ctx.beginPath(); ctx.ellipse(p.x, p.y - 1, 10, 2.4, 0, 0, TAU); ctx.fill(); ctx.restore();
+  const dh = 70, dw = dh * CHAR_ASPECT, sk = NPC_SIDE_K[d.person] || 1;
+  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.translate(p.x, p.y - hop);
+  if (d.face < 0) ctx.scale(-sk, 1); else ctx.scale(sk, 1);
+  ctx.drawImage(im, -dw / 2, -dh, dw, dh); ctx.restore();
+  tag(p.x, p.y - dh - 10, d.label, '#fff2c8', 'rgba(34,20,10,.82)', 11);
 }
 
 /* ============================ 营地更新 ============================ */
@@ -1731,7 +1825,7 @@ function updateCamp(dt) {
       }
       if (st.busy.t >= st.busy.dur) {
         const id = st.busy.id; st.busy = null;
-        const rare = Math.random() < RARE_CHANCE;
+        const rare = Math.random() < RARE_CHANCE + 0.05 * talentLv('craftQual');
         SFX.craftDone();
         if (rare) {
           addPile(id, RARE_LV);
@@ -1752,6 +1846,7 @@ function updateCamp(dt) {
     }
   }
   if (!modalKind && !changing) {
+    updateHelpers(dt);
     // 走近院子成品箱自动抱起
     if (!hero.carry.length) {
       const fp = FIN_POS.forge;
@@ -1769,7 +1864,7 @@ function updateCamp(dt) {
     streetSpawnT -= dt;
     if (streetSpawnT <= 0) {
       if (streetCount() < MAX_CUSTOMERS_ONSCREEN && customers.length < MAX_CUSTOMERS_ONSCREEN) spawnWalker();
-      streetSpawnT = rnd(4, 7);
+      streetSpawnT = rnd(4, 7) * Math.pow(0.85, talentLv('traffic'));
     }
     if (shopOpen) openT += dt;
     for (const c of customers) {
@@ -1966,11 +2061,11 @@ function drawShelfStock() {
   groups.forEach((g, gi) => {
     if (!g.length) return;
     const cx = xs[gi];
-    const vis = g.slice(0, 2);
+    const vis = g.slice(0, 3);
     for (let j = 0; j < vis.length; j++) {
       const e = vis[j];
-      const px = cx + (vis.length === 2 ? (j === 0 ? -7 : 7) : 0);
-      const size = vis.length === 2 ? 13 : 18;
+      const px = cx + (vis.length === 1 ? 0 : (j - (vis.length - 1) / 2) * (vis.length === 3 ? 12 : 15));
+      const size = vis.length === 3 ? 12 : vis.length === 2 ? 14 : 18;
       const layers = Math.min(8, Math.max(1, e.n));
       const step = Math.max(7, size * 0.46);
       const b = bounceT[e.type] || 0;
@@ -2003,15 +2098,17 @@ function drawShelfStock() {
           ctx.beginPath(); ctx.arc(sx, sy, 1.9 + (s2 === 0 ? 0.7 : 0), 0, TAU); ctx.fill(); ctx.restore();
         }
         const bx2 = px + size * 0.42, by2 = topY - size * 0.42;
-        ctx.beginPath(); ctx.arc(bx2, by2, 9, 0, TAU); ctx.fillStyle = '#ffd24d'; ctx.fill();
+        const br = Math.max(6, Math.round(size * 0.5)), bf = Math.max(8, Math.round(size * 0.62));
+        ctx.beginPath(); ctx.arc(bx2, by2, br, 0, TAU); ctx.fillStyle = '#ffd24d'; ctx.fill();
         ctx.lineWidth = 2; ctx.strokeStyle = '#7a3a08'; ctx.stroke();
-        txt('极', bx2, by2 + 1, 11, '#5a2604', 'center', null);
+        txt('极', bx2, by2 + 1, bf, '#5a2604', 'center', null);
       } else if (e.lvl > 1) {
         const bx2 = px + size * 0.40, by2 = topY - size * 0.40;
-        ctx.beginPath(); ctx.arc(bx2, by2, 7, 0, TAU);
+        const br = Math.max(6, Math.round(size * 0.4)), bf = Math.max(8, Math.round(size * 0.56));
+        ctx.beginPath(); ctx.arc(bx2, by2, br, 0, TAU);
         ctx.fillStyle = e.lvl === 2 ? '#c9d8e6' : '#ffd24d'; ctx.fill();
         ctx.lineWidth = 2; ctx.strokeStyle = '#3b2412'; ctx.stroke();
-        txt(String(e.lvl), bx2, by2 + 1, 10, '#3b2412', 'center', null);
+        txt(String(e.lvl), bx2, by2 + 1, bf, '#3b2412', 'center', null);
       }
       txt('×' + e.n, px, topY - size * 0.62 - 5, 11, '#fff2c8', 'center', '#2a180c');
     }
@@ -2368,6 +2465,7 @@ function drawCamp() {
   drawCraftBars();
   const acts = [];
   for (const c of customers) acts.push({ y: c.y, fn: () => drawCustomer(c, time) });
+  for (const k in HELPER_DEFS) if (talentLv(HELPER_DEFS[k].tid)) { const hp = helperPos(k); acts.push({ y: hp.y, fn: () => drawHelper(k, time) }); }
   acts.push({ y: hero.y, fn: () => drawCampHero(time) });
   acts.sort((a, b) => a.y - b.y);
   for (const a of acts) a.fn();
@@ -2498,11 +2596,7 @@ function buildCaveBg(floor) {
   }
   caveBgs[floor] = c;
 }
-function floorTalentLock(floor) {
-  if (floor >= 8 && !hasTalent('aoedmg')) return '熔洞通行证';
-  if (floor >= 6 && !hasTalent('hp20')) return '深洞通行证';
-  return '';
-}
+function floorTalentLock(floor) { return ''; }
 function floorBizUnlocked(floor) {
   return floor === 1 ? true : isUnlocked('floor' + floor);
 }
@@ -3871,7 +3965,7 @@ function openShelfBin() {
     lv.textContent = isRare ? '★极品' : lvl + '级';
     const ct = document.createElement('div'); ct.className = 'bcCnt'; ct.textContent = '×' + n;
     const pr = document.createElement('div'); pr.className = 'bcPrice';
-    const mul = isRare ? 2 : Math.pow(2, lvl - 1);
+    const mul = isRare ? 2 * (1 + 0.25 * talentLv('rarePrice')) : Math.pow(2, lvl - 1);
     pr.textContent = Math.round(r.price * mul * (1 + 0.15 * (S.day - 1))) + ' 金';
     c.appendChild(nm); c.appendChild(lv); c.appendChild(ct); c.appendChild(pr);
     if (onShelf) c.addEventListener('click', () => { shelfTake(type, lvl, n); openShelfBin(); });
@@ -4253,8 +4347,8 @@ function openHelp() {
     '2. 走进店铺（左端侧门可进）站到柜台后，点「开业」。街上一直有忍者来往，开业后路过的客人有概率停下：一部分走到柜台前排队，一部分进店在货架前逛一逛（头顶冒♪或？），看中后到收银台前等交货，最多同时 3 人在店内。头顶显示想要的武器和耐心条。站在柜台后或收银台附近点顾客交货，钱会飞到店内右边的收银台；走近收银台点「收钱」入账，或者去小屋打烊自动收。',
     '3. 走近右边小屋点「打烊」结束营业，进入夜晚：打烊弹窗里可以用「金币 + 累计销量」升级店铺 1-4 级（升级后换整张新地图，金光粒子、彩带、欢呼音效），也可以升级能力。夜晚才能进山洞，出洞后会自动睡觉进入下一天；不想进洞就点「直接睡觉」。解锁不按天数：按累计销量 + 通关层数，节奏更快。',
     '3.5 店铺门口左侧有委托板：每天 3 个委托，要指定武器数量，交货奖励金币翻倍 + 材料，只限当天（打烊后刷新）；点委托板或走近按「委托」查看。',
-    '4. 晚上打烊后走近左上山洞选层进洞（白天不开放）：共 10 层，每层 5 波，第 5 波是 Boss；前期先开 1-5 层，通关第 5 层后点亮通行证进入后期 6-10 层。每层掉对应材料：1 铁片 / 2 兽骨 / 3 蓝水晶 / 4 精铁 / 5 火焰石 / 6 寒冰石 / 7 雷电石 / 8 暗影石 / 9 龙骨 / 10 星辰石，依次解锁更贵的 10 种装备。简化肉鸽玩法：按住屏幕 360 度拖动走位，自动攻击最近的怪；每清完一波三选一挑流派强化（攻击 / 攻速 / 多发 / 爆炸 / 回血 / 移速 / 暴击 / 冰霜），只在本趟有效。打怪掉的材料自动飞向你，偶尔掉爱心回血，精英和 Boss 掉宝箱；10 个 Boss 技能各不相同（冲刺 / 召唤 / 毒圈 / 弹幕 / 冰冻 / 雷电链 / 分身 / 火墙 / 吸血 / 全屏红圈），红圈预警记得走位躲开。打不过可撤退（材料保留一半）。',
-    '5. 营地左上的枯树是天赋树：用天赋点按顺序点亮两张通行证——「深洞通行证」可进后期 6-7 层，「熔洞通行证」可进 8-10 层；洞内战斗数值只由本趟三选一强化决定。',
+    '4. 晚上打烊后走近左上山洞选层进洞（白天不开放）：共 10 层，每层 5 波，第 5 波是 Boss；前期先开 1-5 层，通关第 5 层后自动开放 6-7 层，通关第 7 层后自动开放 8-10 层。每层掉对应材料：1 铁片 / 2 兽骨 / 3 蓝水晶 / 4 精铁 / 5 火焰石 / 6 寒冰石 / 7 雷电石 / 8 暗影石 / 9 龙骨 / 10 星辰石，依次解锁更贵的 10 种装备。简化肉鸽玩法：按住屏幕 360 度拖动走位，自动攻击最近的怪；每清完一波三选一挑流派强化（攻击 / 攻速 / 多发 / 爆炸 / 回血 / 移速 / 暴击 / 冰霜），只在本趟有效。打怪掉的材料自动飞向你，偶尔掉爱心回血，精英和 Boss 掉宝箱；10 个 Boss 技能各不相同（冲刺 / 召唤 / 毒圈 / 弹幕 / 冰冻 / 雷电链 / 分身 / 火墙 / 吸血 / 全屏红圈），红圈预警记得走位躲开。打不过可撤退（材料保留一半）。',
+    '5. 营地左上的枯树是天赋树：用天赋点按顺序点亮经营天赋（锻造速度 / 锻造品质 / 客流 / 顾客耐心 / 货架扩容 / 极品溢价 / 每日进洞 / 小帮工学徒·伙计·掌柜），点亮越多树越茂盛；洞内战斗数值只由本趟三选一强化决定，天赋不加强战斗。',
     '6. 锻造偶尔会敲出「极品」装备：卖价翻倍（×2），主角会高兴地跳起来；极品上架后金光环绕，还会吸引更多顾客进店。铁砧上方的小绿条是锻造进度，每敲一下都有叮当声和飞溅火花；升级里的「锻造速度」可以让敲得更快。右上角 ☰ 菜单里的「音效 开/关」可随时静音（同时停 BGM 与音效）。背景音乐直接使用仓库里的夜市 BGM（准备 / 营业 / 山洞三首循环，切换淡入淡出 1 秒，Boss 时压低音量叠加鼓点），金币 / 开市铃 / 收钱也换成仓库市集音效，其余敲击、火花、技能音效为代码合成。',
     '金币、天数、库存、天赋、解锁进度都会自动保存。'
   ];
