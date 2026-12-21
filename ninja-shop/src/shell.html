@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1b1410">
-<title>忍村杂货铺 v31</title>
+<title>忍村杂货铺 v32</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{height:100%;margin:0;background:#15100c;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC","Heiti SC",system-ui,sans-serif}
@@ -29,6 +29,19 @@
   .hmRow{display:flex;align-items:center;justify-content:space-between;gap:8px;height:38px;padding:0 12px;border-radius:12px;background:rgba(255,217,138,.12);border:2px solid rgba(255,217,138,.35);color:#fff3d6;font-family:inherit;font-size:17px;font-weight:800}
   button.hmRow{cursor:pointer}
   .hmRow b{color:#ffe680;font-size:18px}
+  @keyframes readyGlow{0%,100%{box-shadow:0 0 0 0 rgba(255,220,100,0)}50%{box-shadow:0 0 14px 4px rgba(255,220,100,.85)}}
+  .hmRow.ready{border-color:#ffe680;background:rgba(255,217,138,.3);animation:readyGlow 1.3s ease-in-out infinite}
+  .btn.ready{background:linear-gradient(#ffe07a,#f2a52b);animation:readyGlow 1.3s ease-in-out infinite}
+  .shopCond{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;margin:7px 0;border-radius:10px;border:2px solid #b98a4a;background:rgba(255,250,236,.72);font-size:18px;font-weight:800;color:#5a3a1e}
+  .shopCond.ok{border-color:#4a9a3a;color:#2a6a1a;background:rgba(205,255,195,.55)}
+  #stallBtn{position:absolute;right:18px;bottom:16px;width:134px;height:88px;z-index:7;cursor:pointer;font-family:inherit;border:4px solid #3b2412;border-radius:10px;background:linear-gradient(#c98f4e,#8a5a2a 55%,#6a421e);color:#fff2c8;font-size:32px;font-weight:900;letter-spacing:5px;text-shadow:0 2px 0 rgba(40,20,8,.6);box-shadow:0 6px 0 #2a180c,inset 0 0 0 3px rgba(255,220,150,.25),inset 0 8px 14px rgba(255,220,150,.18)}
+  #stallBtn::before,#stallBtn::after{content:'';position:absolute;top:8px;width:8px;height:8px;border-radius:50%;background:#ffe6a8;box-shadow:inset 0 -2px 0 rgba(90,50,20,.5)}
+  #stallBtn::before{left:10px}
+  #stallBtn::after{right:10px}
+  #stallBtn:active{transform:translateY(3px);box-shadow:0 3px 0 #2a180c,inset 0 0 0 3px rgba(255,220,150,.25)}
+  #stallBtn.open{background:linear-gradient(#e06a4a,#a83a22 55%,#7a2414);color:#fff6dc}
+  #stallBtn.night{background:linear-gradient(#6a6ab8,#3f3f86 55%,#2c2c66);color:#f0ecff}
+  body.cave #stallBtn{display:none}
   #helpBtn{position:absolute;right:16px;top:16px;width:52px;height:52px;border-radius:50%;border:3px solid #ffd98a;background:rgba(34,20,10,.86);color:#ffe680;font-size:28px;font-weight:900;z-index:6;cursor:pointer;font-family:inherit;box-shadow:0 4px 0 rgba(0,0,0,.25)}
   #verBadge{position:absolute;right:136px;top:16px;height:52px;padding:0 16px;border-radius:16px;display:flex;align-items:center;background:linear-gradient(#fff07a,#ffc233);border:3px solid #3a1d0a;color:#3a1d0a;font-size:26px;font-weight:900;letter-spacing:2px;z-index:8;box-shadow:0 4px 0 rgba(0,0,0,.35);pointer-events:none}
   body.cave #verBadge{right:auto;left:18px;top:112px}
@@ -221,16 +234,17 @@
     </div>
     <button id="menuBtn" type="button">☰</button>
     <button id="helpBtn" type="button">?</button>
-    <div id="verBadge">v31</div>
+    <div id="verBadge">v32</div>
     <div id="hudMenu">
       <button class="hmRow" id="hmTalent" type="button">天赋 <b id="talentTxt">0</b></button>
-      <div class="hmRow">店铺 <b id="shopLvTxt">Lv.1</b></div>
+      <button class="hmRow" id="hmShop" type="button">店铺 <b id="shopLvTxt">Lv.1</b></button>
       <button class="hmRow" id="whBtn" type="button">仓库 <b id="whTxt">0</b></button>
       <button class="hmRow" id="muteBtn" type="button">音效 开</button>
       <div class="hmRow">进洞次数 <b id="caveTxt">0/2</b></div>
     </div>
 
     <button id="actBtn" class="big" type="button"></button>
+    <button id="stallBtn" type="button">开业</button>
     <div id="hintBar">进洞采材料 → 后院锻造 → 点成品箱上架 → 店内柜台后开业</div>
 
     <div id="recipePanel">

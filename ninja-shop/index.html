@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1b1410">
-<title>忍村杂货铺 v31</title>
+<title>忍村杂货铺 v32</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{height:100%;margin:0;background:#15100c;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC","Heiti SC",system-ui,sans-serif}
@@ -29,6 +29,19 @@
   .hmRow{display:flex;align-items:center;justify-content:space-between;gap:8px;height:38px;padding:0 12px;border-radius:12px;background:rgba(255,217,138,.12);border:2px solid rgba(255,217,138,.35);color:#fff3d6;font-family:inherit;font-size:17px;font-weight:800}
   button.hmRow{cursor:pointer}
   .hmRow b{color:#ffe680;font-size:18px}
+  @keyframes readyGlow{0%,100%{box-shadow:0 0 0 0 rgba(255,220,100,0)}50%{box-shadow:0 0 14px 4px rgba(255,220,100,.85)}}
+  .hmRow.ready{border-color:#ffe680;background:rgba(255,217,138,.3);animation:readyGlow 1.3s ease-in-out infinite}
+  .btn.ready{background:linear-gradient(#ffe07a,#f2a52b);animation:readyGlow 1.3s ease-in-out infinite}
+  .shopCond{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;margin:7px 0;border-radius:10px;border:2px solid #b98a4a;background:rgba(255,250,236,.72);font-size:18px;font-weight:800;color:#5a3a1e}
+  .shopCond.ok{border-color:#4a9a3a;color:#2a6a1a;background:rgba(205,255,195,.55)}
+  #stallBtn{position:absolute;right:18px;bottom:16px;width:134px;height:88px;z-index:7;cursor:pointer;font-family:inherit;border:4px solid #3b2412;border-radius:10px;background:linear-gradient(#c98f4e,#8a5a2a 55%,#6a421e);color:#fff2c8;font-size:32px;font-weight:900;letter-spacing:5px;text-shadow:0 2px 0 rgba(40,20,8,.6);box-shadow:0 6px 0 #2a180c,inset 0 0 0 3px rgba(255,220,150,.25),inset 0 8px 14px rgba(255,220,150,.18)}
+  #stallBtn::before,#stallBtn::after{content:'';position:absolute;top:8px;width:8px;height:8px;border-radius:50%;background:#ffe6a8;box-shadow:inset 0 -2px 0 rgba(90,50,20,.5)}
+  #stallBtn::before{left:10px}
+  #stallBtn::after{right:10px}
+  #stallBtn:active{transform:translateY(3px);box-shadow:0 3px 0 #2a180c,inset 0 0 0 3px rgba(255,220,150,.25)}
+  #stallBtn.open{background:linear-gradient(#e06a4a,#a83a22 55%,#7a2414);color:#fff6dc}
+  #stallBtn.night{background:linear-gradient(#6a6ab8,#3f3f86 55%,#2c2c66);color:#f0ecff}
+  body.cave #stallBtn{display:none}
   #helpBtn{position:absolute;right:16px;top:16px;width:52px;height:52px;border-radius:50%;border:3px solid #ffd98a;background:rgba(34,20,10,.86);color:#ffe680;font-size:28px;font-weight:900;z-index:6;cursor:pointer;font-family:inherit;box-shadow:0 4px 0 rgba(0,0,0,.25)}
   #verBadge{position:absolute;right:136px;top:16px;height:52px;padding:0 16px;border-radius:16px;display:flex;align-items:center;background:linear-gradient(#fff07a,#ffc233);border:3px solid #3a1d0a;color:#3a1d0a;font-size:26px;font-weight:900;letter-spacing:2px;z-index:8;box-shadow:0 4px 0 rgba(0,0,0,.35);pointer-events:none}
   body.cave #verBadge{right:auto;left:18px;top:112px}
@@ -221,16 +234,17 @@
     </div>
     <button id="menuBtn" type="button">☰</button>
     <button id="helpBtn" type="button">?</button>
-    <div id="verBadge">v31</div>
+    <div id="verBadge">v32</div>
     <div id="hudMenu">
       <button class="hmRow" id="hmTalent" type="button">天赋 <b id="talentTxt">0</b></button>
-      <div class="hmRow">店铺 <b id="shopLvTxt">Lv.1</b></div>
+      <button class="hmRow" id="hmShop" type="button">店铺 <b id="shopLvTxt">Lv.1</b></button>
       <button class="hmRow" id="whBtn" type="button">仓库 <b id="whTxt">0</b></button>
       <button class="hmRow" id="muteBtn" type="button">音效 开</button>
       <div class="hmRow">进洞次数 <b id="caveTxt">0/2</b></div>
     </div>
 
     <button id="actBtn" class="big" type="button"></button>
+    <button id="stallBtn" type="button">开业</button>
     <div id="hintBar">进洞采材料 → 后院锻造 → 点成品箱上架 → 店内柜台后开业</div>
 
     <div id="recipePanel">
@@ -347,8 +361,8 @@ const SFX = {
   craft() { tone(760, 1080, 0.1, 'square', 0.038); },
   ding() { tone(1320, 1320, 0.09, 'triangle', 0.07); tone(1760, 1760, 0.16, 'triangle', 0.06, 0.06); },
   merge() { [880, 1320, 1760, 2340].forEach((f, i) => tone(f, f, 0.09, 'triangle', 0.06, i * 0.055)); },
-  coin() { if (playSample('coin', 0.62)) return; tone(1560, 2093, 0.06, 'triangle', 0.07); tone(2093, 2637, 0.08, 'triangle', 0.06, 0.045); },
-  cash() { if (playSample('sold', 0.78)) return; tone(1568, 1568, 0.11, 'triangle', 0.065); tone(2093, 2093, 0.19, 'triangle', 0.05, 0.06); noiseBurst(0.09, 0.022, 2600, 0.02); },
+  coin() { if (playSample('coin', 0.30, 0.22)) return; tone(1560, 2093, 0.05, 'triangle', 0.045); tone(2093, 2637, 0.06, 'triangle', 0.035, 0.04); },
+  cash() { if (playSample('sold', 0.36, 0.4)) return; tone(1568, 1568, 0.08, 'triangle', 0.045); tone(2093, 2093, 0.12, 'triangle', 0.035, 0.05); noiseBurst(0.07, 0.018, 2600, 0.02); },
   carry() { tone(400, 600, 0.09, 'triangle', 0.042); noiseBurst(0.06, 0.035, 650); },
   shelf() { tone(520, 760, 0.055, 'triangle', 0.035); noiseBurst(0.045, 0.022, 900); },
   sign() { noiseBurst(0.18, 0.08, 500); tone(190, 120, 0.15, 'square', 0.05, 0.05); },
@@ -487,7 +501,7 @@ function bgmRealMode(mode) {
   return 'prep';
 }
 const sfxLastT = {};
-function playSample(key, vol) {
+function playSample(key, vol, maxDur) {
   if (!sfxOn || !REAL_SFX || !REAL_SFX[key]) return false;
   const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
   if (sfxLastT[key] && now - sfxLastT[key] < 110) return true; // 防同一样本叠音
@@ -496,6 +510,9 @@ function playSample(key, vol) {
     const el = new Audio(REAL_SFX[key]);
     el.volume = Math.max(0, Math.min(1, (vol === undefined ? 0.55 : vol) * SFX_GAIN * 1.5));
     const p = el.play(); if (p && p.catch) p.catch(() => { });
+    if (maxDur) { // 截短到指定秒数（卖货/收钱短促叮当）
+      setTimeout(() => { try { el.pause(); } catch (e) { } }, maxDur * 1000);
+    }
     return true;
   } catch (e) { return false; }
 }
@@ -703,40 +720,91 @@ const UNLOCK_DEFS = [
 ];
 const isUnlocked = id => { if (S.allUnlocked) return true; const u = UNLOCK_DEFS.find(x => x.id === id); return !u || u.test(); };
 const TALENTS = [
-  // 战斗支（山洞探索辅助，不永久加战斗数值；洞内战斗仍靠每趟三选一）
+  // 战斗支（向上）
   { id: 'fight1', name: '山洞老手', mark: '战', branch: 'fight', x: 0, y: -150, max: 1, desc: '每趟进洞自带 1 次随机强化' },
-  { id: 'fight2', name: '宝箱嗅觉', mark: '箱', branch: 'fight', x: -100, y: -248, max: 1, desc: 'Boss 额外多掉 1 个宝箱' },
-  { id: 'fight3', name: '满载而归', mark: '材', branch: 'fight', x: 100, y: -248, max: 1, desc: '出洞带回的材料 +20%' },
-  // 经营支
+  { id: 'atk', name: '锋利', mark: '刃', branch: 'fight', x: -210, y: -255, max: 3, desc: '洞内伤害 +8%/级' },
+  { id: 'rate', name: '疾风', mark: '疾', branch: 'fight', x: -70, y: -255, max: 3, desc: '洞内攻速 +6%/级' },
+  { id: 'crit', name: '会心', mark: '心', branch: 'fight', x: 70, y: -255, max: 3, desc: '暴击率 +4%/级' },
+  { id: 'hp', name: '强健', mark: '体', branch: 'fight', x: 210, y: -255, max: 3, desc: '洞内生命上限 +15/级' },
+  { id: 'move', name: '轻身', mark: '轻', branch: 'fight', x: -210, y: -360, max: 3, desc: '洞内移速 +5%/级' },
+  { id: 'leech', name: '吸血', mark: '吸', branch: 'fight', x: -70, y: -360, max: 2, desc: '击杀回复 1 生命/级' },
+  { id: 'area', name: '扩散', mark: '爆', branch: 'fight', x: 70, y: -360, max: 2, desc: '爆炸范围 +12%/级' },
+  { id: 'multi', name: '连击', mark: '连', branch: 'fight', x: 210, y: -360, max: 2, desc: '进洞随机强化 +1 次/级' },
+  { id: 'fight2', name: '宝箱嗅觉', mark: '箱', branch: 'fight', x: -210, y: -465, max: 1, desc: 'Boss 额外多掉 1 个宝箱' },
+  { id: 'fight3', name: '满载而归', mark: '材', branch: 'fight', x: -70, y: -465, max: 1, desc: '出洞带回的材料 +20%' },
+  { id: 'bossDmg', name: '破甲', mark: '破', branch: 'fight', x: 70, y: -465, max: 2, desc: '对 Boss 伤害 +10%/级' },
+  { id: 'luck', name: '寻宝', mark: '寻', branch: 'fight', x: 210, y: -465, max: 2, desc: '宝箱开出的材料 +15%/级' },
+  // 经营支（向右）
   { id: 'traffic', name: '客流 +', mark: '客', branch: 'shop', x: 150, y: -70, max: 2, desc: '街上行人更多，进店意愿 +10%/级' },
   { id: 'craftSpd', name: '锻造速度', mark: '锻', branch: 'shop', x: 150, y: 40, max: 2, desc: '单件锻造时间 -10%/级' },
   { id: 'craftQual', name: '锻造品质', mark: '品', branch: 'shop', x: 280, y: -110, max: 3, desc: '极品概率 +5%/级' },
   { id: 'patience', name: '顾客耐心', mark: '耐', branch: 'shop', x: 280, y: 0, max: 2, desc: '顾客耐心 +20%/级' },
   { id: 'shelfCap', name: '货架扩容', mark: '架', branch: 'shop', x: 280, y: 100, max: 1, desc: '货架格 +3' },
   { id: 'rarePrice', name: '极品溢价', mark: '价', branch: 'shop', x: 405, y: -60, max: 1, desc: '极品卖价翻倍基础上再 +25%（×2.5）' },
-  // 后勤支
-  { id: 'caveRun', name: '每日进洞 +1', mark: '洞', branch: 'back', x: -150, y: -70, max: 1, desc: '每天可多进 1 次山洞' },
+  { id: 'longTable', name: '长桌摆货', mark: '桌', branch: 'shop', x: 405, y: 50, max: 2, desc: '长桌每级多摆 2 格装备' },
+  { id: 'commReward', name: '委托奖励', mark: '委', branch: 'shop', x: 405, y: 160, max: 2, desc: '委托金币 +10%/级' },
+  { id: 'shopDiscount', name: '店铺折扣', mark: '折', branch: 'shop', x: 535, y: -140, max: 2, desc: '能力升级花费 -5%/级' },
+  { id: 'sellUp', name: '巧舌', mark: '舌', branch: 'shop', x: 535, y: -30, max: 2, desc: '卖货金币 +4%/级' },
+  { id: 'fastCustomer', name: '快手', mark: '快', branch: 'shop', x: 535, y: 80, max: 2, desc: '顾客排队 / 结账快 20%/级' },
+  { id: 'forgeMaster', name: '锻造大师', mark: '匠', branch: 'shop', x: 535, y: 180, max: 1, desc: '锻造时间 -15%，极品率 +5%' },
+  { id: 'signBoard', name: '招牌', mark: '招', branch: 'shop', x: 665, y: -85, max: 2, desc: '进店意愿 +4%/级' },
+  { id: 'dailyBonus', name: '开张大吉', mark: '吉', branch: 'shop', x: 665, y: 30, max: 1, desc: '每天前 3 笔成交 +15% 金' },
+  // 后勤支（向左）
+  { id: 'caveRun', name: '每日进洞', mark: '洞', branch: 'back', x: -150, y: -70, max: 2, desc: '每天可多进 1 次山洞/级' },
   { id: 'helperApp', name: '小帮工 · 学徒', mark: '学', branch: 'back', x: -150, y: 40, max: 1, desc: '自动把成品抱上货架' },
+  { id: 'helperSpeed', name: '帮工勤快', mark: '勤', branch: 'back', x: -280, y: -70, max: 2, desc: '帮工干活速度 +20%/级' },
   { id: 'helperClerk', name: '小帮工 · 伙计', mark: '伙', branch: 'back', x: -280, y: 40, max: 1, desc: '自动收银，待收金币自动入账' },
-  { id: 'helperMaster', name: '小帮工 · 掌柜', mark: '掌', branch: 'back', x: -405, y: 40, max: 1, desc: '自动锻造低阶装备（消耗材料）' }
+  { id: 'warehouse', name: '仓库扩容', mark: '仓', branch: 'back', x: -280, y: 150, max: 2, desc: '出洞带回材料 +5%/级' },
+  { id: 'village', name: '村子建设', mark: '村', branch: 'back', x: -405, y: -70, max: 2, desc: '每天清晨村民送 1 份材料/级' },
+  { id: 'helperMaster', name: '小帮工 · 掌柜', mark: '掌', branch: 'back', x: -405, y: 40, max: 1, desc: '自动锻造低阶装备（消耗材料）' },
+  { id: 'season', name: '季节活动', mark: '节', branch: 'back', x: -405, y: 150, max: 2, desc: '集市日（每 3 天）客流 +8%、卖价 +5%/级' },
+  { id: 'gather', name: '采集术', mark: '采', branch: 'back', x: -535, y: -70, max: 2, desc: '洞内材料掉落 +8%/级' },
+  { id: 'saveMat', name: '省料', mark: '省', branch: 'back', x: -535, y: 40, max: 2, desc: '锻造 12%/级 概率不耗材料' },
+  { id: 'tea', name: '茶摊', mark: '茶', branch: 'back', x: -535, y: 150, max: 2, desc: '顾客耐心 +10%/级' },
+  { id: 'coinString', name: '钱串', mark: '钱', branch: 'back', x: -665, y: 40, max: 2, desc: '收银到账 +5%/级' }
 ];
 const TALENT_ROOT = { name: '杂货铺', mark: '铺', x: 0, y: 0 };
 const TALENT_EDGES = [
-  ['', 'fight1'], ['fight1', 'fight2'], ['fight1', 'fight3'],
+  // 战斗
+  ['', 'fight1'], ['fight1', 'atk'], ['fight1', 'rate'], ['fight1', 'crit'], ['fight1', 'hp'],
+  ['atk', 'move'], ['rate', 'leech'], ['crit', 'area'], ['hp', 'multi'],
+  ['move', 'fight2'], ['leech', 'fight3'], ['area', 'bossDmg'], ['multi', 'luck'],
+  // 经营
   ['', 'traffic'], ['', 'craftSpd'],
   ['traffic', 'craftQual'], ['traffic', 'patience'], ['craftSpd', 'shelfCap'],
   ['craftQual', 'rarePrice'], ['patience', 'rarePrice'],
-  ['', 'caveRun'], ['', 'helperApp'], ['helperApp', 'helperClerk'], ['helperClerk', 'helperMaster']
+  ['shelfCap', 'longTable'], ['shelfCap', 'commReward'], ['craftQual', 'shopDiscount'],
+  ['rarePrice', 'sellUp'], ['longTable', 'fastCustomer'], ['commReward', 'forgeMaster'],
+  ['sellUp', 'signBoard'], ['fastCustomer', 'dailyBonus'],
+  // 后勤
+  ['', 'caveRun'], ['', 'helperApp'],
+  ['caveRun', 'helperSpeed'], ['caveRun', 'village'],
+  ['helperApp', 'helperClerk'], ['helperApp', 'warehouse'],
+  ['helperClerk', 'helperMaster'], ['helperClerk', 'tea'],
+  ['helperSpeed', 'gather'], ['village', 'season'],
+  ['helperMaster', 'saveMat'], ['saveMat', 'coinString']
 ];
+const TALENT_DEPTH = {};
+(function () {
+  const adj = {};
+  for (const e of TALENT_EDGES) { (adj[e[0]] = adj[e[0]] || []).push(e[1]); (adj[e[1]] = adj[e[1]] || []).push(e[0]); }
+  const q = ['']; TALENT_DEPTH[''] = 0;
+  while (q.length) {
+    const cur = q.shift();
+    for (const nx of (adj[cur] || [])) if (TALENT_DEPTH[nx] === undefined) { TALENT_DEPTH[nx] = TALENT_DEPTH[cur] + 1; q.push(nx); }
+  }
+})();
+const talentCost = t => { const d = TALENT_DEPTH[t.id] || 1; return d <= 2 ? 1 : d - 1; }; // 越深越贵：1-2 层 1 点，3 层 2 点，4 层 3 点，5 层 4 点
+const isMarketDay = () => S.day % 3 === 0; // 集市日（季节活动）
 const talentLv = id => S.talents.filter(x => x === id).length;
 const hasTalent = id => talentLv(id) > 0;
 const TALENT_MAX = TALENTS.reduce((m, t) => m + t.max, 0);
 
 const UPG = [
-  { id: 'dmg', name: '武器伤害', base: 45, inc: 1.55, max: 8 },
-  { id: 'spd', name: '移动速度', base: 38, inc: 1.5, max: 8 },
-  { id: 'craft', name: '锻造速度', base: 53, inc: 1.55, max: 6 },
-  { id: 'pat', name: '顾客耐心', base: 45, inc: 1.5, max: 8 }
+  { id: 'dmg', name: '武器伤害', base: 75, inc: 1.62, max: 8 },
+  { id: 'spd', name: '移动速度', base: 65, inc: 1.58, max: 8 },
+  { id: 'craft', name: '锻造速度', base: 90, inc: 1.62, max: 6 },
+  { id: 'pat', name: '顾客耐心', base: 75, inc: 1.58, max: 8 }
 ];
 const RARE_LV = 4, RARE_CHANCE = 0.16; // 极品：第4档，卖价翻倍
 function zeroProd() { const o = {}; RECIPES.forEach(r => o[r.id] = [0, 0, 0, 0]); return o; }
@@ -802,7 +870,8 @@ sfxOn = S.sfx !== false;
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
 const cnt = (t, l) => (S.prod[t] && S.prod[t][l - 1]) || 0;
 function totalProd() { let n = 0; for (const t in S.prod) for (const c of S.prod[t]) n += c; return n; }
-const shelfCap = () => [0, 12, 18, 24, 36][Math.min(4, Math.max(1, S.shopLv || 1))] + 3 * talentLv('shelfCap');
+const tableCap = () => 4 + 2 * talentLv('longTable'); // 长桌摆货：基础 4 格，天赋每级 +2
+const shelfCap = () => [0, 12, 18, 24, 36][Math.min(4, Math.max(1, S.shopLv || 1))] + 3 * talentLv('shelfCap') + tableCap();
 function shelfEntries() {
   const list = [];
   for (const r of RECIPES) for (let l = 1; l <= 4; l++) if (cnt(r.id, l) > 0) list.push({ type: r.id, lvl: l, n: cnt(r.id, l) });
@@ -828,7 +897,7 @@ function checkUnlocks(silent) {
 }
 function unlockedRecipes() { return RECIPES.filter(r => !r.unlock || isUnlocked(r.unlock)); }
 function whTotal() { let n = 0; for (const m of MATS) n += S.mats[m.k] || 0; return n; }
-function caveLimit() { const d = S.day, lv = S.shopLv || 1; let n = 2; if (d >= 10 || lv >= 2) n++; if (d >= 20 || lv >= 3) n++; if (d >= 30 || lv >= 4) n++; return n + (hasTalent('caveRun') ? 1 : 0); }
+function caveLimit() { const d = S.day, lv = S.shopLv || 1; let n = 2; if (d >= 10 || lv >= 2) n++; if (d >= 20 || lv >= 3) n++; if (d >= 30 || lv >= 4) n++; return n + talentLv('caveRun'); }
 function caveRunsUsed() {
   if (S.caveRunsDay !== S.day) { S.caveRuns = 0; S.caveRunsDay = S.day; }
   return S.caveRuns;
@@ -1053,7 +1122,7 @@ function updateLight(dt) {
 // 每级地图里店铺建筑的位置/大小不同：货架、收银台、门口、排队点、委托板都跟着等级走
 const SHOP_LV_DEFS = {
   1: {
-    name: '小杂货铺', needGold: 0, needSold: 0,
+    name: '小杂货铺', needGold: 0, needSold: 0, tableL: [232, 352, 452, 480], tableR: [678, 798, 452, 480],
     bld: [380, 660, 332, 434], shelfX: [428, 452, 476, 500, 524], shelfBaseY: 444, shelfK: 0.80,
     counter: { x: 572, y: 494, r: 60 }, desk: [516, 476, 628, 516], deskBlockY: 484,
     inner: [392, 652, 438, 534], cut: [392, 332, 260, 106],
@@ -1063,7 +1132,7 @@ const SHOP_LV_DEFS = {
     checkout: { x: 572, y: 544 }, sign: { x: 520, y: 344 }, stallTap: { x: 520, y: 480, r: 150 }
   },
   2: {
-    name: '木屋武器铺', needGold: 300, needSold: 40,
+    name: '木屋武器铺', needGold: 300, needSold: 30, tableL: [242, 362, 452, 480], tableR: [722, 842, 452, 480],
     bld: [390, 700, 328, 436], shelfX: [430, 458, 486, 514, 542], shelfBaseY: 446, shelfK: 0.86,
     counter: { x: 607, y: 492, r: 62 }, desk: [548, 468, 666, 516], deskBlockY: 478,
     inner: [404, 688, 440, 534], cut: [404, 328, 284, 114],
@@ -1073,7 +1142,7 @@ const SHOP_LV_DEFS = {
     checkout: { x: 607, y: 544 }, sign: { x: 545, y: 342 }, stallTap: { x: 545, y: 480, r: 165 }
   },
   3: {
-    name: '临街大铺', needGold: 900, needSold: 140,
+    name: '临街大铺', needGold: 900, needSold: 90, tableL: [190, 310, 452, 480], tableR: [748, 860, 452, 480],
     bld: [340, 740, 328, 434], shelfX: [400, 442, 484, 526, 568], shelfBaseY: 446, shelfK: 1,
     counter: { x: 650, y: 490, r: 64 }, desk: [588, 462, 715, 516], deskBlockY: 472,
     inner: [356, 730, 440, 534], cut: [356, 328, 376, 114],
@@ -1083,7 +1152,7 @@ const SHOP_LV_DEFS = {
     checkout: { x: 650, y: 544 }, sign: { x: 540, y: 342 }, stallTap: { x: 540, y: 480, r: 180 }
   },
   4: {
-    name: '忍村总铺', needGold: 2200, needSold: 300,
+    name: '忍村总铺', needGold: 2500, needSold: 200, tableL: [162, 282, 452, 480], tableR: [768, 860, 452, 480],
     bld: [312, 760, 328, 434], shelfX: [382, 430, 478, 526, 574], shelfBaseY: 448, shelfK: 1,
     counter: { x: 678, y: 488, r: 66 }, desk: [622, 460, 735, 514], deskBlockY: 472,
     inner: [330, 748, 440, 534], cut: [330, 328, 414, 116],
@@ -1167,6 +1236,7 @@ function applyShopLevel(lv) {
   BLOCKERS.push({ x: L.desk[0], y: L.deskBlockY, w: L.desk[2] - L.desk[0], h: 24 }); // 柜台桌体
   BLOCKERS.push({ x: bx0, y: roofBot, w: 14, h: 66 });      // 左侧墙柱
   BLOCKERS.push({ x: bx1 - 14, y: roofBot, w: 14, h: 66 }); // 右侧墙柱
+  for (const t of [L.tableL, L.tableR]) if (t) BLOCKERS.push({ x: t[0], y: t[2], w: t[1] - t[0], h: t[3] - t[2] }); // 两侧长桌
   buildCampBg();
 }
 function hitBlock(x, y) {
@@ -1266,8 +1336,8 @@ function tryCraft(id) {
     for (const m in r.cost) if ((S.mats[m] || 0) < r.cost[m]) miss.push(MATNAME[m] + '×' + r.cost[m]);
     toast('材料不够：' + miss.join('、')); SFX.deny(); return;
   }
-  for (const m in r.cost) S.mats[m] -= r.cost[m];
-  st.busy = { id, t: 0, dur: r.time * 1.22 * Math.pow(0.82, S.up.craft) * Math.pow(0.9, talentLv('craftSpd')), hitT: 0.24 };
+  if (Math.random() >= 0.12 * talentLv('saveMat')) for (const m in r.cost) S.mats[m] -= r.cost[m]; // 省料天赋概率不耗材料
+  st.busy = { id, t: 0, dur: r.time * 1.22 * Math.pow(0.82, S.up.craft) * Math.pow(0.9, talentLv('craftSpd')) * (hasTalent('forgeMaster') ? 0.85 : 1), hitT: 0.24 };
   SFX.craft(); save(); refreshRecipe(); refreshHud();
   floatText(540, 88, '锻造中…', '#ffe9a8', 20, 0.7);
 }
@@ -1443,8 +1513,10 @@ function stopChance() {
   const unl = clamp((unlockedRecipes().length / RECIPES.length - 0.2) / 0.8, 0, 1);
   const rareB = shelfPerfectCount() > 0 ? 0.12 : 0; // 极品上架发光，吸引更多顾客进店
   const trafficB = 0.10 * talentLv('traffic'); // 客流天赋：进店意愿提升
+  const signB = 0.04 * talentLv('signBoard'); // 招牌天赋
+  const seasonB = isMarketDay() ? 0.08 * talentLv('season') : 0; // 季节活动：集市日更热闹
   const base = shelfUsed() > 0 ? 0.45 : 0.30; // 货架有货时更容易停下
-  return clamp(base + 0.20 * fill + 0.12 * unl + rareB + trafficB, 0.30, 0.88);
+  return clamp(base + 0.20 * fill + 0.12 * unl + rareB + trafficB + signB + seasonB, 0.30, 0.90);
 }
 function spawnWalker() {
   // 同屏 NPC 顾客上限 5（街上来往+排队+店内+离店全部计入）
@@ -1479,7 +1551,7 @@ function chooseOrder(c) {
   else if (!isUnlocked('merge3') && lvl > 2) lvl = 2;
   const big = Math.random() < 0.12;
   c.type = rec.id; c.lvl = lvl; c.big = big; c.qty = big ? 2 : 1;
-  c.maxPat = (34 + 6 * S.up.pat) * (1 + 0.2 * talentLv('patience')) * (big ? 0.85 : 1);
+  c.maxPat = (34 + 6 * S.up.pat) * (1 + 0.2 * talentLv('patience')) * (1 + 0.10 * talentLv('tea')) * (big ? 0.85 : 1);
   c.patience = c.maxPat;
   c.pay = Math.round(rec.price * Math.pow(2, lvl - 1) * (1 + 0.15 * (S.day - 1)) * c.qty * (big ? 1.2 : 1));
   sayLine(c, pickOne(['想要' + RMAP[rec.id].name, '有' + RMAP[rec.id].name + '吗', '想买' + RMAP[rec.id].name]), true);
@@ -1529,7 +1601,8 @@ function serveCustomer(c) {
     for (const t of take) {
       S.prod[c.type][t.lvl - 1] -= t.n;
       const baseMul = t.lvl === RARE_LV ? 2 * (1 + 0.25 * talentLv('rarePrice')) : Math.pow(2, t.lvl - 1);
-      const unit = Math.round(RMAP[c.type].price * baseMul * (1 + 0.15 * (S.day - 1)) * (c.big ? 1.2 : 1));
+      const marketMul = (1 + 0.04 * talentLv('sellUp')) * (isMarketDay() ? (1 + 0.05 * talentLv('season')) : 1) * ((hasTalent('dailyBonus') && soldToday < 3) ? 1.15 : 1);
+      const unit = Math.round(RMAP[c.type].price * baseMul * (1 + 0.15 * (S.day - 1)) * (c.big ? 1.2 : 1) * marketMul);
       pay += unit * t.n; units += t.n;
       if (t.lvl !== c.lvl) same = false;
       partsTxt.push((t.lvl === RARE_LV ? '极品' : t.lvl + '级') + '×' + t.n);
@@ -1558,7 +1631,7 @@ function serveCustomer(c) {
 }
 function collectCash() {
   if (S.pendingGold <= 0) { if (scene === 'camp') toast('收银台还没有收到金币'); return; }
-  const amt = S.pendingGold; S.pendingGold = 0; S.gold += amt;
+  const amt = Math.round(S.pendingGold * (1 + 0.05 * talentLv('coinString'))); S.pendingGold = 0; S.gold += amt;
   SFX.cash();
   floatText(COIN_PILE.x, COIN_PILE.y - 58, '+' + amt + ' 金', '#ffe066', 26, 1.2);
   const n = Math.min(16, 5 + Math.floor(amt / 18));
@@ -1586,7 +1659,7 @@ function genComm(day) {
     const qty = r.price <= 22 ? 2 + Math.floor(hash01(day * 31 + i, 7) * 3) : 1 + Math.floor(hash01(day * 31 + i, 7) * 2);
     const mat = matPool[Math.floor(hash01(day * 41 + i, 11) * matPool.length) % matPool.length];
     const matN = 2 + Math.floor(hash01(day * 53 + i, 13) * 3);
-    list.push({ id: day * 100 + i, type: r.id, qty, gold: Math.round(r.price * qty * 2), mat, matN, done: false });
+    list.push({ id: day * 100 + i, type: r.id, qty, gold: Math.round(r.price * qty * 1.5 * (1 + 0.10 * talentLv('commReward'))), mat, matN, done: false });
   });
   return { day, list };
 }
@@ -1608,7 +1681,7 @@ function openComm() {
   openModal('comm', '门口委托板 · 第 ' + S.day + ' 天');
   const body = $('modalBody');
   const sub = document.createElement('div'); sub.className = 'msub';
-  sub.textContent = '今日 ' + cm.list.length + ' 个委托，仅当天有效（打烊后刷新）· 交货奖励：金币翻倍 + 材料';
+  sub.textContent = '今日 ' + cm.list.length + ' 个委托，仅当天有效（打烊后刷新）· 交货奖励：金币 ×1.5 + 材料';
   body.appendChild(sub);
   const list = document.createElement('div'); list.className = 'uList';
   cm.list.forEach((o, idx) => {
@@ -1619,7 +1692,7 @@ function openComm() {
     const nm = document.createElement('div'); nm.className = 'uname';
     nm.textContent = (idx + 1) + '. ' + r.name + ' ×' + o.qty + '（货架 ' + have + '）';
     const ds = document.createElement('div'); ds.className = 'udesc';
-    ds.textContent = '奖励：' + o.gold + ' 金（翻倍）+ ' + MATNAME[o.mat] + ' ×' + o.matN;
+    ds.textContent = '奖励：' + o.gold + ' 金（1.5 倍）+ ' + MATNAME[o.mat] + ' ×' + o.matN;
     info.appendChild(nm); info.appendChild(ds);
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'ubuy';
     if (o.done) { btn.textContent = '已完成'; btn.disabled = true; }
@@ -1685,7 +1758,7 @@ function drawCommissionBoard() {
 /* ============================ 天赋树（网状） ============================ */
 let talentView = null;
 function talentCount() { return S.talents.length; }
-function talentTreeState() { const n = talentCount(); return n >= 7 ? 'talentLush' : n >= 3 ? 'talentSprout' : 'talentWithered'; }
+function talentTreeState() { const n = talentCount(); return n >= 11 ? 'talentLush' : n >= 4 ? 'talentSprout' : 'talentWithered'; }
 function talentNeighbors(id) {
   const out = [];
   for (const e of TALENT_EDGES) { if (e[0] === id) out.push(e[1]); else if (e[1] === id) out.push(e[0]); }
@@ -1694,7 +1767,7 @@ function talentNeighbors(id) {
 function talentNodeOpen(id) { return talentNeighbors(id).some(n => n === '' || talentLv(n) > 0); }
 function canBuyNextTalent() {
   if (S.tp <= 0) return false;
-  return TALENTS.some(t => talentLv(t.id) < t.max && talentNodeOpen(t.id));
+  return TALENTS.some(t => talentLv(t.id) < t.max && talentNodeOpen(t.id) && S.tp >= talentCost(t));
 }
 function openTalent() {
   if (scene !== 'camp' || modalKind) return;
@@ -1704,8 +1777,8 @@ function openTalent() {
   renderTalentModal();
 }
 function talentSubText() {
-  const stageTxt = { talentWithered: '干枯（0-2 级）', talentSprout: '发芽（3-6 级）', talentLush: '茂盛（7+ 级）' }[talentTreeState()];
-  return '天赋点 ' + S.tp + ' · 已点亮 ' + talentCount() + ' / ' + TALENT_MAX + ' 级 · 树状态：' + stageTxt + ' · 拖动看全图，滚轮/双指缩放';
+  const stageTxt = { talentWithered: '干枯（0-3 级）', talentSprout: '发芽（4-10 级）', talentLush: '茂盛（11+ 级）' }[talentTreeState()];
+  return '天赋点 ' + S.tp + ' · 已点亮 ' + talentCount() + ' / ' + TALENT_MAX + ' 级 · 树状态：' + stageTxt + ' · 拖动看全图，滚轮/双指缩放（越深越贵）';
 }
 function renderTalentModal() {
   const body = $('modalBody'); body.innerHTML = '';
@@ -1723,10 +1796,10 @@ function renderTalentModal() {
   const info = document.createElement('div'); info.className = 'talentInfo'; info.id = 'talentInfo';
   wrap.appendChild(info);
   body.appendChild(wrap);
-  talentView = { cv, ctx: cv.getContext('2d'), k: 1, px: 0, py: 0, sel: null, w: 880, h: 474 };
-  mkZ('+', () => { talentView.k = Math.min(1.9, talentView.k * 1.18); });
-  mkZ('−', () => { talentView.k = Math.max(0.55, talentView.k / 1.18); });
-  mkZ('⟳', () => { talentView.k = 1; talentView.px = 0; talentView.py = 0; });
+  talentView = { cv, ctx: cv.getContext('2d'), k: 0.6, px: 0, py: 36, sel: null, w: 880, h: 474 };
+  mkZ('+', () => { talentView.k = Math.min(1.7, talentView.k * 1.18); });
+  mkZ('−', () => { talentView.k = Math.max(0.45, talentView.k / 1.18); });
+  mkZ('⟳', () => { talentView.k = 0.6; talentView.px = 0; talentView.py = 36; });
   bindTalentView(cv);
   updateTalentInfo();
   $('modalFoot').innerHTML = '';
@@ -1734,7 +1807,7 @@ function renderTalentModal() {
 }
 function talentClampPan() {
   const tv = talentView; if (!tv) return;
-  const lim = 330;
+  const lim = 720;
   tv.px = Math.max(-lim, Math.min(lim, tv.px));
   tv.py = Math.max(-lim, Math.min(lim, tv.py));
 }
@@ -1776,7 +1849,7 @@ function bindTalentView(cv) {
       moved = true;
       const a = [...pts.values()]; const dist = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
       if (pinch0 > 10) {
-        const nk = Math.max(0.55, Math.min(1.9, k0 * dist / pinch0));
+        const nk = Math.max(0.45, Math.min(1.7, k0 * dist / pinch0));
         const c0 = { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 };
         tv.k = nk; tv.px = (c0.x - tv.w / 2) / tv.k - cx0; tv.py = (c0.y - tv.h / 2) / tv.k - cy0 - 70;
         talentClampPan();
@@ -1798,7 +1871,7 @@ function bindTalentView(cv) {
     e.preventDefault();
     const p = local(e);
     const wx = (p.x - tv.w / 2) / tv.k - tv.px, wy = (p.y - tv.h / 2) / tv.k - tv.py - 70;
-    tv.k = Math.max(0.55, Math.min(1.9, tv.k * (e.deltaY < 0 ? 1.12 : 0.89)));
+    tv.k = Math.max(0.45, Math.min(1.7, tv.k * (e.deltaY < 0 ? 1.12 : 0.89)));
     tv.px = (p.x - tv.w / 2) / tv.k - wx; tv.py = (p.y - tv.h / 2) / tv.k - wy - 70;
     talentClampPan();
   }, { passive: false });
@@ -1813,7 +1886,7 @@ function updateTalentInfo() {
   tx.appendChild(nm); tx.appendChild(ds); el.appendChild(tx);
   if (!id) {
     nm.textContent = '点一个节点查看说明';
-    ds.textContent = '点亮相邻节点才会解锁下一层；点「确认点亮」消耗 1 天赋点';
+    ds.textContent = '点亮相邻节点才会解锁下一层；分支越深越贵（1-4 点）';
     return;
   }
   if (id === '') {
@@ -1822,20 +1895,22 @@ function updateTalentInfo() {
     return;
   }
   const t = TALENTS.find(x => x.id === id), lv = talentLv(id), full = lv >= t.max, open = talentNodeOpen(id);
-  nm.textContent = t.name + (t.max > 1 ? '  Lv.' + lv + '/' + t.max : (lv ? '  已点亮' : ''));
+  const cost = talentCost(t);
+  nm.textContent = t.name + (t.max > 1 ? '  Lv.' + lv + '/' + t.max : (lv ? '  已点亮' : '')) + '  · 需 ' + cost + ' 点';
   ds.textContent = t.desc;
   const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tiBtn';
   if (full) { btn.textContent = '已满级'; btn.disabled = true; }
   else if (!open) { btn.textContent = '未解锁'; btn.disabled = true; }
-  else if (S.tp <= 0) { btn.textContent = '天赋点不足'; btn.disabled = true; }
+  else if (S.tp < cost) { btn.textContent = '天赋点不足（需 ' + cost + ' 点）'; btn.disabled = true; }
   else {
-    btn.textContent = '确认点亮（1 点）';
+    btn.textContent = '确认点亮（' + cost + ' 点）';
     btn.addEventListener('click', () => {
       const cur = talentLv(t.id);
       if (cur >= t.max) return;
       if (!talentNodeOpen(t.id)) return;
-      if (S.tp <= 0) { toast('天赋点不够，去打 Boss 或累计击杀'); SFX.deny(); return; }
-      S.tp--; S.talents.push(t.id);
+      const need = talentCost(t);
+      if (S.tp < need) { toast('天赋点不够（需 ' + need + ' 点），去打 Boss 或累计击杀'); SFX.deny(); return; }
+      S.tp -= need; S.talents.push(t.id);
       SFX.talent(); save(); refreshHud();
       toast('点亮天赋：' + t.name + (t.max > 1 ? ' Lv.' + talentLv(t.id) : ''));
       const sub = document.querySelector('#modalBody .msub'); if (sub) sub.textContent = talentSubText();
@@ -1870,9 +1945,9 @@ function drawTalentTree(t) {
   c.textAlign = 'center'; c.textBaseline = 'middle';
   c.font = '900 15px "PingFang SC","Microsoft YaHei",sans-serif';
   const lab = (txt2, x, y, col) => { const p = pos(x, y); c.fillStyle = col; c.fillText(txt2, p.x, p.y); };
-  lab('战 斗', 0, -292, 'rgba(160,70,45,.8)');
-  lab('经 营', 396, -150, 'rgba(140,90,30,.8)');
-  lab('后 勤', -396, -150, 'rgba(70,100,60,.8)');
+  lab('战 斗', 0, -520, 'rgba(160,70,45,.8)');
+  lab('经 营', 610, -205, 'rgba(140,90,30,.8)');
+  lab('后 勤', -610, -205, 'rgba(70,100,60,.8)');
   const drawNode = (id, name, mark, x, y, lv, max, root) => {
     const p = pos(x, y);
     const lit = root || lv > 0, full = root || lv >= max;
@@ -1896,6 +1971,14 @@ function drawTalentTree(t) {
     c.fillStyle = root ? '#fff3d6' : (lit ? '#4a2408' : '#7d705c');
     c.font = '900 ' + Math.round((root ? 26 : 23) * k) + 'px "PingFang SC","Microsoft YaHei",sans-serif';
     c.fillText(mark, p.x, p.y + 1);
+    if (!root && !full) { // 右上角花费角标
+      const cst = TALENTS.find(x => x.id === id) ? talentCost(TALENTS.find(x => x.id === id)) : 1;
+      const bx = p.x + R * 0.74, by = p.y - R * 0.74;
+      c.beginPath(); c.arc(bx, by, 8.5 * k, 0, TAU);
+      c.fillStyle = cst >= 3 ? '#b5432e' : (cst === 2 ? '#c97a1e' : '#8a6a48'); c.fill();
+      c.font = '900 ' + Math.round(11 * k) + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+      c.fillStyle = '#fff6dc'; c.fillText(String(cst), bx, by + 1);
+    }
     c.font = '800 ' + Math.round(13 * k) + 'px "PingFang SC","Microsoft YaHei",sans-serif';
     c.fillStyle = lit ? '#4a2408' : '#7d705c';
     c.fillText(name, p.x, p.y + R + 14 * k);
@@ -1944,8 +2027,8 @@ function autoForgeLow() {
   const cands = RECIPES.filter(r => r.st === 'forge' && recipeUnlocked(r) && canAffordRecipe(r)).sort((a, b) => a.price - b.price);
   const r = cands[0];
   if (!r) return false;
-  for (const m in r.cost) S.mats[m] -= r.cost[m];
-  st.busy = { id: r.id, t: 0, dur: r.time * 1.22 * Math.pow(0.82, S.up.craft) * Math.pow(0.9, talentLv('craftSpd')), hitT: 0.24 };
+  if (Math.random() >= 0.12 * talentLv('saveMat')) for (const m in r.cost) S.mats[m] -= r.cost[m];
+  st.busy = { id: r.id, t: 0, dur: r.time * 1.22 * Math.pow(0.82, S.up.craft) * Math.pow(0.9, talentLv('craftSpd')) * (hasTalent('forgeMaster') ? 0.85 : 1), hitT: 0.24 };
   SFX.craft(); save(); refreshRecipe(); refreshHud();
   floatText(653, 96, '掌柜锻造：' + r.name, '#ffe9a8', 18, 0.9);
   return true;
@@ -1954,15 +2037,15 @@ function updateHelpers(dt) {
   for (const k in helperAnim) if (helperAnim[k] > 0) helperAnim[k] = Math.max(0, helperAnim[k] - dt);
   if (talentLv('helperApp')) {
     helperT -= dt;
-    if (helperT <= 0) { helperT = 2.4; if (autoShelfOne()) helperAnim.app = 0.5; }
+    if (helperT <= 0) { helperT = 2.4 / (1 + 0.2 * talentLv('helperSpeed')); if (autoShelfOne()) helperAnim.app = 0.5; }
   }
   if (talentLv('helperClerk')) {
     helperT2 -= dt;
-    if (helperT2 <= 0) { helperT2 = 1.8; if (S.pendingGold > 0) { collectCash(); helperAnim.clerk = 0.5; } }
+    if (helperT2 <= 0) { helperT2 = 1.8 / (1 + 0.2 * talentLv('helperSpeed')); if (S.pendingGold > 0) { collectCash(); helperAnim.clerk = 0.5; } }
   }
   if (talentLv('helperMaster') && !S.night) {
     helperT3 -= dt;
-    if (helperT3 <= 0) { helperT3 = 4.5; if (autoForgeLow()) helperAnim.master = 0.5; }
+    if (helperT3 <= 0) { helperT3 = 4.5 / (1 + 0.2 * talentLv('helperSpeed')); if (autoForgeLow()) helperAnim.master = 0.5; }
   }
 }
 function drawHelper(k, t) {
@@ -2057,7 +2140,7 @@ function updateCamp(dt) {
       }
       if (st.busy.t >= st.busy.dur) {
         const id = st.busy.id; st.busy = null;
-        const rare = Math.random() < RARE_CHANCE + 0.05 * talentLv('craftQual');
+        const rare = Math.random() < RARE_CHANCE + 0.05 * talentLv('craftQual') + (hasTalent('forgeMaster') ? 0.05 : 0);
         SFX.craftDone();
         if (rare) {
           addPile(id, RARE_LV);
@@ -2148,7 +2231,7 @@ function updateCamp(dt) {
         } else {
           c.x = sl.x; c.y = sl.y; c.moving = false;
           c.queueT = (c.queueT || 0) + dt;
-          if (c.queueT >= 1.6 && stockPick(c.type, c.lvl, c.qty)) { serveCustomer(c); continue; }
+          if (c.queueT >= 1.6 * Math.pow(0.8, talentLv('fastCustomer')) && stockPick(c.type, c.lvl, c.qty)) { serveCustomer(c); continue; }
           c.patience -= dt;
           if (c.patience <= 0) {
             showEmo(c, ['puff']); SFX.leave();
@@ -2193,7 +2276,7 @@ function updateCamp(dt) {
       } else if (c.state === 'cashwait') {
         c.moving = false;
         c.cashT = (c.cashT || 0) + dt;
-        if (c.cashT >= 1.4 && stockPick(c.type, c.lvl, c.qty)) { serveCustomer(c); continue; }
+        if (c.cashT >= 1.4 * Math.pow(0.8, talentLv('fastCustomer')) && stockPick(c.type, c.lvl, c.qty)) { serveCustomer(c); continue; }
         c.patience -= dt;
         if (c.patience <= 0) {
           showEmo(c, ['puff']); SFX.leave();
@@ -2291,18 +2374,25 @@ function drawFinishedPiles() {
   }
   if (Math.hypot(hero.x - x, hero.y - y) < 92) tag(x, y + 16, '抱起来 / 点上架', '#ffe9b0', 'rgba(28,17,9,.78)', 14);
 }
-function drawShelfStock() {
-  const ents = shelfEntries();
-  const cols = Math.min(ents.length, 8);
-  if (!cols) return;
-  const x0 = SHELF_X[0] - 10, x1 = SHELF_X[SHELF_X.length - 1] + 10;
-  const size = cols >= 8 ? 13 : cols >= 7 ? 14 : cols >= 6 ? 15 : 17;
-  const step = Math.max(6, size * 0.44);
-  const baseY = SHELF_BASE_Y - 8;
+function drawTableFurniture(t) {
+  const x0 = t[0], x1 = t[1], y0 = t[2], y1 = t[3];
+  ctx.fillStyle = '#4a2e16';
+  ctx.fillRect(x0 + 10, y0 + 10, 7, y1 - y0 - 8);
+  ctx.fillRect(x1 - 17, y0 + 10, 7, y1 - y0 - 8);
+  rr(x0, y0, x1 - x0, 13, 3);
+  ctx.fillStyle = '#9a6532'; ctx.fill();
+  ctx.lineWidth = 2.5; ctx.strokeStyle = '#3b2412'; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,226,160,.28)'; ctx.fillRect(x0 + 4, y0 + 2, x1 - x0 - 8, 2.5);
+  ctx.fillStyle = 'rgba(20,12,6,.18)'; ctx.fillRect(x0 + 6, y1 - 3, x1 - x0 - 12, 4);
+}
+function drawStockCols(ents, x0, x1, baseY, colOf) {
+  if (!ents.length) return;
+  const cols = ents.length;
+  const size = cols >= 10 ? 10 : cols >= 8 ? 11 : cols >= 6 ? 13 : cols >= 4 ? 15 : 17;
+  const step = Math.max(5, size * 0.44);
   const xs = [];
   for (let i = 0; i < cols; i++) xs.push(cols === 1 ? (x0 + x1) / 2 : x0 + i * (x1 - x0) / (cols - 1));
-  const colOf = {};
-  ents.slice(0, cols).forEach((e, i) => {
+  ents.forEach((e, i) => {
     const cx = xs[i];
     const layers = Math.min(8, Math.max(1, e.n));
     const b = bounceT[e.type] || 0;
@@ -2327,33 +2417,38 @@ function drawShelfStock() {
       ctx.beginPath(); ctx.arc(gx, gy, 2.2, 0, TAU); ctx.fillStyle = '#fff6c0'; ctx.fill();
     }
     txt('×' + e.n, cx, baseY + 9, 10, '#ffe9b0', 'center', 'rgba(28,17,9,.82)');
-    colOf[e.type + ':' + e.lvl] = i;
+    colOf[e.type + ':' + e.lvl] = { x: cx, y: baseY - 26 };
   });
+}
+function drawShelfStock() {
+  const L = CUR_LV;
+  if (L.tableL) drawTableFurniture(L.tableL);
+  if (L.tableR) drawTableFurniture(L.tableR);
+  const ents = shelfEntries();
+  const lv = S.shopLv || 1;
+  const shelfMax = 8 + (lv - 1) * 2; // 货架列数随等级增加：8/10/12/14
+  const shelfEnts = ents.slice(0, shelfMax);
+  const tableEnts = ents.slice(shelfMax, shelfMax + 24); // 其余摆到两侧长桌（每桌最多 12 列）
+  const colOf = {};
+  const x0 = SHELF_X[0] - 10, x1 = SHELF_X[SHELF_X.length - 1] + 10;
+  if (shelfEnts.length) drawStockCols(shelfEnts, x0, x1, SHELF_BASE_Y - 8, colOf);
+  if (tableEnts.length) {
+    const half = Math.ceil(tableEnts.length / 2);
+    if (L.tableL) drawStockCols(tableEnts.slice(0, half), L.tableL[0] + 10, L.tableL[1] - 10, L.tableL[2] + 2, colOf);
+    if (L.tableR) drawStockCols(tableEnts.slice(half), L.tableR[0] + 10, L.tableR[1] - 10, L.tableR[2] + 2, colOf);
+  }
   for (const s of shelfFx) {
     const r = 12 + s.t * 70;
     ctx.save(); ctx.globalAlpha = Math.max(0, 1 - s.t / 0.75);
     ctx.strokeStyle = s.rare ? '#ffd24d' : '#ffe066'; ctx.lineWidth = s.rare ? 5 : 4;
-    const ci = colOf[s.type + ':' + s.lvl] !== undefined ? colOf[s.type + ':' + s.lvl] : 0;
-    const fx2 = xs[Math.min(ci, xs.length - 1)];
-    ctx.beginPath(); ctx.arc(fx2, SHELF_BASE_Y - 30, r, 0, TAU); ctx.stroke();
-    if (s.rare) { ctx.globalAlpha *= 0.6; ctx.strokeStyle = '#fff6c0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(fx2, SHELF_BASE_Y - 30, r * 0.62, 0, TAU); ctx.stroke(); }
+    const c0 = colOf[s.type + ':' + s.lvl] || { x: x0, y: SHELF_BASE_Y - 30 };
+    ctx.beginPath(); ctx.arc(c0.x, c0.y, r, 0, TAU); ctx.stroke();
+    if (s.rare) { ctx.globalAlpha *= 0.6; ctx.strokeStyle = '#fff6c0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(c0.x, c0.y, r * 0.62, 0, TAU); ctx.stroke(); }
     ctx.restore();
   }
 }
 function drawSign() {
-  const x = CUR_LV.sign.x, y = CUR_LV.sign.y;
-  const ang = shopOpen ? Math.sin(time * 2.3) * 0.04 : 0;
-  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(0.86, 0.86);
-  ctx.strokeStyle = '#3b2412'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(-34, -20); ctx.lineTo(-28, -34); ctx.moveTo(34, -20); ctx.lineTo(28, -34); ctx.stroke();
-  rr(-48, -20, 96, 38, 9);
-  ctx.fillStyle = shopOpen ? '#ffd95e' : '#8a6a48'; ctx.fill();
-  ctx.lineWidth = 4; ctx.strokeStyle = '#3b2412'; ctx.stroke();
-  if (shopOpen) {
-    ctx.globalAlpha = 0.3 + 0.18 * Math.sin(time * 5); ctx.fillStyle = '#fff6c0'; rr(-42, -15, 84, 28, 6); ctx.fill(); ctx.globalAlpha = 1;
-  }
-  txt(shopOpen ? '营业中' : '休息中', 0, 0, 21, shopOpen ? '#3b2412' : '#f3e3c8', 'center', null);
-  ctx.restore();
+  // 屋顶招牌不再写「营业中 / 休息中」，状态看右下角木牌按钮
 }
 function drawCoinPile(x, y, n, size) {
   const rows = [6, 5, 4, 3, 2, 1];
@@ -2603,16 +2698,7 @@ function heroInShop() {
   return hero.x >= r[0] && hero.x <= r[1] && hero.y >= r[2] && hero.y <= r[3];
 }
 function drawShopCutaway() {
-  // 主角在店内时，屋顶区域做轻微半透明木色遮罩（无边框、无白色调试框）
-  if (!heroInShop()) return;
-  const c = CUR_LV.cut;
-  ctx.save();
-  ctx.beginPath(); ctx.rect(c[0], c[1], c[2], c[3]); ctx.clip();
-  ctx.fillStyle = 'rgba(78,50,28,0.22)';
-  ctx.fillRect(c[0], c[1], c[2], c[3]);
-  ctx.fillStyle = 'rgba(255,224,160,0.07)';
-  for (let x = c[0] + 12; x < c[0] + c[2]; x += 28) ctx.fillRect(x, c[1], 2, c[3]);
-  ctx.restore();
+  // 走进店铺不再显示任何虚拟方框 / 遮罩
 }
 function forgeStrike() {
   SFX.hammer();
@@ -2716,34 +2802,34 @@ function drawCamp() {
 const FLOORS = [
   { id: 1, name: '浅洞', desc: '掉落：铁片（小兵 / 老鼠 / 史莱姆）', hpMul: 1.0, dmgMul: 1.0, spdMul: 1.0,
     pool: ['grunt', 'mouse', 'slime'], drops: [['iron', 1.0]], normalCap: 22,
-    boss: { name: '食人花王', skill: 'dash', key: 'boss-charger', tk: 'f1', tint: '#ff8a6a', h: 115, hp: 680, dmg: 12, r: 28, colors: ['#ff8a6a', '#9ad06a', '#5a8a3a', '#ffe9a0'] }, bossLoot: { iron: 10 } },
+    boss: { name: '食人花王', skill: 'dash', key: 'boss-charger', tk: 'f1', tint: '#ff8a6a', h: 115, hp: 680, dmg: 12, r: 28, colors: ['#ff8a6a', '#9ad06a', '#5a8a3a', '#ffe9a0'] }, bossLoot: { iron: 8 } },
   { id: 2, name: '深洞', desc: '掉落：兽骨（老鼠 / 史莱姆 / 红蛛）', hpMul: 1.36, dmgMul: 1.22, spdMul: 1.02,
     pool: ['mouse', 'slime', 'rusher'], drops: [['bone', 1.0]], normalCap: 22,
-    boss: { name: '独眼蛛后', skill: 'summon', key: 'boss-orb', tk: 'f2', tint: '#8fd0ff', h: 115, hp: 1020, dmg: 14, r: 29, colors: ['#8fd0ff', '#cfe6ff', '#3a6a9a', '#ffffff'] }, bossLoot: { bone: 10 } },
+    boss: { name: '独眼蛛后', skill: 'summon', key: 'boss-orb', tk: 'f2', tint: '#8fd0ff', h: 115, hp: 1020, dmg: 14, r: 29, colors: ['#8fd0ff', '#cfe6ff', '#3a6a9a', '#ffffff'] }, bossLoot: { bone: 8 } },
   { id: 3, name: '蓝晶洞', desc: '掉落：蓝水晶（小兵 / 红蛛 / 咒罐）', hpMul: 1.72, dmgMul: 1.44, spdMul: 1.04,
     pool: ['grunt', 'rusher', 'caster'], drops: [['blueCrystal', 1.0]], normalCap: 22,
-    boss: { name: '毒沼蛤王', skill: 'poison', key: 'boss', tk: 'f3', tint: '#9ae06a', h: 115, hp: 1360, dmg: 16, r: 30, colors: ['#9ae06a', '#3fa84a', '#d6ff9a', '#2a5a32'] }, bossLoot: { blueCrystal: 10 } },
+    boss: { name: '毒沼蛤王', skill: 'poison', key: 'boss', tk: 'f3', tint: '#9ae06a', h: 115, hp: 1360, dmg: 16, r: 30, colors: ['#9ae06a', '#3fa84a', '#d6ff9a', '#2a5a32'] }, bossLoot: { blueCrystal: 8 } },
   { id: 4, name: '铁匠洞', desc: '掉落：精铁（红蛛 / 青蟹 / 石魔）', hpMul: 2.08, dmgMul: 1.66, spdMul: 1.06,
     pool: ['rusher', 'sprinter', 'brute'], drops: [['fineIron', 1.0]], normalCap: 22,
-    boss: { name: '千机弩兽', skill: 'barrage', key: 'boss-orb', tk: 'f4', tint: '#ffd24d', h: 115, hp: 1700, dmg: 19, r: 31, colors: ['#ffd24d', '#ff9a3a', '#8a5a1a', '#fff2b0'] }, bossLoot: { fineIron: 10 } },
+    boss: { name: '千机弩兽', skill: 'barrage', key: 'boss-orb', tk: 'f4', tint: '#ffd24d', h: 115, hp: 1700, dmg: 19, r: 31, colors: ['#ffd24d', '#ff9a3a', '#8a5a1a', '#fff2b0'] }, bossLoot: { fineIron: 8 } },
   { id: 5, name: '火岩洞', desc: '掉落：火焰石（咒罐 / 青蟹 / 赤眼）', hpMul: 2.44, dmgMul: 1.88, spdMul: 1.08,
     pool: ['caster', 'sprinter', 'elite'], drops: [['fireStone', 1.0]], normalCap: 22,
-    boss: { name: '冰霜雪女', skill: 'freeze', key: 'boss', tk: 'f5', tint: '#c8f0ff', h: 115, hp: 2040, dmg: 21, r: 32, colors: ['#c8f0ff', '#8ad8ff', '#4a8ac8', '#ffffff'] }, bossLoot: { fireStone: 10 } },
+    boss: { name: '冰霜雪女', skill: 'freeze', key: 'boss', tk: 'f5', tint: '#c8f0ff', h: 115, hp: 2040, dmg: 21, r: 32, colors: ['#c8f0ff', '#8ad8ff', '#4a8ac8', '#ffffff'] }, bossLoot: { fireStone: 8 } },
   { id: 6, name: '寒冰洞', desc: '掉落：寒冰石（小兵 / 咒罐 / 赤眼）', hpMul: 2.80, dmgMul: 2.10, spdMul: 1.10,
     pool: ['grunt', 'caster', 'elite'], drops: [['iceStone', 1.0]], normalCap: 22,
-    boss: { name: '雷角兽', skill: 'chain', key: 'boss-charger', tk: 'f6', tint: '#ffe066', h: 115, hp: 2380, dmg: 23, r: 33, colors: ['#ffe066', '#fff6c8', '#8a6a1a', '#ffb347'] }, bossLoot: { iceStone: 10 } },
+    boss: { name: '雷角兽', skill: 'chain', key: 'boss-charger', tk: 'f6', tint: '#ffe066', h: 115, hp: 2380, dmg: 23, r: 33, colors: ['#ffe066', '#fff6c8', '#8a6a1a', '#ffb347'] }, bossLoot: { iceStone: 8 } },
   { id: 7, name: '雷穴', desc: '掉落：雷电石（青蟹 / 红蛛 / 赤眼）', hpMul: 3.16, dmgMul: 2.32, spdMul: 1.12,
     pool: ['sprinter', 'rusher', 'elite'], drops: [['thunderStone', 1.0]], normalCap: 22,
-    boss: { name: '影分身忍者', skill: 'clone', key: 'boss', tk: 'f7', tint: '#a07aff', h: 115, hp: 2720, dmg: 25, r: 34, colors: ['#a07aff', '#5a3a9a', '#d6b8ff', '#2a1a4a'] }, bossLoot: { thunderStone: 10 } },
+    boss: { name: '影分身忍者', skill: 'clone', key: 'boss', tk: 'f7', tint: '#a07aff', h: 115, hp: 2720, dmg: 25, r: 34, colors: ['#a07aff', '#5a3a9a', '#d6b8ff', '#2a1a4a'] }, bossLoot: { thunderStone: 8 } },
   { id: 8, name: '暗影洞', desc: '掉落：暗影石（老鼠 / 咒罐 / 石魔）', hpMul: 3.52, dmgMul: 2.54, spdMul: 1.14,
     pool: ['mouse', 'caster', 'brute'], drops: [['shadowStone', 1.0]], normalCap: 22,
-    boss: { name: '炎墙鬼', skill: 'wall', key: 'boss-charger', tk: 'f8', tint: '#ff7a3a', h: 115, hp: 3060, dmg: 27, r: 35, colors: ['#ff7a3a', '#ffd24d', '#b0301a', '#fff0a0'] }, bossLoot: { shadowStone: 10 } },
+    boss: { name: '炎墙鬼', skill: 'wall', key: 'boss-charger', tk: 'f8', tint: '#ff7a3a', h: 115, hp: 3060, dmg: 27, r: 35, colors: ['#ff7a3a', '#ffd24d', '#b0301a', '#fff0a0'] }, bossLoot: { shadowStone: 8 } },
   { id: 9, name: '龙骨洞', desc: '掉落：龙骨（石魔 / 赤眼 / 青蟹）', hpMul: 3.88, dmgMul: 2.76, spdMul: 1.16,
     pool: ['brute', 'elite', 'sprinter'], drops: [['dragonBone', 1.0]], normalCap: 22,
-    boss: { name: '血蝠王', skill: 'leech', key: 'boss-orb', tk: 'f9', tint: '#ff5a7a', h: 115, hp: 3400, dmg: 30, r: 36, colors: ['#ff5a7a', '#8a1a3a', '#ffb0c0', '#ffe0e8'] }, bossLoot: { dragonBone: 10 } },
+    boss: { name: '血蝠王', skill: 'leech', key: 'boss-orb', tk: 'f9', tint: '#ff5a7a', h: 115, hp: 3400, dmg: 30, r: 36, colors: ['#ff5a7a', '#8a1a3a', '#ffb0c0', '#ffe0e8'] }, bossLoot: { dragonBone: 8 } },
   { id: 10, name: '星辰洞', desc: '掉落：星辰石（赤眼 / 石魔 / 咒罐）', hpMul: 4.24, dmgMul: 2.98, spdMul: 1.18,
     pool: ['elite', 'brute', 'caster'], drops: [['starStone', 1.0]], normalCap: 22,
-    boss: { name: '星辰魔君', skill: 'ult', key: 'boss', tk: 'f10', tint: '#d0a0ff', h: 115, hp: 3740, dmg: 32, r: 38, colors: ['#d0a0ff', '#6ac8ff', '#fff2b0', '#3a2a7a'] }, bossLoot: { starStone: 10 } }
+    boss: { name: '星辰魔君', skill: 'ult', key: 'boss', tk: 'f10', tint: '#d0a0ff', h: 115, hp: 3740, dmg: 32, r: 38, colors: ['#d0a0ff', '#6ac8ff', '#fff2b0', '#3a2a7a'] }, bossLoot: { starStone: 8 } }
 ];
 // 小怪：sheet=Ninja Adventure 行走图（4 方向×4 帧），mon=单图（可爱史莱姆），mh=显示高度（主角 96px 的 58%-81%）
 const EK = {
@@ -2911,15 +2997,21 @@ function startCave(floor) {
   cave.kills = 0; cave.atkCd = 0; cave.shake = 0; cave.hurtFlash = 0; cave.banner = ''; cave.bannerT = 0; cave.bannerKind = ''; cave.boss = null;
   cave.cracks = []; cave.coinRain = []; cave.bossIntroT = 0;
   cave.poisons = []; cave.walls = []; cave.chains = []; cave.clones = []; cave.leech = null;
-  runReset(); refreshAugHud();
-  const maxhp = 100;
+  runReset();
+  run.dmg *= 1 + 0.08 * talentLv('atk');
+  run.rate *= 1 + 0.06 * talentLv('rate');
+  run.crit += 0.04 * talentLv('crit');
+  run.spd += 0.05 * talentLv('move');
+  refreshAugHud();
+  const maxhp = 100 + 15 * talentLv('hp');
   Object.assign(cave.player, { x: 512, y: 500, hp: maxhp, maxhp, r: 9, facing: 'down', moving: false, wasMoving: false, walkIdx: 0, walkDist: 0, walkFrame: 0, faceCand: '', faceHold: 0, inv: 0, hurtT: 0, frozen: 0 });
   joy.active = false; joy.dx = 0; joy.dy = 0;
   cave._lx = cave.player.x; cave._ly = cave.player.y;
-  if (hasTalent('fight1')) { // 天赋「山洞老手」：进洞自带 1 次随机强化
+  const startAugN = (hasTalent('fight1') ? 1 : 0) + talentLv('multi'); // 山洞老手 + 连击：进洞自带随机强化
+  for (let i = 0; i < startAugN; i++) {
     const a = pickOne(AUGS);
     applyAug(a);
-    floatText(512, 320, '山洞老手：' + a.name, '#ffe066', 22, 1.6);
+    floatText(512, 320 - i * 26, '山洞老手：' + a.name, '#ffe066', 22, 1.6);
   }
   if (!caveBgs[floor]) buildCaveBg(floor);
   SFX.wave();
@@ -3006,6 +3098,7 @@ function rollDrop() {
 function killEnemy(e) {
   if (e.dead) return;
   e.dead = true; cave.kills++; S.kills++;
+  if (talentLv('leech')) { const pl = cave.player; pl.hp = Math.min(pl.maxhp, pl.hp + talentLv('leech')); }
   SFX.kill();
   // 死亡像素粒子：怪物配色方块碎块 + 白色闪粒 + 小尘团
   const mh = e.mh || 60, cols = (e.cols || ['#ff6a5a', '#ffb0a0', '#ffe066', '#fff2d0']);
@@ -3016,9 +3109,9 @@ function killEnemy(e) {
   const addDrop = (type, kind) => {
     cave.drops.push({ kind: kind || 'mat', type, x: e.x + rnd(-10, 10), y: e.y - 12 + rnd(-8, 8), z: 12, age: 0, vx: rnd(-70, 70), vy: rnd(-70, 70), vz: rnd(120, 200), landed: false, mag: false, dead: false, seed: rnd(0, 6) });
   };
-  // 材料：约 74% 掉 1 个、其中约三成掉 2 个；单趟普通掉落上限 18 个
+  // 材料：约 80% 掉 1 个、其中约四成掉 2 个；单趟普通掉落上限 18 个（采集术天赋略升）
   if ((cave.normalDrops || 0) < capN) {
-    const roll = Math.random();
+    const roll = Math.random() / (1 + 0.08 * talentLv('gather'));
     const n = roll < 0.5 ? 2 : (roll < 0.9 ? 1 : 0);
     const can = Math.min(n, capN - (cave.normalDrops || 0));
     for (let i = 0; i < can; i++) { cave.normalDrops = (cave.normalDrops || 0) + 1; addDrop(rollDrop()); }
@@ -3254,7 +3347,7 @@ function endCave(reason) {
   const kept = {};
   for (const m of MATS) {
     const n = cave.loot[m.k] || 0;
-    const add = Math.floor(n * (reason === 'clear' ? 1 : 0.5) * (1 + (hasTalent('fight3') ? 0.2 : 0))); // 天赋「满载而归」材料 +20%
+    const add = Math.floor(n * (reason === 'clear' ? 1 : 0.5) * (1 + (hasTalent('fight3') ? 0.2 : 0)) * (1 + 0.05 * talentLv('warehouse'))); // 满载而归 +20% · 仓库扩容 +5%/级
     kept[m.k] = add;
     if (add > 0) S.mats[m.k] = (S.mats[m.k] || 0) + add;
   }
@@ -3330,7 +3423,7 @@ function openChest(x, y) {
     burst(x, y - 14, ['#ffe066', '#fff2b0', '#ffd24d'], 14);
   } else {
     const t = rollDrop();
-    const n = 6 + Math.floor(Math.random() * 3);
+    const n = Math.round((5 + Math.floor(Math.random() * 3)) * (1 + 0.15 * talentLv('luck')));
     cave.loot[t] = (cave.loot[t] || 0) + n;
     floatText(x, y - 26, '宝箱：' + MATNAME[t] + ' ×' + n, '#c8ffb4', 23, 1.4);
     burst(x, y - 14, ['#c8ffb4', '#8cff9a', '#fff2b0'], 12);
@@ -3448,10 +3541,10 @@ function updateCave(dt) {
       const b = c.boss; const bh = b.h || 270;
       if (Math.hypot(b.x - s.x, (b.y - bh * 0.42) - s.y) < b.r + 46 + s.r) {
         s.dead = true;
-        b.hp -= s.dmg; b.flash = 0.16;
+        b.hp -= Math.round(s.dmg * (1 + 0.10 * talentLv('bossDmg'))); b.flash = 0.16;
         pxBurst(s.x, s.y, ['#ffffff', '#fff2b0'].concat(b.colors || []), 6, { smin: 40, smax: 180, g: 220, sizeMin: 3, sizeMax: 6, lifeMin: 0.22, lifeMax: 0.5 });
         if (s.crit) { addCaveFx('fx-thunder', b.x + rnd(-20, 20), b.y - bh * 0.55, 0.3, 96); SFX.thunder(); }
-        if (run.boom > 0) { addCaveFx('fx-explosion', b.x, b.y - bh * 0.42, 0.4, (62 + 10 * run.boom) * 1.7); SFX.explode(); }
+        if (run.boom > 0) { addCaveFx('fx-explosion', b.x, b.y - bh * 0.42, 0.4, (62 + 10 * run.boom) * 1.7 * (1 + 0.12 * talentLv('area'))); SFX.explode(); }
         SFX.hit();
         floatText(b.x + rnd(-30, 30), b.y - bh * 0.52 + rnd(-16, 16), (s.crit ? '暴击 ' : '') + s.dmg, s.crit ? '#ffd24d' : '#fff2a0', s.crit ? 25 : 21, 0.65);
         if (b.hp <= 0) killBoss(b);
@@ -3487,7 +3580,7 @@ function updateCave(dt) {
           if (Math.random() < 0.5) SFX.ice();
         }
         if (run.boom > 0) {
-          const br = 62 + 10 * run.boom;
+          const br = (62 + 10 * run.boom) * (1 + 0.12 * talentLv('area'));
           addCaveFx('fx-explosion', e.x, e.y - e.mh * 0.42, 0.4, br * 1.7);
           pxBurst(e.x, e.y - e.mh * 0.42, ['#ffd24d', '#ff8a2a', '#ff4a2a', '#fff0a0'], 12, { smin: 80, smax: 300, g: 160, sizeMin: 4, sizeMax: 9, lifeMin: 0.25, lifeMax: 0.5, spread: br * 0.3 });
           SFX.explode();
@@ -4086,7 +4179,10 @@ function refreshHud() {
   $('goldTxt').textContent = S.gold;
   $('shelfTxt').textContent = shelfUsed() + '/' + shelfCap();
   const tt = $('talentTxt'); if (tt) tt.textContent = S.tp;
-  const slv = $('shopLvTxt'); if (slv) slv.textContent = 'Lv.' + (S.shopLv || 1);
+  const upReady = shopUpgradeReady();
+  const slv = $('shopLvTxt'); if (slv) slv.textContent = 'Lv.' + (S.shopLv || 1) + (upReady ? ' ↑' : '');
+  const hms = $('hmShop'); if (hms) hms.classList.toggle('ready', upReady);
+  const sb2 = $('stallBtn'); if (sb2) { sb2.textContent = shopOpen ? '打烊' : S.night ? '睡觉' : '开业'; sb2.classList.toggle('open', shopOpen); sb2.classList.toggle('night', !shopOpen && S.night); }
   const wt = $('whTxt'); if (wt) wt.textContent = whTotal();
   const ct = $('caveTxt'); if (ct) ct.textContent = caveRunsUsed() + '/' + caveLimit();
   const hk = hero.carry.length ? 'carry' : shopOpen ? 'open' : S.night ? 'night' : 'day';
@@ -4383,8 +4479,62 @@ function showSummary(reason) {
   $('modalFoot').appendChild(btn);
 }
 
+function shopUpgradeReady() {
+  const lv = S.shopLv || 1;
+  if (lv >= 4) return false;
+  const nx = SHOP_LV_DEFS[lv + 1];
+  return S.gold >= nx.needGold && S.sold >= nx.needSold;
+}
+function openShopUpgrade() {
+  if (scene !== 'camp' || modalKind) return;
+  closeRecipe();
+  openModal('shopup', '店铺升级');
+  renderShopUpgradeModal();
+}
+function renderShopUpgradeModal() {
+  const body = $('modalBody'); body.innerHTML = '';
+  const lv = S.shopLv || 1;
+  const cur = SHOP_LV_DEFS[lv];
+  const sub = document.createElement('div'); sub.className = 'msub';
+  sub.textContent = '当前 Lv.' + lv + '「' + cur.name + '」 · 累计卖出 ' + S.sold + ' 件 · 金币 ' + S.gold + ' · 货架容量 ' + shelfCap() + ' 格';
+  body.appendChild(sub);
+  if (lv >= 4) {
+    const ok = document.createElement('div'); ok.className = 'shopCond ok';
+    ok.textContent = '店铺已是最高级「忍村总铺」';
+    body.appendChild(ok);
+  } else {
+    const nx = SHOP_LV_DEFS[lv + 1];
+    const row = (label, now, need) => {
+      const d = document.createElement('div'); d.className = 'shopCond' + (now >= need ? ' ok' : '');
+      d.innerHTML = '<span>' + label + '</span><b>' + Math.min(now, need) + ' / ' + need + (now >= need ? '  ✓' : '') + '</b>';
+      body.appendChild(d);
+    };
+    row('累计卖出', S.sold, nx.needSold);
+    row('金币', S.gold, nx.needGold);
+    const info = document.createElement('div'); info.className = 'msub';
+    info.textContent = '升级到 Lv.' + (lv + 1) + '「' + nx.name + '」：换整张新店铺地图 + 金光纸屑欢呼，货架容量 ' + [0, 12, 18, 24, 36][lv] + ' → ' + [0, 12, 18, 24, 36][lv + 1];
+    body.appendChild(info);
+  }
+  const foot = $('modalFoot'); foot.innerHTML = '';
+  if (lv < 4) {
+    const nx = SHOP_LV_DEFS[lv + 1];
+    const ok = S.gold >= nx.needGold && S.sold >= nx.needSold;
+    const btn = bigBtn(ok ? '升级（扣 ' + nx.needGold + ' 金）' : '条件未达标', () => {
+      const cur2 = S.shopLv || 1;
+      if (cur2 >= 4) return;
+      const tgt = SHOP_LV_DEFS[cur2 + 1];
+      if (S.gold < tgt.needGold) { toast('金币不够（还差 ' + (tgt.needGold - S.gold) + ' 金）'); SFX.deny(); return; }
+      if (S.sold < tgt.needSold) { toast('累计销量不够（还差 ' + (tgt.needSold - S.sold) + ' 件）'); SFX.deny(); return; }
+      S.gold -= tgt.needGold; save(); refreshHud(); closeModal();
+      startShopUpgradeFx(cur2, cur2 + 1);
+    });
+    if (!ok) btn.disabled = true; else btn.classList.add('ready');
+    foot.appendChild(btn);
+  }
+  foot.appendChild(bigBtn('关闭', closeModal, 'ghost'));
+}
 let upRows = [];
-function upCost(u) { return Math.round(u.base * Math.pow(u.inc, S.up[u.id]) / 5) * 5; }
+function upCost(u) { const disc = Math.max(0.75, 1 - 0.05 * talentLv('shopDiscount')); return Math.max(5, Math.round(u.base * Math.pow(u.inc, S.up[u.id]) * disc / 5) * 5); }
 function upDesc(u) {
   const l = S.up[u.id];
   if (u.id === 'dmg') return '手里剑伤害 ' + (12 + 5 * l) + (l < u.max ? ' → ' + (12 + 5 * (l + 1)) : '（已满级）');
@@ -4413,9 +4563,11 @@ function buildUpgradeModal() {
   } else {
     const nx = SHOP_LV_DEFS[lv + 1];
     lnm.textContent = '升级店铺 Lv.' + lv + ' → Lv.' + (lv + 1) + ' · ' + nx.name;
-    lds.textContent = '需要 ' + nx.needGold + ' 金 + 累计销量 ' + nx.needSold + '（当前 ' + S.gold + ' 金 / 销量 ' + S.sold + '）· 2 秒后换成新店铺地图';
-    lbtn.textContent = '升级';
-    lbtn.disabled = !(S.gold >= nx.needGold && S.sold >= nx.needSold);
+    lds.textContent = '需要 累计卖出 ' + nx.needSold + ' 件 + ' + nx.needGold + ' 金（当前 销量 ' + S.sold + ' / 金币 ' + S.gold + '）· 升级后换新店铺地图';
+    const canUp = S.gold >= nx.needGold && S.sold >= nx.needSold;
+    lbtn.textContent = canUp ? '升级' : '未达标';
+    lbtn.disabled = !canUp;
+    if (canUp) lbtn.classList.add('ready');
     lbtn.addEventListener('click', () => {
       const cur = S.shopLv || 1;
       if (cur >= 4) return;
@@ -4466,8 +4618,11 @@ function buildUpgradeModal() {
 }
 function sleepNextDay(msg) {
   S.day++; S.night = false; earnToday = 0; soldToday = 0; light.target = 0;
+  const vlg = talentLv('village');
+  let vtxt = '';
+  if (vlg) { const mk = Math.random() < 0.5 ? 'iron' : 'bone'; S.mats[mk] = (S.mats[mk] || 0) + vlg; vtxt = ' · 村民送来' + MATNAME[mk] + '×' + vlg; }
   save(); closeModal(); refreshHud(); checkUnlocks();
-  toast(msg || ('第 ' + S.day + ' 天开始了：白天备货营业，晚上打烊后再进山洞'));
+  toast((msg || ('第 ' + S.day + ' 天开始了：白天备货营业，晚上打烊后再进山洞')) + vtxt);
 }
 function refreshUpgradeRows() {
   const sub = $('modalBody').querySelector('.msub');
@@ -4568,7 +4723,7 @@ function endDay() {
   closeRecipe();
   const wasOpen = shopOpen;
   if (S.pendingGold > 0) {
-    const amt = S.pendingGold; S.gold += amt; S.pendingGold = 0;
+    const amt = Math.round(S.pendingGold * (1 + 0.05 * talentLv('coinString'))); S.gold += amt; S.pendingGold = 0;
     floatText(COUNTER.x, COUNTER.y - 84, '自动收银 +' + amt + ' 金', '#ffe066', 24, 1.2);
     SFX.cash();
   }
@@ -4588,12 +4743,13 @@ function openHelp() {
   const body = $('modalBody');
   const lines = [
     '1. 按住屏幕拖动在营地走路。打怪捡回的材料直接进仓库，点右上角 ☰ 菜单里的「仓库」看数量；走到后院锻造炉按「锻造」，从仓库扣材料打装备，成品放进铁砧左边的成品箱。点成品箱或屏幕上方「货架」按钮打开上架台：上面是货架格子，下面是成品箱；点成品箱里的装备卡片整叠上架，点货架上的卡片整叠收回，同种同档堆叠占 1 格，货架格数随店铺等级扩容 12 / 18 / 24 / 36 格。也可以走近成品箱抱起（最多 10 件），走到店铺后墙外侧的后路自动上架。',
-    '2. 走进店铺（左端侧门可进）站到柜台后，点「开业」。街上一直有忍者来往，开业后路过的客人有概率停下：一部分走到柜台前排队，一部分进店在货架前逛一逛（头顶冒♪或？），看中后到收银台前等交货，最多同时 3 人在店内。头顶显示想要的武器和耐心条。站在柜台后或收银台附近点顾客交货，钱会飞到店内右边的收银台；走近收银台点「收钱」入账，或者去小屋打烊自动收。',
-    '3. 走近右边小屋点「打烊」结束营业，进入夜晚：打烊弹窗里可以用「金币 + 累计销量」升级店铺 1-4 级（升级后换整张新地图，金光粒子、彩带、欢呼音效），也可以升级能力。夜晚才能进山洞，出洞后会自动睡觉进入下一天；不想进洞就点「直接睡觉」。解锁不按天数：按累计销量 + 通关层数，节奏更快。',
-    '3.5 店铺门口左侧有委托板：每天 3 个委托，要指定武器数量，交货奖励金币翻倍 + 材料，只限当天（打烊后刷新）；点委托板或走近按「委托」查看。',
+    '2. 点右下角木牌「开业」开始营业（再点变「打烊」）。开业前街上只有路人走过，开业后每 4-7 秒来一个路人，货架有货时至少三成停下：一部分到柜台前排队，一部分进店在货架前逛，看中后自动成交（也可点顾客立即交货），钱飞到收银台；走近收银台点「收钱」入账，或者打烊自动收。',
+    '3. 点右下角木牌「打烊」结束营业进入夜晚，弹窗里可以升级能力（花费已收紧，要攒钱）。店铺升级在右上角 ☰ 菜单「店铺」里：1→2 需累计卖出 30 件 + 300 金，2→3 需 90 件 + 900 金，3→4 需 200 件 + 2500 金；达标会发光，点升级扣金币换整张新地图（金光纸屑欢呼 2 秒），货架容量 12/18/24/36。',
+    '3.5 店铺门口左侧有委托板：每天 3 个委托（只出已解锁装备、不重复），要指定武器数量，交货奖励金币 ×1.5 + 材料，只限当天（打烊后刷新）；点委托板或走近按「委托」查看。',
     '4. 走近左上山洞选层进洞（白天晚上都能进，营业中要先打烊）：每天可进 2 次，随天数或店铺等级提升到 3-5 次；共 10 层，每层 5 波，第 5 波是 Boss；前期先开 1-5 层，通关第 5 层后自动开放 6-7 层，通关第 7 层后自动开放 8-10 层。每层掉对应材料：1 铁片 / 2 兽骨 / 3 蓝水晶 / 4 精铁 / 5 火焰石 / 6 寒冰石 / 7 雷电石 / 8 暗影石 / 9 龙骨 / 10 星辰石，依次解锁更贵的 10 种装备。简化肉鸽玩法：按住屏幕 360 度拖动走位，自动攻击最近的怪；每清完一波三选一挑流派强化（攻击 / 攻速 / 多发 / 爆炸 / 回血 / 移速 / 暴击 / 冰霜），只在本趟有效。打怪掉的材料自动飞向你，偶尔掉爱心回血，精英和 Boss 掉宝箱；10 个 Boss 技能各不相同（冲刺 / 召唤 / 毒圈 / 弹幕 / 冰冻 / 雷电链 / 分身 / 火墙 / 吸血 / 全屏红圈），红圈预警记得走位躲开。打不过可撤退（材料保留一半）。',
-    '5. 营地左上的枯树是网状天赋树：从中心「杂货铺」分出战斗（山洞老手/宝箱嗅觉/满载而归）、经营（客流/锻造速度/锻造品质/顾客耐心/货架扩容/极品溢价）、后勤（每日进洞/小帮工学徒·伙计·掌柜）三条分支，点亮相邻节点才解锁下一层，点节点看说明再确认点亮；点亮越多树越茂盛。洞内战斗数值仍只由本趟三选一强化决定。',
-    '6. 锻造偶尔会敲出「极品」装备：卖价翻倍（×2），主角会高兴地跳起来；极品上架后金光环绕，还会吸引更多顾客进店。铁砧上方的小绿条是锻造进度，每敲一下都有叮当声和飞溅火花；升级里的「锻造速度」可以让敲得更快。右上角 ☰ 菜单里的「音效 开/关」可随时静音（同时停 BGM 与音效）。背景音乐直接使用仓库里的夜市 BGM（准备 / 营业 / 山洞三首循环，切换淡入淡出 1 秒，Boss 时压低音量叠加鼓点），金币 / 开市铃 / 收钱也换成仓库市集音效，其余敲击、火花、技能音效为代码合成。',
+    '5. 营地左上的枯树是网状天赋树：约 40 个节点分战斗（攻击/攻速/暴击/移速/生命/吸血/范围/宝箱嗅觉/满载而归/进洞次数）、经营（锻造速度/品质/极品溢价/客流/耐心/货架扩容/长桌摆货/委托奖励/店铺折扣/招牌）、后勤（小帮工学徒·伙计·掌柜/帮工勤快/仓库扩容/村子建设/季节活动/采集术/省料/茶摊/钱串）三条分支；点亮相邻节点才解锁下一层，分支越深越贵（节点右上角数字是花费，1-4 点），点节点看说明再确认点亮；点亮越多树越茂盛。',
+    '6. 锻造偶尔会敲出「极品」装备：卖价翻倍（×2），主角会高兴地跳起来；极品上架后金光环绕，还会吸引更多顾客进店。铁砧上方的小绿条是锻造进度，每敲一下都有叮当声和飞溅火花；升级里的「锻造速度」可以让敲得更快。右上角 ☰ 菜单里的「音效 开/关」可随时静音（同时停 BGM 与音效）。店铺背景音乐用仓库里的夜市 BGM（准备 / 营业两首循环，音量约为原来的三分之一，切换淡入淡出 1 秒）；进洞停 BGM 只留战斗音效（打击 / 爆炸 / 拾取 / 升级 / 宝箱做多做爽）；金币、卖货、收钱用短促的仓库市集音效。',
+    '7. 店铺前面两侧各有一张长木桌：货架摆不下的装备会自动摆到桌上堆叠（基础 4 格，天赋「长桌摆货」每级 +2 格），桌子不挡主路。',
     '金币、天数、库存、天赋、解锁进度都会自动保存。'
   ];
   for (const t of lines) {
@@ -4766,6 +4922,13 @@ function bindUi() {
   $('whBtn').addEventListener('click', () => { const hm = $('hudMenu'); if (hm) hm.classList.remove('show'); openWarehouse(); });
   const mb2 = $('menuBtn'); if (mb2) mb2.addEventListener('click', () => { const hm = $('hudMenu'); if (hm) hm.classList.toggle('show'); });
   const hmt = $('hmTalent'); if (hmt) hmt.addEventListener('click', () => { const hm = $('hudMenu'); if (hm) hm.classList.remove('show'); openTalent(); });
+  const hms = $('hmShop'); if (hms) hms.addEventListener('click', () => { const hm = $('hudMenu'); if (hm) hm.classList.remove('show'); openShopUpgrade(); });
+  const stb = $('stallBtn'); if (stb) stb.addEventListener('click', () => {
+    if (scene !== 'camp' || modalKind || changing) return;
+    if (shopOpen) { endDay(); return; }
+    if (S.night) { endDay(); return; }
+    openShop();
+  });
   const sb = $('shelfBtn'); if (sb) sb.addEventListener('click', openShelfBin);
   const mb = $('muteBtn');
   if (mb) { refreshMuteBtn(); mb.addEventListener('click', toggleSfx); }
