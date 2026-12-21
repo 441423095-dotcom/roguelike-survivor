@@ -29,7 +29,7 @@ function audio() {
   if (AC && AC.state === 'suspended') { AC.resume(); }
   return AC;
 }
-const SFX_GAIN = 0.5; // 整体音效与 BGM 统一降到原来一半左右
+const SFX_GAIN = 0.85; // 音效为主，音量大于音乐
 function tone(f1, f2, dur, type, vol, delay) {
   if (!sfxOn) return;
   const a = audio(); if (!a) return;
@@ -59,15 +59,15 @@ function noiseBurst(dur, vol, freq, delay) {
 }
 const SFX = {
   step() { noiseBurst(0.045, 0.022, 380); },
-  hit() { noiseBurst(0.07, 0.10, 850); tone(240, 100, 0.07, 'square', 0.045); },
+  hit() { noiseBurst(0.07, 0.15, 900); tone(230, 90, 0.08, 'square', 0.075); tone(120, 55, 0.06, 'sine', 0.07); },
   shoot() { noiseBurst(0.05, 0.022, 2400); tone(1180, 620, 0.06, 'triangle', 0.03); },
-  kill() { noiseBurst(0.14, 0.12, 600); tone(180, 65, 0.14, 'sawtooth', 0.045); },
-  pickup() { tone(660, 990, 0.08, 'sine', 0.06); tone(990, 1320, 0.06, 'sine', 0.045, 0.05); },
+  kill() { noiseBurst(0.16, 0.18, 560); tone(190, 60, 0.16, 'sawtooth', 0.085); tone(90, 45, 0.12, 'sine', 0.07); },
+  pickup() { tone(660, 990, 0.08, 'sine', 0.095); tone(990, 1480, 0.07, 'triangle', 0.075, 0.05); noiseBurst(0.03, 0.03, 4200, 0.01); },
   craft() { tone(760, 1080, 0.1, 'square', 0.038); },
   ding() { tone(1320, 1320, 0.09, 'triangle', 0.07); tone(1760, 1760, 0.16, 'triangle', 0.06, 0.06); },
   merge() { [880, 1320, 1760, 2340].forEach((f, i) => tone(f, f, 0.09, 'triangle', 0.06, i * 0.055)); },
-  coin() { if (playSample('coin', 0.42)) return; tone(1560, 2093, 0.06, 'triangle', 0.05); tone(2093, 2637, 0.08, 'triangle', 0.04, 0.045); },
-  cash() { if (playSample('sold', 0.5)) return; tone(1568, 1568, 0.11, 'triangle', 0.065); tone(2093, 2093, 0.19, 'triangle', 0.05, 0.06); noiseBurst(0.09, 0.022, 2600, 0.02); },
+  coin() { if (playSample('coin', 0.62)) return; tone(1560, 2093, 0.06, 'triangle', 0.07); tone(2093, 2637, 0.08, 'triangle', 0.06, 0.045); },
+  cash() { if (playSample('sold', 0.78)) return; tone(1568, 1568, 0.11, 'triangle', 0.065); tone(2093, 2093, 0.19, 'triangle', 0.05, 0.06); noiseBurst(0.09, 0.022, 2600, 0.02); },
   carry() { tone(400, 600, 0.09, 'triangle', 0.042); noiseBurst(0.06, 0.035, 650); },
   shelf() { tone(520, 760, 0.055, 'triangle', 0.035); noiseBurst(0.045, 0.022, 900); },
   sign() { noiseBurst(0.18, 0.08, 500); tone(190, 120, 0.15, 'square', 0.05, 0.05); },
@@ -75,14 +75,14 @@ const SFX = {
   deny() { tone(190, 150, 0.1, 'square', 0.042); },
   hurt() { tone(210, 70, 0.2, 'sawtooth', 0.07); },
   wave() { tone(150, 210, 0.4, 'sawtooth', 0.04); tone(110, 150, 0.45, 'triangle', 0.048, 0.11); },
-  upg() { tone(660, 990, 0.09, 'triangle', 0.07); tone(1320, 1320, 0.18, 'triangle', 0.065, 0.08); },
+  upg() { tone(660, 990, 0.09, 'triangle', 0.1); tone(1320, 1320, 0.2, 'triangle', 0.09, 0.08); noiseBurst(0.05, 0.03, 3800, 0.01); },
   win() { [523, 659, 784, 1046].forEach((f, i) => tone(f, f, 0.2, 'triangle', 0.055, i * 0.11)); },
   change() { noiseBurst(0.18, 0.08, 900); tone(420, 980, 0.13, 'triangle', 0.06); tone(980, 1560, 0.14, 'square', 0.042, 0.09); },
   drum() {
     [0, 0.2, 0.4].forEach((d, i) => { tone(115 - i * 8, 50, 0.24, 'sine', 0.16, d); noiseBurst(0.14, 0.08, 220, d); });
   },
   warn() { tone(720, 920, 0.09, 'square', 0.042); tone(920, 720, 0.09, 'square', 0.042, 0.1); },
-  boom() { noiseBurst(0.32, 0.17, 280); tone(120, 45, 0.32, 'sine', 0.12); },
+  boom() { noiseBurst(0.32, 0.24, 280); tone(120, 45, 0.32, 'sine', 0.17); tone(60, 34, 0.24, 'square', 0.05); },
   bossDie() {
     noiseBurst(0.55, 0.2, 320); tone(150, 40, 0.6, 'sawtooth', 0.09);
     [0, 0.07, 0.14, 0.21, 0.28, 0.35].forEach((d, i) => tone(1400 + i * 170, 2250 + i * 150, 0.085, 'triangle', 0.04, 0.18 + d));
@@ -91,7 +91,7 @@ const SFX = {
   openBell() { if (playSample('bell', 0.6)) return; [880, 1175, 1568, 1976].forEach((f, i) => tone(f, f, 0.22, 'triangle', 0.07, i * 0.085)); noiseBurst(0.1, 0.025, 3400, 0.01); },
   closeBell() { [1175, 880, 660, 494].forEach((f, i) => tone(f, f, 0.18, 'triangle', 0.06, i * 0.09)); noiseBurst(0.14, 0.035, 600, 0.08); },
   craftDone() { tone(520, 760, 0.08, 'square', 0.04); tone(1040, 1560, 0.12, 'triangle', 0.06, 0.05); noiseBurst(0.06, 0.05, 1800, 0.02); },
-  hammer() { noiseBurst(0.035, 0.06, 5400); tone(1950, 1480, 0.07, 'triangle', 0.05); tone(2900, 2400, 0.12, 'sine', 0.032, 0.008); tone(175, 92, 0.055, 'square', 0.032); },
+  hammer() { noiseBurst(0.04, 0.1, 5400); tone(1950, 1480, 0.08, 'triangle', 0.085); tone(2900, 2400, 0.13, 'sine', 0.055, 0.008); tone(175, 85, 0.07, 'square', 0.075); },
   rare() { [1046, 1318, 1568, 2093, 2637, 3136].forEach((f, i) => tone(f, f, 0.12, 'triangle', 0.055, i * 0.055)); noiseBurst(0.36, 0.03, 4400, 0.02); },
   cheer() {
     [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, f, 0.16, 'triangle', 0.075, i * 0.085));
@@ -99,11 +99,11 @@ const SFX = {
     noiseBurst(0.5, 0.05, 2800, 0.05);
   },
   slash() { noiseBurst(0.05, 0.05, 3600); tone(880, 1500, 0.05, 'triangle', 0.035); },
-  thunder() { noiseBurst(0.2, 0.12, 4800); tone(140, 55, 0.22, 'sawtooth', 0.055); tone(1800, 600, 0.12, 'square', 0.03); },
+  thunder() { noiseBurst(0.2, 0.17, 4800); tone(140, 55, 0.24, 'sawtooth', 0.085); tone(1800, 600, 0.13, 'square', 0.05); },
   ice() { tone(1700, 1150, 0.09, 'sine', 0.045); noiseBurst(0.07, 0.03, 5600); },
-  explode() { noiseBurst(0.22, 0.13, 480); tone(120, 45, 0.22, 'sine', 0.09); },
-  chest() { [660, 880, 1175, 1568].forEach((f, i) => tone(f, f, 0.1, 'triangle', 0.055, i * 0.06)); noiseBurst(0.08, 0.03, 3000, 0.02); },
-  aug() { [523, 784, 1046].forEach((f, i) => tone(f, f, 0.12, 'triangle', 0.065, i * 0.07)); },
+  explode() { noiseBurst(0.26, 0.2, 420); tone(135, 42, 0.28, 'sine', 0.16); tone(70, 38, 0.2, 'square', 0.055); },
+  chest() { [660, 880, 1175, 1568, 1976].forEach((f, i) => tone(f, f, 0.11, 'triangle', 0.085, i * 0.055)); noiseBurst(0.09, 0.04, 3200, 0.02); tone(330, 330, 0.2, 'sine', 0.05, 0.02); },
+  aug() { [523, 784, 1046, 1318].forEach((f, i) => tone(f, f, 0.12, 'triangle', 0.09, i * 0.065)); noiseBurst(0.05, 0.03, 3200, 0.01); },
   heal() { tone(784, 1046, 0.12, 'sine', 0.06); tone(1046, 1318, 0.12, 'sine', 0.05, 0.07); }
 };
 
@@ -132,7 +132,7 @@ const BGM_TRACKS = {
   }
 };
 let bgmMode = '', bgmTrack = null, bgmGain = null, bgmTimer = null, bgmStep = 0, bgmNext = 0;
-const BGM_VOL = 0.35; // 仓库真音乐背景音量
+const BGM_VOL = 0.12; // 仓库真音乐背景音量：约原来的三分之一，不抢音效
 function bgmEnsureGain() {
   const a = audio(); if (!a) return null;
   if (!bgmGain) { bgmGain = a.createGain(); bgmGain.gain.value = BGM_VOL; bgmGain.connect(a.destination); }
@@ -202,7 +202,7 @@ function bgmElFor(kind) {
 function bgmRealMode(mode) {
   if (!REAL_BGM) return '';
   if (mode === 'open') return 'open';
-  if (mode === 'cave' || mode === 'boss') return 'cave';
+  if (mode === 'cave' || mode === 'boss') return ''; // 山洞先不放音乐，只留音效
   return 'prep';
 }
 const sfxLastT = {};
@@ -235,7 +235,14 @@ function bgmFadeStep() {
 }
 function bgmSet(mode) {
   if (mode === bgmMode) return;
-  bgmMode = mode; bgmTrack = BGM_TRACKS[mode] || BGM_TRACKS.camp;
+  bgmMode = mode;
+  if (mode === 'cave' || mode === 'boss') { // 进洞停 BGM，只留战斗音效
+    if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+    if (bgmGain) { try { bgmGain.gain.value = 0; } catch (e) { } }
+    if (bgmEl) { const old = bgmEl; bgmEl = null; bgmFadeTo(old, 0, 0.35, () => { try { old.pause(); old.currentTime = 0; } catch (e) { } }); }
+    return;
+  }
+  bgmTrack = BGM_TRACKS[mode] || BGM_TRACKS.camp;
   bgmStep = 0; bgmNext = (AC ? AC.currentTime : 0) + 0.08;
   const rk = bgmRealMode(mode);
   if (rk) {
@@ -274,6 +281,7 @@ function bgmPause() {
 }
 function bgmResume() {
   if (!sfxOn) return;
+  if (bgmMode === 'cave' || bgmMode === 'boss') return; // 山洞不放音乐
   const rk = bgmRealMode(bgmMode);
   if (rk) {
     const el = bgmElFor(rk);
@@ -414,16 +422,30 @@ const UNLOCK_DEFS = [
 ];
 const isUnlocked = id => { if (S.allUnlocked) return true; const u = UNLOCK_DEFS.find(x => x.id === id); return !u || u.test(); };
 const TALENTS = [
-  { id: 'craftSpd', name: '锻造速度', desc: '单件锻造时间 -10%/级', max: 2 },
-  { id: 'craftQual', name: '锻造品质', desc: '极品概率 +5%/级', max: 3 },
-  { id: 'traffic', name: '客流 +', desc: '街上行人更多，进店意愿 +10%/级', max: 2 },
-  { id: 'patience', name: '顾客耐心', desc: '顾客耐心 +20%/级', max: 2 },
-  { id: 'shelfCap', name: '货架扩容', desc: '货架格 +3', max: 1 },
-  { id: 'rarePrice', name: '极品溢价', desc: '极品卖价翻倍基础上再 +25%（×2.5）', max: 1 },
-  { id: 'caveRun', name: '每日进洞 +1', desc: '每天可多进 1 次山洞', max: 1 },
-  { id: 'helperApp', name: '小帮工 · 学徒', desc: '自动把成品抱上货架', max: 1 },
-  { id: 'helperClerk', name: '小帮工 · 伙计', desc: '自动收银，待收金币自动入账', max: 1 },
-  { id: 'helperMaster', name: '小帮工 · 掌柜', desc: '自动锻造低阶装备（消耗材料）', max: 1 }
+  // 战斗支（山洞探索辅助，不永久加战斗数值；洞内战斗仍靠每趟三选一）
+  { id: 'fight1', name: '山洞老手', mark: '战', branch: 'fight', x: 0, y: -150, max: 1, desc: '每趟进洞自带 1 次随机强化' },
+  { id: 'fight2', name: '宝箱嗅觉', mark: '箱', branch: 'fight', x: -100, y: -248, max: 1, desc: 'Boss 额外多掉 1 个宝箱' },
+  { id: 'fight3', name: '满载而归', mark: '材', branch: 'fight', x: 100, y: -248, max: 1, desc: '出洞带回的材料 +20%' },
+  // 经营支
+  { id: 'traffic', name: '客流 +', mark: '客', branch: 'shop', x: 150, y: -70, max: 2, desc: '街上行人更多，进店意愿 +10%/级' },
+  { id: 'craftSpd', name: '锻造速度', mark: '锻', branch: 'shop', x: 150, y: 40, max: 2, desc: '单件锻造时间 -10%/级' },
+  { id: 'craftQual', name: '锻造品质', mark: '品', branch: 'shop', x: 280, y: -110, max: 3, desc: '极品概率 +5%/级' },
+  { id: 'patience', name: '顾客耐心', mark: '耐', branch: 'shop', x: 280, y: 0, max: 2, desc: '顾客耐心 +20%/级' },
+  { id: 'shelfCap', name: '货架扩容', mark: '架', branch: 'shop', x: 280, y: 100, max: 1, desc: '货架格 +3' },
+  { id: 'rarePrice', name: '极品溢价', mark: '价', branch: 'shop', x: 405, y: -60, max: 1, desc: '极品卖价翻倍基础上再 +25%（×2.5）' },
+  // 后勤支
+  { id: 'caveRun', name: '每日进洞 +1', mark: '洞', branch: 'back', x: -150, y: -70, max: 1, desc: '每天可多进 1 次山洞' },
+  { id: 'helperApp', name: '小帮工 · 学徒', mark: '学', branch: 'back', x: -150, y: 40, max: 1, desc: '自动把成品抱上货架' },
+  { id: 'helperClerk', name: '小帮工 · 伙计', mark: '伙', branch: 'back', x: -280, y: 40, max: 1, desc: '自动收银，待收金币自动入账' },
+  { id: 'helperMaster', name: '小帮工 · 掌柜', mark: '掌', branch: 'back', x: -405, y: 40, max: 1, desc: '自动锻造低阶装备（消耗材料）' }
+];
+const TALENT_ROOT = { name: '杂货铺', mark: '铺', x: 0, y: 0 };
+const TALENT_EDGES = [
+  ['', 'fight1'], ['fight1', 'fight2'], ['fight1', 'fight3'],
+  ['', 'traffic'], ['', 'craftSpd'],
+  ['traffic', 'craftQual'], ['traffic', 'patience'], ['craftSpd', 'shelfCap'],
+  ['craftQual', 'rarePrice'], ['patience', 'rarePrice'],
+  ['', 'caveRun'], ['', 'helperApp'], ['helperApp', 'helperClerk'], ['helperClerk', 'helperMaster']
 ];
 const talentLv = id => S.talents.filter(x => x === id).length;
 const hasTalent = id => talentLv(id) > 0;
@@ -525,7 +547,7 @@ function checkUnlocks(silent) {
 }
 function unlockedRecipes() { return RECIPES.filter(r => !r.unlock || isUnlocked(r.unlock)); }
 function whTotal() { let n = 0; for (const m of MATS) n += S.mats[m.k] || 0; return n; }
-function caveLimit() { const d = S.day; const base = d >= 30 ? 5 : d >= 20 ? 4 : d >= 10 ? 3 : 2; return base + (hasTalent('caveRun') ? 1 : 0); }
+function caveLimit() { const d = S.day, lv = S.shopLv || 1; let n = 2; if (d >= 10 || lv >= 2) n++; if (d >= 20 || lv >= 3) n++; if (d >= 30 || lv >= 4) n++; return n + (hasTalent('caveRun') ? 1 : 0); }
 function caveRunsUsed() {
   if (S.caveRunsDay !== S.day) { S.caveRuns = 0; S.caveRunsDay = S.day; }
   return S.caveRuns;
@@ -560,7 +582,7 @@ const joy = { active: false, id: -1, bx: 150, by: 640, x: 150, y: 640, dx: 0, dy
 const CHAR_W = 160, CHAR_H = 200, CHAR_ASPECT = CHAR_W / CHAR_H;
 const HERO_H = Math.round(H * 0.125), HERO_STEP = HERO_H * 0.42; // 主角 12.5%（96px），画面里最大
 const WALK_SEQ = [0, 1, 0, 2];
-const NPC_H = Math.round(H * 0.115); // 88：NPC 统一 11.5%，比主角（96px）小一号
+const NPC_H = Math.round(H * 0.125); // 96：NPC 与主角（96px）同高，等比放大
 const MAX_CUSTOMERS_ONSCREEN = 5; // 同屏NPC顾客上限5
 const NPC_WALK_SEQ = [0, 1, 0, 2]; // NPC：站立→左脚→站立→右脚；停下回0
 const NPC_BACK_KEYS = { blue: 'blueBack', pink: 'pinkBack', green: 'greenBack', samurai: 'samuraiBack', ronin: 'roninBack', farmer: 'farmerBack', monk: 'monkBack' };
@@ -1076,6 +1098,15 @@ const NPC_FRAME_KEYS = {
   monk: ['monk0', 'monk1', 'monk2']
 };
 let emo = null;
+let speech = null, speechCd = 2.5;
+const STREET_LINES = ['今天天气不错', '听说山洞有宝贝', '杂货铺还开着吗', '想买把趁手的', '赶集去咯', '村里真热闹', '晚上去打点材料', '这家店看着不错'];
+function sayLine(c, text, isBuy) {
+  if (!c || c.dead || !text) return;
+  if (speech && speech.t > 0) return; // 同一时间最多一个气泡
+  if (!isBuy && speechCd > 0) return;
+  speech = { c, text, t: 2, dur: 2 };
+  speechCd = isBuy ? 2.2 : rnd(4, 7);
+}
 function showEmo(c, texts) {
   if (!c || c.dead || c.emoUsed) return;
   if (emo && emo.t > 0) return;
@@ -1131,7 +1162,8 @@ function stopChance() {
   const unl = clamp((unlockedRecipes().length / RECIPES.length - 0.2) / 0.8, 0, 1);
   const rareB = shelfPerfectCount() > 0 ? 0.12 : 0; // 极品上架发光，吸引更多顾客进店
   const trafficB = 0.10 * talentLv('traffic'); // 客流天赋：进店意愿提升
-  return clamp(0.30 + 0.25 * fill + 0.15 * unl + rareB + trafficB, 0.30, 0.86);
+  const base = shelfUsed() > 0 ? 0.45 : 0.30; // 货架有货时更容易停下
+  return clamp(base + 0.20 * fill + 0.12 * unl + rareB + trafficB, 0.30, 0.88);
 }
 function spawnWalker() {
   // 同屏 NPC 顾客上限 5（街上来往+排队+店内+离店全部计入）
@@ -1153,16 +1185,23 @@ function spawnWalker() {
 }
 function chooseOrder(c) {
   const poolR = unlockedRecipes();
-  const r = Math.random();
-  let lvl = r < 0.78 ? 1 : (r < 0.96 ? 2 : 3);
+  const onShelf = poolR.filter(r => cnt(r.id, 1) + cnt(r.id, 2) + cnt(r.id, 3) + cnt(r.id, 4) > 0);
+  const rec = (onShelf.length && Math.random() < 0.72) ? pickOne(onShelf) : pickOne(poolR);
+  let lvl = 0;
+  if (onShelf.indexOf(rec) >= 0) {
+    const lvls = [];
+    for (let l = 1; l <= 3; l++) if (cnt(rec.id, l) > 0) lvls.push(l);
+    if (lvls.length) lvl = pickOne(lvls);
+  }
+  if (!lvl) { const r = Math.random(); lvl = r < 0.78 ? 1 : (r < 0.96 ? 2 : 3); }
   if (!isUnlocked('merge2')) lvl = 1;
   else if (!isUnlocked('merge3') && lvl > 2) lvl = 2;
-  const rec = pickOne(poolR);
   const big = Math.random() < 0.12;
   c.type = rec.id; c.lvl = lvl; c.big = big; c.qty = big ? 2 : 1;
   c.maxPat = (34 + 6 * S.up.pat) * (1 + 0.2 * talentLv('patience')) * (big ? 0.85 : 1);
   c.patience = c.maxPat;
   c.pay = Math.round(rec.price * Math.pow(2, lvl - 1) * (1 + 0.15 * (S.day - 1)) * c.qty * (big ? 1.2 : 1));
+  sayLine(c, pickOne(['想要' + RMAP[rec.id].name, '有' + RMAP[rec.id].name + '吗', '想买' + RMAP[rec.id].name]), true);
 }
 function sendToStreet(c) {
   const sy = rnd(564, 600);
@@ -1256,17 +1295,26 @@ function hash01(a, b) {
 function genComm(day) {
   const list = [];
   const matPool = day < 5 ? ['iron', 'bone'] : day < 12 ? ['bone', 'blueCrystal'] : day < 20 ? ['blueCrystal', 'fireStone'] : ['fireStone', 'fineIron'];
-  for (let i = 0; i < 3; i++) {
-    const r = RECIPES[Math.floor(hash01(day * 17 + i, 3) * RECIPES.length) % RECIPES.length];
+  const pool = RECIPES.filter(r => recipeUnlocked(r)); // 只出当前能做的装备
+  const pick = [];
+  for (let i = 0; i < 3 && pool.length; i++) {
+    const idx = Math.floor(hash01(day * 17 + i * 13, 3) * pool.length) % pool.length;
+    pick.push(pool.splice(idx, 1)[0]);
+  }
+  pick.forEach((r, i) => {
     const qty = r.price <= 22 ? 2 + Math.floor(hash01(day * 31 + i, 7) * 3) : 1 + Math.floor(hash01(day * 31 + i, 7) * 2);
     const mat = matPool[Math.floor(hash01(day * 41 + i, 11) * matPool.length) % matPool.length];
     const matN = 2 + Math.floor(hash01(day * 53 + i, 13) * 3);
     list.push({ id: day * 100 + i, type: r.id, qty, gold: Math.round(r.price * qty * 2), mat, matN, done: false });
-  }
+  });
   return { day, list };
 }
 function ensureComm() {
-  if (!S.comm || S.comm.day !== S.day || !Array.isArray(S.comm.list) || S.comm.list.length !== 3) {
+  const pool = RECIPES.filter(r => recipeUnlocked(r));
+  const bad = !S.comm || S.comm.day !== S.day || !Array.isArray(S.comm.list) || !S.comm.list.length ||
+    S.comm.list.some(o => !pool.some(r => r.id === o.type)) ||
+    new Set(S.comm.list.map(o => o.type)).size !== S.comm.list.length;
+  if (bad) {
     S.comm = genComm(S.day);
     save();
   }
@@ -1279,7 +1327,7 @@ function openComm() {
   openModal('comm', '门口委托板 · 第 ' + S.day + ' 天');
   const body = $('modalBody');
   const sub = document.createElement('div'); sub.className = 'msub';
-  sub.textContent = '今日 3 个委托，仅当天有效（打烊后刷新）· 交货奖励：金币翻倍 + 材料';
+  sub.textContent = '今日 ' + cm.list.length + ' 个委托，仅当天有效（打烊后刷新）· 交货奖励：金币翻倍 + 材料';
   body.appendChild(sub);
   const list = document.createElement('div'); list.className = 'uList';
   cm.list.forEach((o, idx) => {
@@ -1353,67 +1401,234 @@ function drawCommissionBoard() {
   tag(x, y - 84, '委托', '#ffe9b0', 'rgba(28,17,9,.8)');
 }
 
-/* ============================ 天赋树 ============================ */
+/* ============================ 天赋树（网状） ============================ */
+let talentView = null;
 function talentCount() { return S.talents.length; }
 function talentTreeState() { const n = talentCount(); return n >= 7 ? 'talentLush' : n >= 3 ? 'talentSprout' : 'talentWithered'; }
-function talentNodeOpen(i) { return i === 0 || talentLv(TALENTS[i - 1].id) > 0; }
+function talentNeighbors(id) {
+  const out = [];
+  for (const e of TALENT_EDGES) { if (e[0] === id) out.push(e[1]); else if (e[1] === id) out.push(e[0]); }
+  return out;
+}
+function talentNodeOpen(id) { return talentNeighbors(id).some(n => n === '' || talentLv(n) > 0); }
 function canBuyNextTalent() {
   if (S.tp <= 0) return false;
-  for (let i = 0; i < TALENTS.length; i++) {
-    const t = TALENTS[i];
-    if (talentLv(t.id) >= t.max) continue;
-    return talentNodeOpen(i);
-  }
-  return false;
+  return TALENTS.some(t => talentLv(t.id) < t.max && talentNodeOpen(t.id));
 }
 function openTalent() {
   if (scene !== 'camp' || modalKind) return;
   closeRecipe();
   openModal('talent', '天赋树 · 经营之道');
+  const box = document.querySelector('.modal-box'); if (box) box.classList.add('wide');
   renderTalentModal();
-  const mb = document.querySelector('.modal-box'); if (mb) mb.scrollTop = 0;
+}
+function talentSubText() {
+  const stageTxt = { talentWithered: '干枯（0-2 级）', talentSprout: '发芽（3-6 级）', talentLush: '茂盛（7+ 级）' }[talentTreeState()];
+  return '天赋点 ' + S.tp + ' · 已点亮 ' + talentCount() + ' / ' + TALENT_MAX + ' 级 · 树状态：' + stageTxt + ' · 拖动看全图，滚轮/双指缩放';
 }
 function renderTalentModal() {
   const body = $('modalBody'); body.innerHTML = '';
   const sub = document.createElement('div'); sub.className = 'msub';
-  const stageTxt = { talentWithered: '干枯（0-2 级）', talentSprout: '发芽（3-6 级）', talentLush: '茂盛（7+ 级）' }[talentTreeState()];
-  sub.textContent = '天赋点 ' + S.tp + ' · 已点亮 ' + talentCount() + ' / ' + TALENT_MAX + ' 级 · 树状态：' + stageTxt;
+  sub.textContent = talentSubText();
   body.appendChild(sub);
-  const wrap = document.createElement('div'); wrap.className = 'tWrap';
-  TALENTS.forEach((t, i) => {
-    const lv = talentLv(t.id);
-    const lit = lv > 0, full = lv >= t.max;
-    const prevOk = talentNodeOpen(i);
-    const can = !full && prevOk && S.tp > 0;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'tNode' + (full ? ' lit' : lit ? ' can' : can ? ' can' : '');
-    const no = document.createElement('div'); no.className = 'tNo'; no.textContent = String(i + 1);
-    const tx = document.createElement('div'); tx.className = 'tTxt';
-    const nm = document.createElement('div'); nm.className = 'tNm'; nm.textContent = t.name + (t.max > 1 ? ' Lv.' + lv + '/' + t.max : (lit ? ' ✓' : ''));
-    const ds = document.createElement('div'); ds.className = 'tDs'; ds.textContent = t.desc;
-    tx.appendChild(nm); tx.appendChild(ds);
-    const stt = document.createElement('div'); stt.className = 'tSt';
-    stt.textContent = full ? '已满级' : !prevOk ? '未解锁' : (S.tp > 0 ? (lit ? '可升级' : '可点亮') : (lit ? 'Lv.' + lv + '/' + t.max : '点数不足'));
-    b.appendChild(no); b.appendChild(tx); b.appendChild(stt);
-    b.addEventListener('click', () => {
-      const cur = talentLv(t.id);
-      if (cur >= t.max) return;
-      if (!talentNodeOpen(i)) { toast('要先点亮前一个节点'); SFX.deny(); return; }
-      if (S.tp <= 0) { toast('天赋点不够，去打 Boss 或累计击杀'); SFX.deny(); return; }
-      S.tp--; S.talents.push(t.id);
-      SFX.talent(); save(); refreshHud(); renderTalentModal();
-      toast('点亮天赋：' + t.name + (t.max > 1 ? ' Lv.' + (cur + 1) : ''));
-    });
-    wrap.appendChild(b);
-    if (i < TALENTS.length - 1) {
-      const conn = document.createElement('div'); conn.className = 'tConn' + (talentLv(t.id) > 0 ? ' on' : '');
-      wrap.appendChild(conn);
-    }
-  });
+  const wrap = document.createElement('div'); wrap.className = 'talentWrap';
+  const view = document.createElement('div'); view.className = 'talentView';
+  const cv = document.createElement('canvas'); cv.id = 'talentCv'; cv.width = 880; cv.height = 474;
+  view.appendChild(cv);
+  const zoom = document.createElement('div'); zoom.className = 'talentZoom';
+  const mkZ = (t, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.addEventListener('click', fn); zoom.appendChild(b); };
+  view.appendChild(zoom);
+  wrap.appendChild(view);
+  const info = document.createElement('div'); info.className = 'talentInfo'; info.id = 'talentInfo';
+  wrap.appendChild(info);
   body.appendChild(wrap);
+  talentView = { cv, ctx: cv.getContext('2d'), k: 1, px: 0, py: 0, sel: null, w: 880, h: 474 };
+  mkZ('+', () => { talentView.k = Math.min(1.9, talentView.k * 1.18); });
+  mkZ('−', () => { talentView.k = Math.max(0.55, talentView.k / 1.18); });
+  mkZ('⟳', () => { talentView.k = 1; talentView.px = 0; talentView.py = 0; });
+  bindTalentView(cv);
+  updateTalentInfo();
   $('modalFoot').innerHTML = '';
   $('modalFoot').appendChild(bigBtn('关闭', closeModal));
+}
+function talentClampPan() {
+  const tv = talentView; if (!tv) return;
+  const lim = 330;
+  tv.px = Math.max(-lim, Math.min(lim, tv.px));
+  tv.py = Math.max(-lim, Math.min(lim, tv.py));
+}
+function bindTalentView(cv) {
+  const tv = talentView;
+  const pts = new Map();
+  let moved = false, sx = 0, sy = 0, px0 = 0, py0 = 0, pinch0 = 0, k0 = 1, cx0 = 0, cy0 = 0;
+  const local = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * (tv.w / r.width), y: (e.clientY - r.top) * (tv.h / r.height) }; };
+  const hit = (p) => {
+    const list = [{ id: '', x: TALENT_ROOT.x, y: TALENT_ROOT.y }].concat(TALENTS);
+    for (const n of list) {
+      const nx = tv.w / 2 + (n.x + tv.px) * tv.k, ny = tv.h / 2 + (n.y + tv.py + 70) * tv.k;
+      if (Math.hypot(p.x - nx, p.y - ny) <= 30 * tv.k + 4) return n.id;
+    }
+    return null;
+  };
+  cv.addEventListener('pointerdown', (e) => {
+    try { cv.setPointerCapture(e.pointerId); } catch (err) { }
+    pts.set(e.pointerId, local(e));
+    if (pts.size === 1) { moved = false; sx = e.clientX; sy = e.clientY; px0 = tv.px; py0 = tv.py; cv.classList.add('drag'); }
+    else if (pts.size === 2) {
+      const a = [...pts.values()]; pinch0 = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y); k0 = tv.k;
+      const c0 = { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 };
+      cx0 = (c0.x - tv.w / 2) / tv.k - tv.px; cy0 = (c0.y - tv.h / 2) / tv.k - tv.py - 70;
+    }
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, local(e));
+    if (pts.size === 1) {
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (Math.hypot(dx, dy) > 5) moved = true;
+      if (moved) {
+        const r = cv.getBoundingClientRect(); const sc = tv.w / r.width;
+        tv.px = px0 + dx * sc / tv.k; tv.py = py0 + dy * sc / tv.k;
+        talentClampPan();
+      }
+    } else if (pts.size === 2) {
+      moved = true;
+      const a = [...pts.values()]; const dist = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+      if (pinch0 > 10) {
+        const nk = Math.max(0.55, Math.min(1.9, k0 * dist / pinch0));
+        const c0 = { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 };
+        tv.k = nk; tv.px = (c0.x - tv.w / 2) / tv.k - cx0; tv.py = (c0.y - tv.h / 2) / tv.k - cy0 - 70;
+        talentClampPan();
+      }
+    }
+  });
+  const up = (e) => {
+    if (!pts.has(e.pointerId)) return;
+    const p = pts.get(e.pointerId); pts.delete(e.pointerId);
+    cv.classList.remove('drag');
+    if (pts.size === 0 && !moved) {
+      const id = hit(p);
+      if (id !== null) { tv.sel = id; updateTalentInfo(); }
+    }
+  };
+  cv.addEventListener('pointerup', up);
+  cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const p = local(e);
+    const wx = (p.x - tv.w / 2) / tv.k - tv.px, wy = (p.y - tv.h / 2) / tv.k - tv.py - 70;
+    tv.k = Math.max(0.55, Math.min(1.9, tv.k * (e.deltaY < 0 ? 1.12 : 0.89)));
+    tv.px = (p.x - tv.w / 2) / tv.k - wx; tv.py = (p.y - tv.h / 2) / tv.k - wy - 70;
+    talentClampPan();
+  }, { passive: false });
+}
+function updateTalentInfo() {
+  const tv = talentView, el = $('talentInfo'); if (!tv || !el) return;
+  el.innerHTML = '';
+  const id = tv.sel;
+  const tx = document.createElement('div'); tx.className = 'tiTxt';
+  const nm = document.createElement('div'); nm.className = 'tiNm';
+  const ds = document.createElement('div'); ds.className = 'tiDs';
+  tx.appendChild(nm); tx.appendChild(ds); el.appendChild(tx);
+  if (!id) {
+    nm.textContent = '点一个节点查看说明';
+    ds.textContent = '点亮相邻节点才会解锁下一层；点「确认点亮」消耗 1 天赋点';
+    return;
+  }
+  if (id === '') {
+    nm.textContent = '杂货铺（起点）';
+    ds.textContent = '经营之道的根，从这里分出战斗 / 经营 / 后勤三条分支';
+    return;
+  }
+  const t = TALENTS.find(x => x.id === id), lv = talentLv(id), full = lv >= t.max, open = talentNodeOpen(id);
+  nm.textContent = t.name + (t.max > 1 ? '  Lv.' + lv + '/' + t.max : (lv ? '  已点亮' : ''));
+  ds.textContent = t.desc;
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tiBtn';
+  if (full) { btn.textContent = '已满级'; btn.disabled = true; }
+  else if (!open) { btn.textContent = '未解锁'; btn.disabled = true; }
+  else if (S.tp <= 0) { btn.textContent = '天赋点不足'; btn.disabled = true; }
+  else {
+    btn.textContent = '确认点亮（1 点）';
+    btn.addEventListener('click', () => {
+      const cur = talentLv(t.id);
+      if (cur >= t.max) return;
+      if (!talentNodeOpen(t.id)) return;
+      if (S.tp <= 0) { toast('天赋点不够，去打 Boss 或累计击杀'); SFX.deny(); return; }
+      S.tp--; S.talents.push(t.id);
+      SFX.talent(); save(); refreshHud();
+      toast('点亮天赋：' + t.name + (t.max > 1 ? ' Lv.' + talentLv(t.id) : ''));
+      const sub = document.querySelector('#modalBody .msub'); if (sub) sub.textContent = talentSubText();
+      updateTalentInfo();
+    });
+  }
+  el.appendChild(btn);
+}
+function drawTalentTree(t) {
+  const tv = talentView; if (!tv) return;
+  const c = tv.ctx, w = tv.w, h = tv.h, k = tv.k;
+  c.clearRect(0, 0, w, h);
+  c.fillStyle = '#efe2c6'; c.fillRect(0, 0, w, h);
+  c.strokeStyle = 'rgba(150,110,60,.10)'; c.lineWidth = 1;
+  for (let x = 0; x < w; x += 40) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
+  for (let y = 0; y < h; y += 40) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
+  const pos = (wx, wy) => ({ x: w / 2 + (wx + tv.px) * k, y: h / 2 + (wy + tv.py + 70) * k });
+  const nodePos = { '': pos(TALENT_ROOT.x, TALENT_ROOT.y) };
+  for (const n of TALENTS) nodePos[n.id] = pos(n.x, n.y);
+  // 连线：两端都点亮为金色实线，否则灰色虚线
+  for (const e of TALENT_EDGES) {
+    const a = nodePos[e[0]], b = nodePos[e[1]];
+    const lit = (e[0] === '' || talentLv(e[0]) > 0) && talentLv(e[1]) > 0;
+    c.save();
+    c.lineWidth = (lit ? 4 : 3) * k;
+    c.strokeStyle = lit ? '#c9922e' : 'rgba(150,130,100,.55)';
+    if (!lit) c.setLineDash([6 * k, 6 * k]);
+    c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+    c.restore();
+  }
+  // 分支标题
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = '900 15px "PingFang SC","Microsoft YaHei",sans-serif';
+  const lab = (txt2, x, y, col) => { const p = pos(x, y); c.fillStyle = col; c.fillText(txt2, p.x, p.y); };
+  lab('战 斗', 0, -292, 'rgba(160,70,45,.8)');
+  lab('经 营', 396, -150, 'rgba(140,90,30,.8)');
+  lab('后 勤', -396, -150, 'rgba(70,100,60,.8)');
+  const drawNode = (id, name, mark, x, y, lv, max, root) => {
+    const p = pos(x, y);
+    const lit = root || lv > 0, full = root || lv >= max;
+    const open = root || talentNodeOpen(id);
+    const can = !full && open && S.tp > 0;
+    const R = (root ? 32 : 27) * k;
+    const sel = tv.sel === id;
+    if (sel) { c.beginPath(); c.arc(p.x, p.y, R + 6 * k, 0, TAU); c.strokeStyle = '#b5432e'; c.lineWidth = 3 * k; c.stroke(); }
+    else if (can) {
+      const pr = 0.5 + 0.5 * Math.sin(t * 4.2);
+      c.beginPath(); c.arc(p.x, p.y, R + (4 + 3 * pr) * k, 0, TAU);
+      c.strokeStyle = 'rgba(201,146,46,' + (0.45 + 0.35 * pr) + ')'; c.lineWidth = 2.5 * k; c.stroke();
+    }
+    c.beginPath(); c.arc(p.x, p.y, R, 0, TAU);
+    let fill = '#d8cfbe', stroke = '#a99a82';
+    if (root) { fill = '#b5432e'; stroke = '#4a1c0e'; }
+    else if (full) { fill = '#f0c250'; stroke = '#7a3a08'; }
+    else if (lit) { fill = '#ffe9a8'; stroke = '#a86a1e'; }
+    else if (can) { fill = '#fff6dc'; stroke = '#c97a1e'; }
+    c.fillStyle = fill; c.fill(); c.lineWidth = 3 * k; c.strokeStyle = stroke; c.stroke();
+    c.fillStyle = root ? '#fff3d6' : (lit ? '#4a2408' : '#7d705c');
+    c.font = '900 ' + Math.round((root ? 26 : 23) * k) + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    c.fillText(mark, p.x, p.y + 1);
+    c.font = '800 ' + Math.round(13 * k) + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    c.fillStyle = lit ? '#4a2408' : '#7d705c';
+    c.fillText(name, p.x, p.y + R + 14 * k);
+    if (!root && max > 1) {
+      c.font = '800 ' + Math.round(11 * k) + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+      c.fillStyle = full ? '#8a4d0c' : '#8a6a48';
+      c.fillText(lv + '/' + max, p.x, p.y + R + 28 * k);
+    } else if (!root && lv > 0) {
+      c.font = '800 ' + Math.round(11 * k) + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+      c.fillStyle = '#8a4d0c'; c.fillText('已点亮', p.x, p.y + R + 28 * k);
+    }
+  };
+  drawNode('', TALENT_ROOT.name, TALENT_ROOT.mark, TALENT_ROOT.x, TALENT_ROOT.y, 1, 1, true);
+  for (const n of TALENTS) drawNode(n.id, n.name, n.mark, n.x, n.y, talentLv(n.id), n.max, false);
 }
 
 /* ============================ 小帮工（经营天赋） ============================ */
@@ -1595,6 +1810,8 @@ function updateCamp(dt) {
     }
   }
   if (emo) { emo.t -= dt; if (emo.t <= 0) emo = null; }
+  if (speech) { speech.t -= dt; if (speech.t <= 0) speech = null; }
+  if (speechCd > 0) speechCd -= dt;
   if (!modalKind && !changing) {
     // 街上一直有人来往（不开业也有人流）
     streetSpawnT -= dt;
@@ -1611,6 +1828,7 @@ function updateCamp(dt) {
         if (c.emoT <= 0) {
           c.emoT = rnd(2.2, 4.5);
           if (!c.emoUsed && c.x > 120 && c.x < 900 && Math.random() < 0.4) showEmo(c, ['note', 'wait', 'q', 'puff']);
+          if (c.x > 100 && c.x < 920 && Math.random() < 0.35) sayLine(c, pickOne(STREET_LINES));
         }
         if (shopOpen && !c.stopRolled && c.x > CUR_LV.bld[0] + 20 && c.x < CUR_LV.bld[1] - 20) {
           c.stopRolled = true;
@@ -1626,6 +1844,8 @@ function updateCamp(dt) {
             }
           }
         }
+        // 营业中没停下的路人走过店铺就离场，别占着街上名额导致没人进店
+        if (shopOpen && c.stopRolled && (c.x > CUR_LV.bld[1] + 60 || c.x < CUR_LV.bld[0] - 60)) { c.dead = true; continue; }
         if (c.x < -60 || c.x > W + 60) c.dead = true;
       } else if (c.state === 'toqueue') {
         if (c.slot < 0) { sendToStreet(c); continue; }
@@ -1646,6 +1866,8 @@ function updateCamp(dt) {
           c.state = 'toqueue'; c.moving = false;
         } else {
           c.x = sl.x; c.y = sl.y; c.moving = false;
+          c.queueT = (c.queueT || 0) + dt;
+          if (c.queueT >= 1.6 && stockPick(c.type, c.lvl, c.qty)) { serveCustomer(c); continue; }
           c.patience -= dt;
           if (c.patience <= 0) {
             showEmo(c, ['puff']); SFX.leave();
@@ -1689,6 +1911,8 @@ function updateCamp(dt) {
         if (stepPath(c, dt, 92)) { c.state = 'cashwait'; c.moving = false; }
       } else if (c.state === 'cashwait') {
         c.moving = false;
+        c.cashT = (c.cashT || 0) + dt;
+        if (c.cashT >= 1.4 && stockPick(c.type, c.lvl, c.qty)) { serveCustomer(c); continue; }
         c.patience -= dt;
         if (c.patience <= 0) {
           showEmo(c, ['puff']); SFX.leave();
@@ -1723,18 +1947,23 @@ function updateCamp(dt) {
 function drawHotGlow(cx, cy, rx, ry, on) {
   if (!on) return;
   const p = 0.5 + 0.5 * Math.sin(time * 4.2);
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, rx * 1.8);
-  g.addColorStop(0, 'rgba(255,238,160,' + (0.30 + 0.20 * p) + ')');
-  g.addColorStop(0.5, 'rgba(255,212,92,' + (0.13 + 0.09 * p) + ')');
-  g.addColorStop(1, 'rgba(255,200,80,0)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(cx, cy, rx * 1.8, ry * 2.6, 0, 0, TAU); ctx.fill();
+  // 只留脚下一小圈，不要大片椭圆光晕
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,224,120,' + (0.32 + 0.22 * p) + ')';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(cx, cy + 2, 10, 3.5, 0, 0, TAU); ctx.stroke();
   ctx.restore();
-  for (let i = 0; i < 4; i++) { // 上浮微光点
-    const ph = ((time * 0.5 + i * 0.25) % 1);
-    ctx.save(); ctx.globalAlpha = (1 - ph) * (0.5 + 0.35 * p);
-    ctx.fillStyle = i % 2 ? '#fff6c0' : '#ffe066';
-    ctx.beginPath(); ctx.arc(cx + Math.sin(i * 2.1 + time * 0.8) * rx * 0.72, cy - ph * (ry + 30), 1.8 + 1.3 * (1 - ph), 0, TAU); ctx.fill();
+  // 靠近时头顶冒出小提示图标
+  const d = Math.hypot(hero.x - cx, hero.y - cy);
+  if (d < 130 && !modalKind) {
+    const a = clamp((130 - d) / 50, 0, 1);
+    const yy = cy - 32 + Math.sin(time * 5) * 2.5;
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.beginPath(); ctx.arc(cx, yy, 11, 0, TAU); ctx.fillStyle = '#fff7e0'; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = '#5a3a1e'; ctx.stroke();
+    ctx.fillStyle = '#b5432e'; ctx.font = '900 16px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('!', cx, yy + 1);
     ctx.restore();
   }
 }
@@ -1783,78 +2012,48 @@ function drawFinishedPiles() {
 }
 function drawShelfStock() {
   const ents = shelfEntries();
-  const groups = [[], [], [], [], []];
-  ents.forEach((e, i) => groups[i % 5].push(e));
-  const k = Math.max(0.84, SHELF_ICON_K);
-  const x0 = SHELF_X[0], x1 = SHELF_X[SHELF_X.length - 1];
-  const bw = (x1 - x0) + 56 * k, bh = 58 * k;
-  const bx = (x0 + x1) / 2 - bw / 2, by = SHELF_BASE_Y - bh + 8;
-  const xs = [0, 1, 2, 3, 4].map(i => x0 - 10 + i * (x1 - x0 + 20) / 4);
-  rr(bx, by, bw, bh, 9); ctx.fillStyle = 'rgba(32,19,9,.82)'; ctx.fill();
-  ctx.lineWidth = 3; ctx.strokeStyle = '#ffd98a'; ctx.stroke();
-  rr(bx + 4, by + 4, bw - 8, bh - 8, 6); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,217,138,.35)'; ctx.stroke();
-  if (!ents.length) txt('空 · 点成品箱上架', (x0 + x1) / 2, by + bh / 2 + 1, 13, '#ffe9b0', 'center', '#2a180c');
-  groups.forEach((g, gi) => {
-    if (!g.length) return;
-    const cx = xs[gi];
-    const vis = g.slice(0, 3);
-    for (let j = 0; j < vis.length; j++) {
-      const e = vis[j];
-      const px = cx + (vis.length === 1 ? 0 : (j - (vis.length - 1) / 2) * (vis.length === 3 ? 12 : 15));
-      const size = vis.length === 3 ? 12 : vis.length === 2 ? 14 : 18;
-      const layers = Math.min(8, Math.max(1, e.n));
-      const step = Math.max(7, size * 0.46);
-      const b = bounceT[e.type] || 0;
-      const bump = b > 0 ? Math.abs(Math.sin(b * Math.PI * 2)) * 6 : 0;
-      ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = '#120b05';
-      ctx.beginPath(); ctx.ellipse(px, SHELF_BASE_Y - 1, size * 0.5, size * 0.16, 0, 0, TAU); ctx.fill(); ctx.restore();
-      for (let l = 0; l < layers; l++) {
-        const yy = SHELF_BASE_Y - size * 0.42 - l * step - bump;
-        const jx = Math.sin((l + 1) * 3.1 + j + gi) * 1.4;
-        if (e.lvl === RARE_LV && l === layers - 1) {
-          const gl = 0.62 + 0.38 * Math.sin(time * 5 + j * 1.7 + gi);
-          ctx.save(); ctx.globalCompositeOperation = 'lighter';
-          const gr2 = size * 1.5;
-          const rg = ctx.createRadialGradient(px, yy, 2, px, yy, gr2);
-          rg.addColorStop(0, 'rgba(255,232,130,' + (0.82 * gl) + ')');
-          rg.addColorStop(0.5, 'rgba(255,176,44,' + (0.45 * gl) + ')');
-          rg.addColorStop(1, 'rgba(255,140,20,0)');
-          ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(px, yy, gr2, 0, TAU); ctx.fill();
-          ctx.restore();
-        }
-        icon(RMAP[e.type].icon, px + jx, yy, size * (1 - l * 0.015), 1, Math.sin(l * 2.3 + j + gi) * 0.10);
-      }
-      const topY = SHELF_BASE_Y - size * 0.42 - (layers - 1) * step - bump;
-      if (e.lvl === RARE_LV) {
-        for (let s2 = 0; s2 < 3; s2++) {
-          const a = time * 2.3 + s2 * TAU / 3 + j * 1.4 + gi;
-          const sx = px + Math.cos(a) * size * 0.72, sy = topY + Math.sin(a) * size * 0.62;
-          ctx.save(); ctx.globalAlpha = 0.6 + 0.4 * Math.sin(time * 9 + s2 * 2 + j);
-          ctx.fillStyle = s2 === 0 ? '#fffbe0' : '#ffe066';
-          ctx.beginPath(); ctx.arc(sx, sy, 1.9 + (s2 === 0 ? 0.7 : 0), 0, TAU); ctx.fill(); ctx.restore();
-        }
-        const bx2 = px + size * 0.42, by2 = topY - size * 0.42;
-        const br = Math.max(6, Math.round(size * 0.5)), bf = Math.max(8, Math.round(size * 0.62));
-        ctx.beginPath(); ctx.arc(bx2, by2, br, 0, TAU); ctx.fillStyle = '#ffd24d'; ctx.fill();
-        ctx.lineWidth = 2; ctx.strokeStyle = '#7a3a08'; ctx.stroke();
-        txt('极', bx2, by2 + 1, bf, '#5a2604', 'center', null);
-      } else if (e.lvl > 1) {
-        const bx2 = px + size * 0.40, by2 = topY - size * 0.40;
-        const br = Math.max(6, Math.round(size * 0.4)), bf = Math.max(8, Math.round(size * 0.56));
-        ctx.beginPath(); ctx.arc(bx2, by2, br, 0, TAU);
-        ctx.fillStyle = e.lvl === 2 ? '#c9d8e6' : '#ffd24d'; ctx.fill();
-        ctx.lineWidth = 2; ctx.strokeStyle = '#3b2412'; ctx.stroke();
-        txt(String(e.lvl), bx2, by2 + 1, bf, '#3b2412', 'center', null);
-      }
-      txt('×' + e.n, px, topY - size * 0.62 - 5, 11, '#fff2c8', 'center', '#2a180c');
+  const cols = Math.min(ents.length, 8);
+  if (!cols) return;
+  const x0 = SHELF_X[0] - 10, x1 = SHELF_X[SHELF_X.length - 1] + 10;
+  const size = cols >= 8 ? 13 : cols >= 7 ? 14 : cols >= 6 ? 15 : 17;
+  const step = Math.max(6, size * 0.44);
+  const baseY = SHELF_BASE_Y - 8;
+  const xs = [];
+  for (let i = 0; i < cols; i++) xs.push(cols === 1 ? (x0 + x1) / 2 : x0 + i * (x1 - x0) / (cols - 1));
+  const colOf = {};
+  ents.slice(0, cols).forEach((e, i) => {
+    const cx = xs[i];
+    const layers = Math.min(8, Math.max(1, e.n));
+    const b = bounceT[e.type] || 0;
+    const bump = b > 0 ? Math.abs(Math.sin(b * Math.PI * 2)) * 5 : 0;
+    ctx.save(); ctx.globalAlpha = 0.35; ctx.fillStyle = '#120b05';
+    ctx.beginPath(); ctx.ellipse(cx, baseY + 1, size * 0.5, size * 0.16, 0, 0, TAU); ctx.fill(); ctx.restore();
+    for (let l = 0; l < layers; l++) {
+      const yy = baseY - size * 0.5 - l * step - bump;
+      const jx = Math.sin((l + 1) * 3.1 + i) * 1.2;
+      icon(RMAP[e.type].icon, cx + jx, yy, size, 1, Math.sin(l * 2.3 + i) * 0.08);
     }
+    const topY = baseY - size * 0.5 - (layers - 1) * step - bump;
+    if (e.lvl === RARE_LV) { // 极品只加小光点，不要大字
+      const gl = 0.55 + 0.45 * Math.sin(time * 5 + i * 1.7);
+      const gx = cx + size * 0.35, gy = topY - size * 0.35;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const rg = ctx.createRadialGradient(gx, gy, 0.5, gx, gy, size * 0.7);
+      rg.addColorStop(0, 'rgba(255,240,150,' + (0.85 * gl) + ')');
+      rg.addColorStop(1, 'rgba(255,190,60,0)');
+      ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(gx, gy, size * 0.7, 0, TAU); ctx.fill();
+      ctx.restore();
+      ctx.beginPath(); ctx.arc(gx, gy, 2.2, 0, TAU); ctx.fillStyle = '#fff6c0'; ctx.fill();
+    }
+    txt('×' + e.n, cx, baseY + 9, 10, '#ffe9b0', 'center', 'rgba(28,17,9,.82)');
+    colOf[e.type + ':' + e.lvl] = i;
   });
-  tag((x0 + x1) / 2, SHELF_BASE_Y + 16, '货架 ' + shelfUsed() + '/' + shelfCap(), '#ffe680', 'rgba(34,20,10,.94)', 13);
   for (const s of shelfFx) {
     const r = 12 + s.t * 70;
     ctx.save(); ctx.globalAlpha = Math.max(0, 1 - s.t / 0.75);
     ctx.strokeStyle = s.rare ? '#ffd24d' : '#ffe066'; ctx.lineWidth = s.rare ? 5 : 4;
-    const fx2 = [0, 1, 2, 3, 4].map(i => SHELF_X[0] - 10 + i * (SHELF_X[SHELF_X.length - 1] - SHELF_X[0] + 20) / 4)[SHELF_TYPES.indexOf(s.type) % 5];
+    const ci = colOf[s.type + ':' + s.lvl] !== undefined ? colOf[s.type + ':' + s.lvl] : 0;
+    const fx2 = xs[Math.min(ci, xs.length - 1)];
     ctx.beginPath(); ctx.arc(fx2, SHELF_BASE_Y - 30, r, 0, TAU); ctx.stroke();
     if (s.rare) { ctx.globalAlpha *= 0.6; ctx.strokeStyle = '#fff6c0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(fx2, SHELF_BASE_Y - 30, r * 0.62, 0, TAU); ctx.stroke(); }
     ctx.restore();
@@ -2006,6 +2205,25 @@ function drawEmoIcon(kind) {
     return;
   }
 }
+function drawSpeech() {
+  if (!speech || speech.t <= 0) return;
+  const c = speech.c;
+  if (!c || c.dead) { speech = null; return; }
+  const age = speech.dur - speech.t;
+  const a = Math.min(1, age / 0.12, speech.t / 0.3);
+  const h = c.h || NPC_H;
+  const x = clamp(c.x, 80, W - 80), y = c.y - h - 24 + Math.sin(time * 3 + (c.seed || 0)) * 1.5;
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.font = '700 14px "PingFang SC","Microsoft YaHei",sans-serif';
+  const tw = ctx.measureText(speech.text).width;
+  const bw = tw + 16, bh = 24;
+  rr(x - bw / 2, y - bh, bw, bh, 7); ctx.fillStyle = '#fff7e4'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = '#5a3a1e'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 5, y - 1); ctx.lineTo(x, y + 7); ctx.lineTo(x + 5, y - 1); ctx.closePath(); ctx.fillStyle = '#fff7e4'; ctx.fill();
+  ctx.fillStyle = '#4a2a12'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(speech.text, x, y - bh / 2 + 1);
+  ctx.restore();
+}
 function drawEmoji(t) {
   if (!emo || emo.t <= 0) return;
   const c = emo.c;
@@ -2028,7 +2246,7 @@ function drawEmoji(t) {
   ctx.restore();
 }
 function drawCustomer(c, t) {
-  const h = NPC_H; // NPC 统一 88px（画面高度11.5%，比主角 96px 小一号）
+  const h = NPC_H; // NPC 与主角同高 96px，按原比例绘制不拉伸
   const alpha = c.alpha === undefined ? 1 : c.alpha;
   // 脚底只用淡深色小椭圆，贴合脚底（不要白影/大影）
   ctx.save();
@@ -2205,6 +2423,7 @@ function drawCamp() {
   acts.push({ y: hero.y, fn: () => drawCampHero(time) });
   acts.sort((a, b) => a.y - b.y);
   for (const a of acts) a.fn();
+  drawSpeech();
   drawFx();
   drawForgeFx();
   drawFlyIcons();
@@ -2340,8 +2559,8 @@ function enterCave() {
   if (scene !== 'camp' || modalKind || changing) return;
   if (hero.carry.length) { toast('先把货上架，再去山洞'); SFX.deny(); return; }
   if (ST.forge.busy) { toast('还在锻造中，等做完再进山洞'); return; }
-  if (shopOpen || !S.night) { toast('晚上打烊后才能进山洞：白天先营业，再去小屋打烊'); SFX.deny(); return; }
-  if (caveLeft() <= 0) { toast('今晚的进洞次数用完了，直接睡觉吧'); SFX.deny(); return; }
+  if (shopOpen) { toast('营业中，先打烊再去山洞'); SFX.deny(); return; }
+  if (caveLeft() <= 0) { toast('今天的进洞次数用完了，明天再来吧'); SFX.deny(); return; }
   closeRecipe();
   openFloorModal();
 }
@@ -2388,8 +2607,7 @@ function openFloorModal() {
 function beginDive(floor) {
   closeModal();
   if (ST.forge.busy) { toast('还在锻造中，等做完再进山洞'); return; }
-  if (!S.night) { toast('晚上打烊后才能进山洞'); SFX.deny(); return; }
-  if (caveLeft() <= 0) { toast('今晚的进洞次数用完了，直接睡觉吧'); SFX.deny(); return; }
+  if (caveLeft() <= 0) { toast('今天的进洞次数用完了，明天再来吧'); SFX.deny(); return; }
   S.caveRuns = caveRunsUsed() + 1; S.caveRunsDay = S.day;
   save(); refreshHud();
   hero.x = 150; hero.y = 180; hero.facing = 'down'; hero.moving = false; hero.wasMoving = false;
@@ -2417,6 +2635,11 @@ function startCave(floor) {
   Object.assign(cave.player, { x: 512, y: 500, hp: maxhp, maxhp, r: 9, facing: 'down', moving: false, wasMoving: false, walkIdx: 0, walkDist: 0, walkFrame: 0, faceCand: '', faceHold: 0, inv: 0, hurtT: 0, frozen: 0 });
   joy.active = false; joy.dx = 0; joy.dy = 0;
   cave._lx = cave.player.x; cave._ly = cave.player.y;
+  if (hasTalent('fight1')) { // 天赋「山洞老手」：进洞自带 1 次随机强化
+    const a = pickOne(AUGS);
+    applyAug(a);
+    floatText(512, 320, '山洞老手：' + a.name, '#ffe066', 22, 1.6);
+  }
   if (!caveBgs[floor]) buildCaveBg(floor);
   SFX.wave();
   refreshCaveHud();
@@ -2729,7 +2952,8 @@ function killBoss(b) {
   floatText(b.x, b.y - bh * 0.5, '掉落大包 ×' + total, '#c8ffb4', 23, 1.7);
   checkUnlocks();
   // Boss 必掉 2 个宝箱
-  for (let i = 0; i < 2; i++) cave.drops.push({ kind: 'chest', type: null, x: b.x + rnd(-46, 46), y: b.y + rnd(-10, 20), z: 16, age: 0, vx: rnd(-60, 60), vy: rnd(-60, 60), vz: rnd(150, 230), landed: false, mag: false, dead: false, seed: rnd(0, 6) });
+  const bossChestN = 2 + (hasTalent('fight2') ? 1 : 0); // 天赋「宝箱嗅觉」Boss 多掉 1 个宝箱
+  for (let i = 0; i < bossChestN; i++) cave.drops.push({ kind: 'chest', type: null, x: b.x + rnd(-46, 46), y: b.y + rnd(-10, 20), z: 16, age: 0, vx: rnd(-60, 60), vy: rnd(-60, 60), vz: rnd(150, 230), landed: false, mag: false, dead: false, seed: rnd(0, 6) });
   S.tp += 1;
   floatText(b.x, b.y - bh * 0.78, '天赋点 +1', '#ffe066', 26, 1.7);
   if (!S.firstClear[cave.floor - 1]) {
@@ -2749,7 +2973,7 @@ function endCave(reason) {
   const kept = {};
   for (const m of MATS) {
     const n = cave.loot[m.k] || 0;
-    const add = reason === 'clear' ? n : Math.floor(n / 2);
+    const add = Math.floor(n * (reason === 'clear' ? 1 : 0.5) * (1 + (hasTalent('fight3') ? 0.2 : 0))); // 天赋「满载而归」材料 +20%
     kept[m.k] = add;
     if (add > 0) S.mats[m.k] = (S.mats[m.k] || 0) + add;
   }
@@ -2762,13 +2986,15 @@ function endCave(reason) {
   hero.x = 150; hero.y = 184; hero.facing = 'down'; hero.moving = false; hero.wasMoving = false;
   hero.walkFrame = 0; hero.walkIdx = 0; hero.walkDist = 0;
   hideAct();
+  const wasNight = S.night;
   afterSummary = () => {
     hero.outfit = 'shop';
     hero.facing = 'down';
     hero.walkFrame = 0;
     SFX.sign();
     refreshHud();
-    sleepNextDay('从山洞回来倒头就睡…第 ' + (S.day + 1) + ' 天开始了');
+    if (wasNight) sleepNextDay('从山洞回来倒头就睡…第 ' + (S.day + 1) + ' 天开始了');
+    else toast('从山洞回来了，继续备货吧');
   };
   showSummary(reason);
 }
@@ -3596,7 +3822,7 @@ function refreshRecipe() {
   if (!recipeOpen) return;
   for (const r of RECIPES) {
     const el = recipeEls[r.id]; if (!el) continue;
-    const show = r.st === recipeStation;
+    const show = r.st === recipeStation && recipeUnlocked(r);
     el.b.style.display = show ? '' : 'none';
     if (!show) continue;
     const locked = !recipeUnlocked(r);
@@ -3618,7 +3844,7 @@ function refreshRecipe() {
   const st = ST.forge;
   $('stationSub').textContent = st.busy
     ? '锻造中：' + RMAP[st.busy.id].name + '…'
-    : '用材料锻造装备，偶尔敲出「极品」（卖价翻倍、上架发光吸引顾客）；成品进院子成品箱，点成品箱自选上架/下架，也可抱起送到后墙外自动上架';
+    : '用材料锻造装备，解锁一件才会出现在列表里；偶尔敲出「极品」（卖价翻倍）；成品进院子成品箱，可点上架台或抱起送到后墙外自动上架';
   $('shelfNote').textContent = '货架格 ' + shelfUsed() + '/' + shelfCap() + ' · 件数 ' + totalProd() + (hero.carry.length ? ' · 抱着 ' + hero.carry.length : '');
 }
 function openRecipe(st) {
@@ -3636,9 +3862,10 @@ function openModal(kind, title) {
   $('modalTitle').textContent = title;
   $('modalBody').innerHTML = '';
   $('modalFoot').innerHTML = '';
+  const box = document.querySelector('.modal-box'); if (box) box.classList.remove('wide');
   $('modal').style.display = 'flex';
 }
-function closeModal() { $('modal').style.display = 'none'; modalKind = null; }
+function closeModal() { if (modalKind === 'talent') talentView = null; $('modal').style.display = 'none'; modalKind = null; }
 function shelfPut(type, lvl, n) {
   let moved = 0;
   for (let i = 0; i < n; i++) {
@@ -4083,8 +4310,8 @@ function openHelp() {
     '2. 走进店铺（左端侧门可进）站到柜台后，点「开业」。街上一直有忍者来往，开业后路过的客人有概率停下：一部分走到柜台前排队，一部分进店在货架前逛一逛（头顶冒♪或？），看中后到收银台前等交货，最多同时 3 人在店内。头顶显示想要的武器和耐心条。站在柜台后或收银台附近点顾客交货，钱会飞到店内右边的收银台；走近收银台点「收钱」入账，或者去小屋打烊自动收。',
     '3. 走近右边小屋点「打烊」结束营业，进入夜晚：打烊弹窗里可以用「金币 + 累计销量」升级店铺 1-4 级（升级后换整张新地图，金光粒子、彩带、欢呼音效），也可以升级能力。夜晚才能进山洞，出洞后会自动睡觉进入下一天；不想进洞就点「直接睡觉」。解锁不按天数：按累计销量 + 通关层数，节奏更快。',
     '3.5 店铺门口左侧有委托板：每天 3 个委托，要指定武器数量，交货奖励金币翻倍 + 材料，只限当天（打烊后刷新）；点委托板或走近按「委托」查看。',
-    '4. 晚上打烊后走近左上山洞选层进洞（白天不开放）：共 10 层，每层 5 波，第 5 波是 Boss；前期先开 1-5 层，通关第 5 层后自动开放 6-7 层，通关第 7 层后自动开放 8-10 层。每层掉对应材料：1 铁片 / 2 兽骨 / 3 蓝水晶 / 4 精铁 / 5 火焰石 / 6 寒冰石 / 7 雷电石 / 8 暗影石 / 9 龙骨 / 10 星辰石，依次解锁更贵的 10 种装备。简化肉鸽玩法：按住屏幕 360 度拖动走位，自动攻击最近的怪；每清完一波三选一挑流派强化（攻击 / 攻速 / 多发 / 爆炸 / 回血 / 移速 / 暴击 / 冰霜），只在本趟有效。打怪掉的材料自动飞向你，偶尔掉爱心回血，精英和 Boss 掉宝箱；10 个 Boss 技能各不相同（冲刺 / 召唤 / 毒圈 / 弹幕 / 冰冻 / 雷电链 / 分身 / 火墙 / 吸血 / 全屏红圈），红圈预警记得走位躲开。打不过可撤退（材料保留一半）。',
-    '5. 营地左上的枯树是天赋树：用天赋点按顺序点亮经营天赋（锻造速度 / 锻造品质 / 客流 / 顾客耐心 / 货架扩容 / 极品溢价 / 每日进洞 / 小帮工学徒·伙计·掌柜），点亮越多树越茂盛；洞内战斗数值只由本趟三选一强化决定，天赋不加强战斗。',
+    '4. 走近左上山洞选层进洞（白天晚上都能进，营业中要先打烊）：每天可进 2 次，随天数或店铺等级提升到 3-5 次；共 10 层，每层 5 波，第 5 波是 Boss；前期先开 1-5 层，通关第 5 层后自动开放 6-7 层，通关第 7 层后自动开放 8-10 层。每层掉对应材料：1 铁片 / 2 兽骨 / 3 蓝水晶 / 4 精铁 / 5 火焰石 / 6 寒冰石 / 7 雷电石 / 8 暗影石 / 9 龙骨 / 10 星辰石，依次解锁更贵的 10 种装备。简化肉鸽玩法：按住屏幕 360 度拖动走位，自动攻击最近的怪；每清完一波三选一挑流派强化（攻击 / 攻速 / 多发 / 爆炸 / 回血 / 移速 / 暴击 / 冰霜），只在本趟有效。打怪掉的材料自动飞向你，偶尔掉爱心回血，精英和 Boss 掉宝箱；10 个 Boss 技能各不相同（冲刺 / 召唤 / 毒圈 / 弹幕 / 冰冻 / 雷电链 / 分身 / 火墙 / 吸血 / 全屏红圈），红圈预警记得走位躲开。打不过可撤退（材料保留一半）。',
+    '5. 营地左上的枯树是网状天赋树：从中心「杂货铺」分出战斗（山洞老手/宝箱嗅觉/满载而归）、经营（客流/锻造速度/锻造品质/顾客耐心/货架扩容/极品溢价）、后勤（每日进洞/小帮工学徒·伙计·掌柜）三条分支，点亮相邻节点才解锁下一层，点节点看说明再确认点亮；点亮越多树越茂盛。洞内战斗数值仍只由本趟三选一强化决定。',
     '6. 锻造偶尔会敲出「极品」装备：卖价翻倍（×2），主角会高兴地跳起来；极品上架后金光环绕，还会吸引更多顾客进店。铁砧上方的小绿条是锻造进度，每敲一下都有叮当声和飞溅火花；升级里的「锻造速度」可以让敲得更快。右上角 ☰ 菜单里的「音效 开/关」可随时静音（同时停 BGM 与音效）。背景音乐直接使用仓库里的夜市 BGM（准备 / 营业 / 山洞三首循环，切换淡入淡出 1 秒，Boss 时压低音量叠加鼓点），金币 / 开市铃 / 收钱也换成仓库市集音效，其余敲击、火花、技能音效为代码合成。',
     '金币、天数、库存、天赋、解锁进度都会自动保存。'
   ];
@@ -4285,6 +4512,7 @@ function loop(ts) {
   last = ts; time = ts / 1000;
   if (scene === 'camp') { updateCamp(dt); if (scene === 'camp') drawCamp(); else drawCave(); }
   else { updateCave(dt); if (scene === 'cave') drawCave(); else drawCamp(); }
+  if (modalKind === 'talent' && talentView) drawTalentTree(time);
   updateLight(dt);
   updateBgm();
   uiTick(dt);
