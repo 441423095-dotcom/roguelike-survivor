@@ -339,7 +339,7 @@ function defaultState() {
     sold: 0, tp: 0, talents: [], firstClear: [false, false, false, false, false, false, false, false, false, false],
     kills: 0, killsClaimed: 0, pendingGold: 0, noticed: {},
     introSeen: false, allUnlocked: false, sfx: true,
-    caveRuns: 0, caveRunsDay: 1, shopLv: 1, comm: null
+    caveRuns: 0, caveRunsDay: 1, shopLv: 1, comm: null, night: false
   };
 }
 function loadState() {
@@ -372,6 +372,7 @@ function loadState() {
     d.caveRuns = Math.max(0, s.caveRuns | 0);
     d.caveRunsDay = Math.max(1, s.caveRunsDay | 0);
     d.shopLv = Math.min(4, Math.max(1, (s.shopLv | 0) || 1));
+    d.night = !!s.night;
     if (s.comm && typeof s.comm === 'object' && s.comm.day === d.day && Array.isArray(s.comm.list)) d.comm = s.comm;
     return d;
   } catch (e) { return d; }
@@ -446,6 +447,7 @@ const NPC_H = Math.round(H * 0.115); // 88：NPC 统一 11.5%，比主角（96px
 const MAX_CUSTOMERS_ONSCREEN = 5; // 同屏NPC顾客上限5
 const NPC_WALK_SEQ = [0, 1, 0, 2]; // NPC：站立→左脚→站立→右脚；停下回0
 const NPC_BACK_KEYS = { blue: 'blueBack', pink: 'pinkBack', green: 'greenBack', samurai: 'samuraiBack', ronin: 'roninBack', farmer: 'farmerBack', monk: 'monkBack' };
+const NPC_SIDE_K = { blue: 0.93, pink: 0.73, green: 0.67, samurai: 0.69, ronin: 0.69, farmer: 0.63, monk: 0.80 }; // 侧面帧横向压到与背面同宽
 const NPC_STRIDE_K = 0.30; // 步幅适中：每移动约 0.30×身高切一帧
 const hero = { x: 470, y: 566, facing: 'down', outfit: 'shop', moving: false, wasMoving: false, walkIdx: 0, walkDist: 0, walkFrame: 0, faceCand: '', faceHold: 0, carry: [], jumpT: 0 };
 
@@ -621,7 +623,7 @@ function updateLight(dt) {
     r = 255; g = Math.round(255 - 115 * k); b = Math.round(255 - 215 * k); a = 0.12 * k;
   } else {
     const k = clamp(light.cur - 1, 0, 1);
-    r = Math.round(255 - 245 * k); g = Math.round(140 - 125 * k); b = Math.round(40 + 10 * k); a = 0.12 + 0.33 * k;
+    r = Math.round(255 - 247 * k); g = Math.round(140 - 126 * k); b = Math.round(40 + 12 * k); a = 0.12 + 0.42 * k;
   }
   ll.style.backgroundColor = 'rgba(' + r + ',' + g + ',' + b + ',' + a.toFixed(3) + ')';
   lg.style.opacity = (clamp((light.cur - 0.35) / 0.9, 0, 1) * 0.9).toFixed(2);
@@ -794,9 +796,9 @@ function drawHeroEntity(x, y, facing, outfit, frame, moving, t, opts) {
   const alpha = opts.alpha === undefined ? 1 : opts.alpha;
   // 脚下影子固定在地面
   ctx.save();
-  ctx.globalAlpha = 0.17 * alpha;
+  ctx.globalAlpha = 0.21 * alpha;
   ctx.fillStyle = '#1c1208';
-  ctx.beginPath(); ctx.ellipse(x, y - 1, HERO_H * 0.155, HERO_H * 0.032, 0, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x, y - 1, HERO_H * 0.17, HERO_H * 0.036, 0, 0, TAU); ctx.fill();
   ctx.restore();
   const view = facing === 'down' ? 'Front' : facing === 'up' ? 'Back' : 'Side';
   let key;
@@ -1285,11 +1287,11 @@ function computeAct() {
   const list = [];
   const d = h => Math.hypot(hero.x - h.x, (hero.y - 10) - h.y);
   let dd;
-  dd = d(HOT.cave); if (dd < HOT.cave.r) list.push({ key: 'cave', label: '进山洞', fn: enterCave, d: dd });
+  dd = d(HOT.cave); if (dd < HOT.cave.r) list.push({ key: 'cave', label: S.night ? '进山洞' : '山洞·夜晚开放', fn: enterCave, d: dd });
   dd = d(HOT.forge); if (dd < HOT.forge.r) list.push({ key: 'forge', label: '锻造', fn: () => openRecipe('forge'), d: dd });
   dd = d(HOT.talent); if (dd < HOT.talent.r) list.push({ key: 'talent', label: '天赋', fn: openTalent, d: dd });
-  dd = d(HOT.stall); if (dd < HOT.stall.r && !shopOpen) list.push({ key: 'open', label: '开业', fn: openShop, d: dd });
-  dd = d(HOT.house); if (dd < HOT.house.r) list.push({ key: 'house', label: shopOpen ? '打烊' : '睡觉', fn: endDay, d: dd });
+  dd = d(HOT.stall); if (dd < HOT.stall.r && !shopOpen && !S.night) list.push({ key: 'open', label: '开业', fn: openShop, d: dd });
+  dd = d(HOT.house); if (dd < HOT.house.r) list.push({ key: 'house', label: shopOpen ? '打烊' : (S.night ? '睡觉/升级' : '休息'), fn: endDay, d: dd });
   dd = d(HOT.counter); if (dd < HOT.counter.r && S.pendingGold > 0) list.push({ key: 'cash', label: '收钱', fn: collectCash, d: dd });
   dd = d(HOT.comm); if (dd < HOT.comm.r) list.push({ key: 'comm', label: '委托', fn: openComm, d: dd });
   if (!list.length) return null;
@@ -1564,28 +1566,40 @@ function drawShelfStock() {
   const ents = shelfEntries();
   const groups = [[], [], [], [], []];
   ents.forEach((e, i) => groups[i % 5].push(e));
+  const k = Math.max(0.84, SHELF_ICON_K);
+  const x0 = SHELF_X[0], x1 = SHELF_X[SHELF_X.length - 1];
+  const bw = (x1 - x0) + 56 * k, bh = 48 * k;
+  const bx = (x0 + x1) / 2 - bw / 2, by = SHELF_BASE_Y - bh + 8;
+  const xs = [0, 1, 2, 3, 4].map(i => x0 - 10 + i * (x1 - x0 + 20) / 4);
+  // 木质货架底板（深木色 + 金边）：让货架和货物在场景里一眼看清
+  rr(bx, by, bw, bh, 9); ctx.fillStyle = 'rgba(32,19,9,.82)'; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = '#ffd98a'; ctx.stroke();
+  rr(bx + 4, by + 4, bw - 8, bh - 8, 6); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,217,138,.35)'; ctx.stroke();
+  tag((x0 + x1) / 2, by - 9, '货架 ' + shelfUsed() + '/' + shelfCap(), '#ffe680', 'rgba(34,20,10,.94)', 14);
+  if (!ents.length) txt('空 · 点成品箱上架', (x0 + x1) / 2, by + bh / 2 + 1, 13, '#ffe9b0', 'center', '#2a180c');
   groups.forEach((g, gi) => {
     if (!g.length) return;
-    const cx = SHELF_X[gi];
-    const total = g.reduce((a, b) => a + b.n, 0);
+    const cx = xs[gi];
     const vis = g.slice(0, 2);
     const cols = vis.length;
-    const size = (cols === 1 ? 27 : 22) * SHELF_ICON_K;
-    const gapX = size * 1.28;
+    const size = (cols === 1 ? 36 : 22) * k;
+    const gapX = size * 1.1;
     for (let j = 0; j < vis.length; j++) {
       const px = cx + (j - (cols - 1) / 2) * gapX;
-      const py = SHELF_BASE_Y - size * 0.5;
+      const py = SHELF_BASE_Y - size * 0.5 - 1;
       const e = vis[j];
       const b = bounceT[e.type] || 0;
       let sc = 1, dy = 0;
-      if (b > 0) { const k = Math.abs(Math.sin(b * Math.PI * 2)); sc = 1 + 0.22 * k; dy = -5 * k; }
+      if (b > 0) { const kk = Math.abs(Math.sin(b * Math.PI * 2)); sc = 1 + 0.22 * kk; dy = -5 * kk; }
+      ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = '#120b05';
+      ctx.beginPath(); ctx.ellipse(px, py + size * 0.46, size * 0.46, size * 0.15, 0, 0, TAU); ctx.fill(); ctx.restore();
       if (e.lvl === RARE_LV) {
         const gl = 0.62 + 0.38 * Math.sin(time * 5 + j * 1.7 + gi);
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
         const gr2 = size * 1.35;
         const rg = ctx.createRadialGradient(px, py + dy, 2, px, py + dy, gr2);
-        rg.addColorStop(0, 'rgba(255,232,130,' + (0.78 * gl) + ')');
-        rg.addColorStop(0.5, 'rgba(255,176,44,' + (0.42 * gl) + ')');
+        rg.addColorStop(0, 'rgba(255,232,130,' + (0.82 * gl) + ')');
+        rg.addColorStop(0.5, 'rgba(255,176,44,' + (0.45 * gl) + ')');
         rg.addColorStop(1, 'rgba(255,140,20,0)');
         ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(px, py + dy, gr2, 0, TAU); ctx.fill();
         ctx.restore();
@@ -1600,29 +1614,27 @@ function drawShelfStock() {
           ctx.beginPath(); ctx.arc(sx, sy, 1.9 + (s2 === 0 ? 0.7 : 0), 0, TAU); ctx.fill();
           ctx.restore();
         }
-        const bx = px + size * 0.40, by = py + dy - size * 0.40;
-        ctx.beginPath(); ctx.arc(bx, by, 9, 0, TAU); ctx.fillStyle = '#ffd24d'; ctx.fill();
+        const bx2 = px + size * 0.40, by2 = py + dy - size * 0.40;
+        ctx.beginPath(); ctx.arc(bx2, by2, 9, 0, TAU); ctx.fillStyle = '#ffd24d'; ctx.fill();
         ctx.lineWidth = 2; ctx.strokeStyle = '#7a3a08'; ctx.stroke();
-        txt('极', bx, by + 1, 11, '#5a2604', 'center', null);
+        txt('极', bx2, by2 + 1, 11, '#5a2604', 'center', null);
       } else if (e.lvl > 1) {
-        const bx = px + size * 0.36, by = py + dy - size * 0.36;
-        ctx.beginPath(); ctx.arc(bx, by, 6.5, 0, TAU);
+        const bx2 = px + size * 0.36, by2 = py + dy - size * 0.36;
+        ctx.beginPath(); ctx.arc(bx2, by2, 7, 0, TAU);
         ctx.fillStyle = e.lvl === 2 ? '#c9d8e6' : '#ffd24d'; ctx.fill();
         ctx.lineWidth = 2; ctx.strokeStyle = '#3b2412'; ctx.stroke();
-        txt(String(e.lvl), bx, by + 1, 10, '#3b2412', 'center', null);
+        txt(String(e.lvl), bx2, by2 + 1, 10, '#3b2412', 'center', null);
       }
-      txt('×' + e.n, px, py + dy + size * 0.66, 12, '#fff2c8', 'center', '#2a180c');
+      txt('×' + e.n, px + size * 0.30, py + dy + size * 0.44, 13, '#fff2c8', 'center', '#2a180c');
     }
-    const ty = SHELF_BASE_Y - size * 1.16 - 10;
-    if (SHELF_ICON_K < 0.95) txt('共' + total, cx, ty, 12, '#ffe9b0', 'center', '#2a180c');
-    else tag(cx, ty, '共' + total, '#ffe9b0', 'rgba(28,17,9,.8)', 12);
   });
   for (const s of shelfFx) {
     const r = 12 + s.t * 70;
     ctx.save(); ctx.globalAlpha = Math.max(0, 1 - s.t / 0.75);
     ctx.strokeStyle = s.rare ? '#ffd24d' : '#ffe066'; ctx.lineWidth = s.rare ? 5 : 4;
-    ctx.beginPath(); ctx.arc(SHELF_X[SHELF_TYPES.indexOf(s.type) % 5], SHELF_BASE_Y - 34, r, 0, TAU); ctx.stroke();
-    if (s.rare) { ctx.globalAlpha *= 0.6; ctx.strokeStyle = '#fff6c0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(SHELF_X[SHELF_TYPES.indexOf(s.type) % 5], SHELF_BASE_Y - 34, r * 0.62, 0, TAU); ctx.stroke(); }
+    const fx2 = [0, 1, 2, 3, 4].map(i => SHELF_X[0] - 10 + i * (SHELF_X[SHELF_X.length - 1] - SHELF_X[0] + 20) / 4)[SHELF_TYPES.indexOf(s.type) % 5];
+    ctx.beginPath(); ctx.arc(fx2, SHELF_BASE_Y - 30, r, 0, TAU); ctx.stroke();
+    if (s.rare) { ctx.globalAlpha *= 0.6; ctx.strokeStyle = '#fff6c0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(fx2, SHELF_BASE_Y - 30, r * 0.62, 0, TAU); ctx.stroke(); }
     ctx.restore();
   }
 }
@@ -1778,8 +1790,8 @@ function drawCustomer(c, t) {
   const alpha = c.alpha === undefined ? 1 : c.alpha;
   // 脚底只用淡深色小椭圆，贴合脚底（不要白影/大影）
   ctx.save();
-  ctx.fillStyle = 'rgba(16,10,6,.17)';
-  ctx.beginPath(); ctx.ellipse(c.x, c.y - 1, h * 0.155, h * 0.034, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(16,10,6,.20)';
+  ctx.beginPath(); ctx.ellipse(c.x, c.y - 1, h * 0.17, h * 0.036, 0, 0, TAU); ctx.fill();
   ctx.restore();
   // 排队/逛货架/等结账站定时用背面图；走路时侧面三帧按步幅轮换
   const useBack = !c.moving && (c.state === 'queue' || c.state === 'toqueue' || c.state === 'browse' || c.state === 'cashwait');
@@ -1802,7 +1814,8 @@ function drawCustomer(c, t) {
     ctx.imageSmoothingEnabled = true;
     if (alpha !== 1) ctx.globalAlpha = alpha;
     ctx.translate(c.x, c.y);
-    if (mirror) ctx.scale(-1, 1);
+    const sk = useBack ? 1 : (NPC_SIDE_K[c.person] || 1);
+    if (mirror) ctx.scale(-sk, 1); else if (sk !== 1) ctx.scale(sk, 1);
     ctx.drawImage(im, -dw / 2, -dh, dw, dh);
     ctx.restore();
   }
@@ -1939,7 +1952,6 @@ function drawCamp() {
   drawFinishedPiles();
   drawCoinCash();
   drawSign();
-  tag(150, 150, '今日进洞 ' + caveRunsUsed() + '/' + caveLimit(), '#ffe9b0', 'rgba(28,17,9,.8)');
   drawBubbles();
   drawHotGlow(540, 168, 54, 14, hotOn('forge'));
   drawHotGlow(TALENT_TREE.x, TALENT_TREE.y, 36, 10, canBuyNextTalent());
@@ -2089,8 +2101,8 @@ function enterCave() {
   if (scene !== 'camp' || modalKind || changing) return;
   if (hero.carry.length) { toast('先把货上架，再去山洞'); SFX.deny(); return; }
   if (ST.forge.busy) { toast('还在锻造中，等做完再进山洞'); return; }
-  if (shopOpen) { toast('先去小屋打烊睡觉，再去山洞'); return; }
-  if (caveLeft() <= 0) { toast('今天的进洞次数用完了，明天再来吧'); SFX.deny(); return; }
+  if (shopOpen || !S.night) { toast('晚上打烊后才能进山洞：白天先营业，再去小屋打烊'); SFX.deny(); return; }
+  if (caveLeft() <= 0) { toast('今晚的进洞次数用完了，直接睡觉吧'); SFX.deny(); return; }
   closeRecipe();
   openFloorModal();
 }
@@ -2137,7 +2149,8 @@ function openFloorModal() {
 function beginDive(floor) {
   closeModal();
   if (ST.forge.busy) { toast('还在锻造中，等做完再进山洞'); return; }
-  if (caveLeft() <= 0) { toast('今天的进洞次数用完了，明天再来吧'); SFX.deny(); return; }
+  if (!S.night) { toast('晚上打烊后才能进山洞'); SFX.deny(); return; }
+  if (caveLeft() <= 0) { toast('今晚的进洞次数用完了，直接睡觉吧'); SFX.deny(); return; }
   S.caveRuns = caveRunsUsed() + 1; S.caveRunsDay = S.day;
   save(); refreshHud();
   hero.x = 150; hero.y = 180; hero.facing = 'down'; hero.moving = false; hero.wasMoving = false;
@@ -2516,6 +2529,7 @@ function endCave(reason) {
     hero.walkFrame = 0;
     SFX.sign();
     refreshHud();
+    sleepNextDay('从山洞回来倒头就睡…第 ' + (S.day + 1) + ' 天开始了');
   };
   showSummary(reason);
 }
@@ -3320,15 +3334,17 @@ function refreshHud() {
   $('dayTxt').textContent = S.day;
   $('goldTxt').textContent = S.gold;
   $('shelfTxt').textContent = shelfUsed() + '/' + shelfCap();
-  $('phasePill').textContent = shopOpen ? '营业中' : '准备中';
+  $('phasePill').textContent = shopOpen ? '营业中' : (S.night ? '夜晚' : '准备中');
+  $('phasePill').classList.toggle('night', !shopOpen && !!S.night);
   const tt = $('talentTxt'); if (tt) tt.textContent = S.tp;
   const slv = $('shopLvTxt'); if (slv) slv.textContent = 'Lv.' + (S.shopLv || 1);
   const wt = $('whTxt'); if (wt) wt.textContent = whTotal();
   const ct = $('caveTxt'); if (ct) ct.textContent = caveRunsUsed() + '/' + caveLimit();
   let hint;
   if (hero.carry.length) hint = '抱着 ' + hero.carry.length + ' 件装备，走到店铺后墙外的后路会自动上架（也可先放回成品箱）';
-  else if (shopOpen) hint = '站在柜台后点排队顾客交货 · 去收银台收钱 · 去小屋打烊睡觉';
-  else hint = '进洞采材料 → 后院锻造 → 点成品箱上架 → 店内柜台后开业';
+  else if (shopOpen) hint = '站在柜台后点排队顾客交货 · 去收银台收钱 · 去小屋打烊，晚上才能进山洞';
+  else if (S.night) hint = '夜晚：去左上山洞选层（出洞自动睡觉）· 或去小屋直接睡觉';
+  else hint = '白天：后院锻造 → 点货架/成品箱上架 → 店内柜台后开业（晚上打烊后进山洞）';
   $('hintBar').textContent = hint;
   refreshRecipe();
 }
@@ -3404,7 +3420,7 @@ function shelfTake(type, lvl, n) {
 }
 function shelfPutAll() {
   let moved = 0;
-  for (const r of RECIPES) for (let l = 1; l <= 3; l++) {
+  for (const r of RECIPES) for (let l = 4; l >= 1; l--) {
     while (S.pile[r.id][l - 1] > 0) {
       if (cnt(r.id, l) <= 0 && shelfUsed() >= shelfCap()) {
         toast('货架格满了：' + shelfUsed() + '/' + shelfCap() + ' 格');
@@ -3424,68 +3440,62 @@ function openShelfBin() {
   if (scene !== 'camp' || changing) return;
   if (modalKind && modalKind !== 'bin') return;
   closeRecipe();
-  openModal('bin', '成品箱 · 上架 / 下架');
+  openModal('bin', '上架台 · 货架与成品箱');
   const body = $('modalBody');
+  const cap = shelfCap(), used = shelfUsed();
   const sub = document.createElement('div'); sub.className = 'msub';
-  sub.textContent = '货架格 ' + shelfUsed() + ' / ' + shelfCap() + ' 格（随店铺等级扩容 12 / 18 / 24 / 36）· 同种同等级堆叠占 1 格 · 顾客只会买已上架的装备';
+  sub.textContent = '点成品箱卡片整叠上架 · 点货架卡片整叠收回 · 同种同档占 1 格';
   body.appendChild(sub);
-  const mkRow = (type, lvl, n, onShelf) => {
-    const r = RMAP[type];
-    const row = document.createElement('div'); row.className = 'urow';
-    const ic = iconCvs(r.icon, 36);
-    row.appendChild(ic);
-    const info = document.createElement('div'); info.className = 'uinfo';
-    const nm = document.createElement('div'); nm.className = 'uname';
-    const isRare = lvl === RARE_LV;
-    nm.textContent = (isRare ? '★极品 ' : lvl + '级 ') + r.name + ' ×' + n;
-    if (isRare) nm.style.color = '#b86a00';
-    const ds = document.createElement('div'); ds.className = 'udesc';
-    ds.textContent = (isRare ? '极品卖价 ×2（翻倍），上架发光吸引顾客' : '1级卖 ' + r.price + ' 金（2级×2，3级×4，极品×2）') + (onShelf ? ' · 已在货架' : ' · 在成品箱');
-    info.appendChild(nm); info.appendChild(ds);
-    row.appendChild(info);
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'ubuy';
-    if (onShelf) {
-      b.textContent = '下架';
-      b.addEventListener('click', () => { shelfTake(type, lvl, n); openShelfBin(); });
-    } else {
-      b.textContent = '上架';
-      b.addEventListener('click', () => { shelfPut(type, lvl, n); openShelfBin(); });
-    }
-    row.appendChild(b);
-    return row;
+
+  const mkCard = (type, lvl, n, onShelf) => {
+    const r = RMAP[type], isRare = lvl === RARE_LV;
+    const c = document.createElement('button'); c.type = 'button';
+    c.className = 'binCard' + (isRare ? ' rare' : '') + (onShelf ? ' on' : '');
+    c.appendChild(iconCvs(r.icon, 40));
+    const nm = document.createElement('div'); nm.className = 'bcName'; nm.textContent = r.name;
+    const lv = document.createElement('div'); lv.className = 'bcLv' + (isRare ? ' rare' : '');
+    lv.textContent = isRare ? '★极品' : lvl + '级';
+    const ct = document.createElement('div'); ct.className = 'bcCnt'; ct.textContent = '×' + n;
+    const pr = document.createElement('div'); pr.className = 'bcPrice';
+    const mul = isRare ? 2 : Math.pow(2, lvl - 1);
+    pr.textContent = Math.round(r.price * mul * (1 + 0.15 * (S.day - 1))) + ' 金';
+    c.appendChild(nm); c.appendChild(lv); c.appendChild(ct); c.appendChild(pr);
+    if (onShelf) c.addEventListener('click', () => { shelfTake(type, lvl, n); openShelfBin(); });
+    else c.addEventListener('click', () => { shelfPut(type, lvl, n); openShelfBin(); });
+    return c;
   };
-  const cols = document.createElement('div'); cols.className = 'binCols';
-  const colL = document.createElement('div'); colL.className = 'binCol';
-  const colR = document.createElement('div'); colR.className = 'binCol';
+
+  // 货架格子
   const h1 = document.createElement('div'); h1.className = 'binHead';
-  h1.textContent = '货架（' + shelfUsed() + '/' + shelfCap() + ' 格）';
-  colL.appendChild(h1);
+  h1.innerHTML = '货架 <span class="binCnt">' + used + ' / ' + cap + ' 格</span><span class="binHint">点卡片收回成品箱</span>';
+  body.appendChild(h1);
+  const grid1 = document.createElement('div'); grid1.className = 'shelfGrid';
   const on = shelfEntries();
-  const list1 = document.createElement('div'); list1.className = 'uList';
-  if (!on.length) {
-    const e = document.createElement('div'); e.className = 'msub'; e.textContent = '货架是空的，从下面成品箱选装备上架吧';
-    list1.appendChild(e);
-  } else on.forEach(e => list1.appendChild(mkRow(e.type, e.lvl, e.n, true)));
-  colL.appendChild(list1);
-  const h2 = document.createElement('div'); h2.className = 'binHead';
+  on.forEach(e => grid1.appendChild(mkCard(e.type, e.lvl, e.n, true)));
+  for (let i = used; i < cap; i++) {
+    const e = document.createElement('div'); e.className = 'slotEmpty'; e.textContent = '空';
+    grid1.appendChild(e);
+  }
+  body.appendChild(grid1);
+
+  // 成品箱
   let pileTotal = 0; for (const r of RECIPES) for (const c of S.pile[r.id]) pileTotal += c;
-  h2.textContent = '成品箱（共 ' + pileTotal + ' 件）';
-  colR.appendChild(h2);
-  const list2 = document.createElement('div'); list2.className = 'uList';
+  const h2 = document.createElement('div'); h2.className = 'binHead';
+  h2.innerHTML = '成品箱 <span class="binCnt">共 ' + pileTotal + ' 件</span><span class="binHint">点卡片一下全部上架</span>';
+  body.appendChild(h2);
+  const grid2 = document.createElement('div'); grid2.className = 'binGrid';
   if (!pileTotal) {
-    const e = document.createElement('div'); e.className = 'msub'; e.textContent = '成品箱是空的，去后院锻造炉做装备吧';
-    list2.appendChild(e);
+    const e = document.createElement('div'); e.className = 'binEmpty'; e.textContent = '成品箱是空的，去后院锻造炉做装备吧';
+    grid2.appendChild(e);
   } else {
     for (const r of RECIPES) for (let l = 4; l >= 1; l--) {
       const n = S.pile[r.id][l - 1];
-      if (n > 0) list2.appendChild(mkRow(r.id, l, n, false));
+      if (n > 0) grid2.appendChild(mkCard(r.id, l, n, false));
     }
   }
-  colR.appendChild(list2);
-  cols.appendChild(colL); cols.appendChild(colR);
-  body.appendChild(cols);
+  body.appendChild(grid2);
   const foot = $('modalFoot');
-  foot.appendChild(bigBtn('全部上架', () => { shelfPutAll(); openShelfBin(); }));
+  foot.appendChild(bigBtn('一键全部上架', () => { shelfPutAll(); openShelfBin(); }));
   foot.appendChild(bigBtn('关闭', closeModal, 'ghost'));
 }
 
@@ -3631,10 +3641,10 @@ function upDesc(u) {
   return '顾客耐心 ' + (24 + 4 * l) + ' 秒' + (l < u.max ? ' → ' + (24 + 4 * (l + 1)) + ' 秒' : '（已满级）');
 }
 function buildUpgradeModal() {
-  openModal('upgrade', '打烊啦！今日收入 +' + earnToday + ' 金');
+  openModal('upgrade', S.night ? '打烊啦！夜晚到了' : '休息一下');
   const body = $('modalBody');
   const sub = document.createElement('div'); sub.className = 'msub';
-  sub.textContent = '卖出 ' + soldToday + ' 件商品 · 金币 ' + S.gold + (S.tp > 0 ? ' · 天赋点 ' + S.tp : '') + '，用金币升级店铺吧';
+  sub.textContent = '今日收入 +' + earnToday + ' 金 · 卖出 ' + soldToday + ' 件 · 金币 ' + S.gold + (S.tp > 0 ? ' · 天赋点 ' + S.tp : '') + ' · 先升级再决定进洞或睡觉';
   body.appendChild(sub);
   // 店铺升级（金币 + 累计销量）
   const lv = S.shopLv || 1;
@@ -3690,16 +3700,26 @@ function buildUpgradeModal() {
     upRows.push({ u, btn, lv, ds });
   }
   refreshUpgradeRows();
-  const btn = bigBtn('睡觉 · 开始第 ' + (S.day + 1) + ' 天', () => {
-    S.day++; earnToday = 0; soldToday = 0; light.target = 0; save(); closeModal(); refreshHud();
-    checkUnlocks();
-    toast('第 ' + S.day + ' 天开始了，先去备货或进洞');
-  });
-  $('modalFoot').appendChild(btn);
+  const foot = $('modalFoot');
+  if (S.night) {
+    const canCave = caveLeft() > 0;
+    const caveBtn = bigBtn(canCave ? '进山洞（' + caveLeft() + '次）' : '进洞已用完', () => { closeModal(); enterCave(); });
+    if (!canCave) caveBtn.disabled = true;
+    foot.appendChild(caveBtn);
+    foot.appendChild(bigBtn('直接睡觉', () => sleepNextDay(), 'ghost'));
+    foot.appendChild(bigBtn('先整理', closeModal, 'ghost'));
+  } else {
+    foot.appendChild(bigBtn('睡觉 · 开始第 ' + (S.day + 1) + ' 天', () => sleepNextDay()));
+  }
+}
+function sleepNextDay(msg) {
+  S.day++; S.night = false; earnToday = 0; soldToday = 0; light.target = 0;
+  save(); closeModal(); refreshHud(); checkUnlocks();
+  toast(msg || ('第 ' + S.day + ' 天开始了：白天备货营业，晚上打烊后再进山洞'));
 }
 function refreshUpgradeRows() {
   const sub = $('modalBody').querySelector('.msub');
-  if (sub) sub.textContent = '卖出 ' + soldToday + ' 件商品 · 金币 ' + S.gold + (S.tp > 0 ? ' · 天赋点 ' + S.tp : '') + '，用金币升级店铺吧';
+  if (sub) sub.textContent = '今日收入 +' + earnToday + ' 金 · 卖出 ' + soldToday + ' 件 · 金币 ' + S.gold + (S.tp > 0 ? ' · 天赋点 ' + S.tp : '') + ' · 先升级再决定进洞或睡觉';
   for (const r of upRows) {
     const u = r.u, l = S.up[u.id], cost = upCost(u);
     r.lv.textContent = ' Lv.' + l + ' / ' + u.max;
@@ -3780,6 +3800,7 @@ function drawShopFxFront() {
 }
 function openShop() {
   if (scene !== 'camp' || modalKind || changing) return;
+  if (S.night) { toast('已经打烊了，明天再开业吧'); SFX.deny(); return; }
   closeRecipe();
   shopOpen = true; earnToday = 0; soldToday = 0; emo = null;
   // 开业时主角站到柜台后招呼顾客（可继续在店内自由走动）
@@ -3803,8 +3824,8 @@ function endDay() {
   customers = customers.filter(c => c.state === 'street');
   reindexSlots(); emo = null;
   light.target = 2;
-  if (wasOpen) SFX.closeBell();
-  refreshHud();
+  if (wasOpen) { S.night = true; SFX.closeBell(); }
+  save(); refreshHud();
   buildUpgradeModal();
 }
 
@@ -3814,11 +3835,11 @@ function openHelp() {
   openModal('help', '忍村杂货铺 · 玩法');
   const body = $('modalBody');
   const lines = [
-    '1. 按住屏幕拖动在营地走路。打怪捡回的材料直接进仓库，点屏幕上方「仓库」按钮看数量；走到后院锻造炉按「锻造」，从仓库扣材料打装备，成品放进铁砧左边的成品箱。点成品箱打开上架界面：左边货架、右边成品箱，选中装备点上架/下架，同种同等级堆叠显示数量；货架格数随店铺等级扩容 12 / 18 / 24 / 36 格。也可以走近成品箱抱起（最多 10 件），走到店铺后墙外侧的后路自动上架。',
+    '1. 按住屏幕拖动在营地走路。打怪捡回的材料直接进仓库，点屏幕上方「仓库」按钮看数量；走到后院锻造炉按「锻造」，从仓库扣材料打装备，成品放进铁砧左边的成品箱。点成品箱或屏幕上方「货架」按钮打开上架台：上面是货架格子，下面是成品箱；点成品箱里的装备卡片整叠上架，点货架上的卡片整叠收回，同种同档堆叠占 1 格，货架格数随店铺等级扩容 12 / 18 / 24 / 36 格。也可以走近成品箱抱起（最多 10 件），走到店铺后墙外侧的后路自动上架。',
     '2. 走进店铺（左端侧门可进）站到柜台后，点「开业」。街上一直有忍者来往，开业后路过的客人有概率停下：一部分走到柜台前排队，一部分进店在货架前逛一逛（头顶冒♪或？），看中后到收银台前等交货，最多同时 3 人在店内。头顶显示想要的武器和耐心条。站在柜台后或收银台附近点顾客交货，钱会飞到店内右边的收银台；走近收银台点「收钱」入账，或者去小屋打烊自动收。',
-    '3. 走近右边小屋点「打烊/睡觉」结束营业，用金币升级能力，然后进入下一天。打烊弹窗里还能用「金币 + 累计销量」升级店铺 1-4 级，升级后换整张新地图（金光粒子、店铺闪光弹跳、彩带、欢呼音效，2 秒后换图），货架格扩到 12 / 18 / 24 / 36。解锁不按天数：按累计销量 + 通关层数，节奏更快。',
+    '3. 走近右边小屋点「打烊」结束营业，进入夜晚：打烊弹窗里可以用「金币 + 累计销量」升级店铺 1-4 级（升级后换整张新地图，金光粒子、彩带、欢呼音效），也可以升级能力。夜晚才能进山洞，出洞后会自动睡觉进入下一天；不想进洞就点「直接睡觉」。解锁不按天数：按累计销量 + 通关层数，节奏更快。',
     '3.5 店铺门口左侧有委托板：每天 3 个委托，要指定武器数量，交货奖励金币翻倍 + 材料，只限当天（打烊后刷新）；点委托板或走近按「委托」查看。',
-    '4. 走近左上山洞选层进洞：共 10 层，每层 5 波，第 5 波是 Boss；前期先开 1-5 层，通关第 5 层后点亮通行证进入后期 6-10 层。每层掉对应材料：1 铁片 / 2 兽骨 / 3 蓝水晶 / 4 精铁 / 5 火焰石 / 6 寒冰石 / 7 雷电石 / 8 暗影石 / 9 龙骨 / 10 星辰石，依次解锁更贵的 10 种装备。简化肉鸽玩法：按住屏幕 360 度拖动走位，自动攻击最近的怪；每清完一波三选一挑流派强化（攻击 / 攻速 / 多发 / 爆炸 / 回血 / 移速 / 暴击 / 冰霜），只在本趟有效。打怪掉的材料自动飞向你，偶尔掉爱心回血，精英和 Boss 掉宝箱；10 个 Boss 技能各不相同（冲刺 / 召唤 / 毒圈 / 弹幕 / 冰冻 / 雷电链 / 分身 / 火墙 / 吸血 / 全屏红圈），红圈预警记得走位躲开。打不过可撤退（材料保留一半）。',
+    '4. 晚上打烊后走近左上山洞选层进洞（白天不开放）：共 10 层，每层 5 波，第 5 波是 Boss；前期先开 1-5 层，通关第 5 层后点亮通行证进入后期 6-10 层。每层掉对应材料：1 铁片 / 2 兽骨 / 3 蓝水晶 / 4 精铁 / 5 火焰石 / 6 寒冰石 / 7 雷电石 / 8 暗影石 / 9 龙骨 / 10 星辰石，依次解锁更贵的 10 种装备。简化肉鸽玩法：按住屏幕 360 度拖动走位，自动攻击最近的怪；每清完一波三选一挑流派强化（攻击 / 攻速 / 多发 / 爆炸 / 回血 / 移速 / 暴击 / 冰霜），只在本趟有效。打怪掉的材料自动飞向你，偶尔掉爱心回血，精英和 Boss 掉宝箱；10 个 Boss 技能各不相同（冲刺 / 召唤 / 毒圈 / 弹幕 / 冰冻 / 雷电链 / 分身 / 火墙 / 吸血 / 全屏红圈），红圈预警记得走位躲开。打不过可撤退（材料保留一半）。',
     '5. 营地左上的枯树是天赋树：用天赋点按顺序点亮两张通行证——「深洞通行证」可进后期 6-7 层，「熔洞通行证」可进 8-10 层；洞内战斗数值只由本趟三选一强化决定。',
     '6. 锻造偶尔会敲出「极品」装备：卖价翻倍（×2），主角会高兴地跳起来；极品上架后金光环绕，还会吸引更多顾客进店。铁砧上方的小绿条是锻造进度，每敲一下都有叮当声和飞溅火花；升级里的「锻造速度」可以让敲得更快。右上角的「音效 开/关」可随时静音。',
     '金币、天数、库存、天赋、解锁进度都会自动保存。'
@@ -3991,6 +4012,7 @@ function bindUi() {
   $('rpClose').addEventListener('click', closeRecipe);
   $('helpBtn').addEventListener('click', openHelp);
   $('whBtn').addEventListener('click', openWarehouse);
+  const sb = $('shelfBtn'); if (sb) sb.addEventListener('click', openShelfBin);
   const mb = $('muteBtn');
   if (mb) { refreshMuteBtn(); mb.addEventListener('click', toggleSfx); }
   $('intro').addEventListener('click', closeIntro);

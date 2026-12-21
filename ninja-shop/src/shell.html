@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1b1410">
-<title>忍村杂货铺 v27</title>
+<title>忍村杂货铺 v28</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{height:100%;margin:0;background:#15100c;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC","Heiti SC",system-ui,sans-serif}
@@ -19,6 +19,7 @@
   .pill.gold{border-color:#ffcf4d;color:#ffe680;padding-left:8px}
   #icGold{width:32px;height:32px;display:block}
   #phasePill{background:rgba(195,60,40,.9);border-color:#ffb59a;color:#fff0e6}
+  #phasePill.night{background:rgba(64,52,140,.94);border-color:#b8b0ff;color:#f0ecff}
   #helpBtn{position:absolute;right:18px;top:16px;width:52px;height:52px;border-radius:50%;border:3px solid #ffd98a;background:rgba(34,20,10,.86);color:#ffe680;font-size:28px;font-weight:900;z-index:6;cursor:pointer;font-family:inherit;box-shadow:0 4px 0 rgba(0,0,0,.25)}
   #verBadge{position:absolute;right:82px;top:16px;height:52px;padding:0 16px;border-radius:16px;display:flex;align-items:center;background:linear-gradient(#fff07a,#ffc233);border:3px solid #3a1d0a;color:#3a1d0a;font-size:26px;font-weight:900;letter-spacing:2px;z-index:8;box-shadow:0 4px 0 rgba(0,0,0,.35);pointer-events:none}
   body.cave #verBadge{right:auto;left:18px;top:112px}
@@ -67,14 +68,14 @@
 
   /* ---------- 弹窗 ---------- */
   #modal{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,6,4,.66);z-index:20}
-  .modal-box{width:740px;max-height:704px;overflow:auto;padding:20px 26px 22px;border-radius:26px;background:linear-gradient(#fff7e2,#ffe8b8);border:5px solid #3b2412;color:#3a1d0a;box-shadow:0 12px 0 rgba(0,0,0,.35)}
+  .modal-box{width:740px;max-height:704px;overflow:auto;padding:16px 26px 14px;border-radius:26px;background:linear-gradient(#fff7e2,#ffe8b8);border:5px solid #3b2412;color:#3a1d0a;box-shadow:0 12px 0 rgba(0,0,0,.35)}
   #modalTitle{font-size:36px;font-weight:900;text-align:center;letter-spacing:2px;color:#4a2408}
-  .msub{font-size:22px;font-weight:700;color:#6b4318;text-align:center;margin:8px 0 12px;line-height:1.4}
+  .msub{font-size:21px;font-weight:700;color:#6b4318;text-align:center;margin:5px 0 8px;line-height:1.35}
   .lootGrid{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin:6px 0 6px}
   .lootCell{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 16px;border-radius:16px;background:rgba(255,255,255,.6);border:3px solid #d8b06a;min-width:118px}
   .ln{font-size:23px;font-weight:900;color:#4a2408}
-  .uList{display:flex;flex-direction:column;gap:9px;margin:4px 0 8px}
-  .urow{display:flex;align-items:center;gap:12px;padding:9px 14px;border-radius:16px;background:rgba(255,255,255,.62);border:3px solid #d8b06a}
+  .uList{display:flex;flex-direction:column;gap:7px;margin:4px 0 6px}
+  .urow{display:flex;align-items:center;gap:12px;padding:7px 12px;border-radius:16px;background:rgba(255,255,255,.62);border:3px solid #d8b06a}
   .uinfo{flex:1;min-width:0}
   .uname{font-size:25px;font-weight:900;color:#4a2408}
   .ulv{font-size:17px;font-weight:800;color:#a15a10;margin-left:4px}
@@ -82,10 +83,12 @@
   .ubuy{font-family:inherit;font-size:21px;font-weight:900;padding:10px 16px;min-width:142px;border-radius:14px;border:3px solid #3b2412;background:linear-gradient(#ffe07a,#f2a52b);color:#3a1d0a;cursor:pointer;box-shadow:0 4px 0 #2a180c}
   .ubuy:disabled{background:#d9cbb0;color:#8a7a62;box-shadow:0 4px 0 #b3a488;cursor:default}
   .ubuy:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #2a180c}
-  #modalFoot{display:flex;justify-content:center;gap:14px;margin-top:12px}
-  .btn{font-family:inherit;font-size:27px;font-weight:900;letter-spacing:2px;padding:12px 34px;border-radius:18px;border:4px solid #3b2412;background:linear-gradient(#ffe07a,#f2a52b);color:#3a1d0a;cursor:pointer;box-shadow:0 6px 0 #2a180c}
+  #modalFoot{display:flex;justify-content:center;gap:12px;margin-top:10px;position:sticky;bottom:-8px;z-index:3;padding:12px 0 4px;background:linear-gradient(rgba(255,232,184,0),#ffe8b8 38%)}
+  #modalFoot .btn{font-size:25px;padding:11px 24px}
+  .btn{font-family:inherit;font-size:27px;font-weight:900;letter-spacing:2px;padding:12px 34px;border-radius:18px;border:4px solid #3b2412;background:linear-gradient(#ffe07a,#f2a52b);color:#3a1d0a;cursor:pointer;box-shadow:0 6px 0 #2a180c;white-space:nowrap}
   .btn:active{transform:translateY(4px);box-shadow:0 2px 0 #2a180c}
   .btn.danger{background:linear-gradient(#ffc0b0,#e8604a);color:#4a1410;font-size:22px;padding:9px 22px}
+  .btn:disabled{filter:grayscale(.7);opacity:.6;cursor:default;box-shadow:0 6px 0 #2a180c}
   .hpx{font-size:21px;font-weight:700;line-height:1.55;color:#4a2408;margin:4px 0}
   .sub2{display:flex;justify-content:center;margin-top:12px}
 
@@ -98,15 +101,23 @@
   .augLv{font-size:16px;font-weight:800;color:#a15a10}
   .augDesc{font-size:17px;font-weight:700;color:#6b4318;line-height:1.3;text-align:center}
 
-  .binHead{font-size:20px;font-weight:900;color:#8a3a10;letter-spacing:1px;margin:4px 0 0}
-  .binCols{display:flex;gap:12px;align-items:flex-start}
-  .binCol{flex:1;min-width:0}
-  .binCol .uList{max-height:322px;overflow-y:auto;padding-right:4px;gap:6px}
-  .binCol .urow{flex-wrap:wrap;gap:4px 8px;padding:6px 10px}
-  .binCol .uname{font-size:18px}
-  .binCol .udesc{font-size:13px}
-  .binCol .ubuy{min-width:64px;font-size:16px;padding:6px 10px;box-shadow:0 3px 0 #2a180c}
-  .binCol canvas{width:36px;height:36px;flex:none}
+  .binHead{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:900;color:#8a3a10;letter-spacing:1px;margin:8px 0 6px}
+  .binCnt{font-size:16px;padding:2px 10px;border-radius:10px;background:rgba(255,217,138,.55);color:#6b3a08}
+  .binHint{margin-left:auto;font-size:14px;font-weight:800;color:#8a6a48}
+  .shelfGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;max-height:214px;overflow-y:auto;padding:8px;border-radius:16px;background:rgba(120,78,40,.16);border:3px dashed #c89a58;margin-bottom:4px}
+  .slotEmpty{height:94px;border-radius:14px;border:2px dashed #c9ad7c;display:flex;align-items:center;justify-content:center;color:#b59a72;font-size:15px;font-weight:800;background:rgba(255,255,255,.25)}
+  .binGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;max-height:214px;overflow-y:auto;padding:4px 2px}
+  .binCard{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 4px 5px;border-radius:14px;border:3px solid #d8b06a;background:linear-gradient(#fffaf0,#ffe9c0);color:#3a1d0a;font-family:inherit;cursor:pointer;box-shadow:0 3px 0 #b08a50;min-height:94px}
+  .binCard:active{transform:translateY(2px);box-shadow:0 1px 0 #b08a50}
+  .binCard.on{border-color:#b3701a;background:linear-gradient(#fff2c8,#ffd98a)}
+  .binCard.rare{border-color:#e09a10;background:linear-gradient(#fff6d0,#ffd24d);box-shadow:0 0 10px rgba(255,200,60,.75),0 3px 0 #b08a50}
+  .binCard canvas{width:38px;height:38px;flex:none}
+  .bcName{font-size:15px;font-weight:900;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .bcLv{font-size:12px;font-weight:900;color:#8a5a20;padding:0 6px;border-radius:8px;background:rgba(200,160,90,.3);line-height:1.35}
+  .bcLv.rare{color:#7a3a00;background:#ffd24d}
+  .bcCnt{font-size:16px;font-weight:900;color:#b0452a;line-height:1.1}
+  .bcPrice{font-size:12px;font-weight:800;color:#2c6a2c;line-height:1.2}
+  .binEmpty{grid-column:1/-1;text-align:center;font-size:18px;font-weight:800;color:#8a6a48;padding:22px 0}
 
   /* ---------- 提示 ---------- */
   #toast{position:absolute;left:50%;top:78px;transform:translate(-50%,-10px);padding:10px 24px;border-radius:16px;background:rgba(28,16,8,.92);border:3px solid #ffd98a;color:#ffe9b8;font-size:23px;font-weight:800;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:30;white-space:nowrap}
@@ -139,10 +150,10 @@
   .tConn{width:6px;height:11px;background:#c9b184;border-radius:3px;flex:none}
   .tConn.on{background:#e0a020}
 
-  #whBtn,#muteBtn{pointer-events:auto;cursor:pointer;font-family:inherit}
+  #whBtn,#muteBtn,#shelfBtn{pointer-events:auto;cursor:pointer;font-family:inherit}
   #caveInfo{position:absolute;left:18px;top:70px;z-index:5;pointer-events:none;display:flex;align-items:center;gap:5px;height:34px;padding:0 14px;border-radius:17px;background:rgba(34,20,10,.72);border:2px solid rgba(255,217,138,.72);color:#fff3d6;font-size:17px;font-weight:800;letter-spacing:1px}
   #caveInfo b{color:#ffe680;font-size:19px}
-  #whBtn:active,#muteBtn:active{transform:translateY(2px)}
+  #whBtn:active,#muteBtn:active,#shelfBtn:active{transform:translateY(2px)}
   #lightLayer{position:absolute;inset:0;pointer-events:none;z-index:2;background:rgba(255,140,40,0)}
   #lightGlow{position:absolute;inset:0;pointer-events:none;z-index:3;opacity:0;mix-blend-mode:screen;background:radial-gradient(circle at 46% 56%, rgba(255,170,70,.34) 0, rgba(255,150,60,.10) 8%, rgba(255,150,60,0) 17%),radial-gradient(circle at 52% 16%, rgba(255,170,70,.30) 0, rgba(255,150,60,.09) 7%, rgba(255,150,60,0) 15%),radial-gradient(circle at 91% 48%, rgba(255,160,60,.26) 0, rgba(255,150,60,0) 12%)}
   /* ---------- 仓库 / 背景 / 开发者测试 ---------- */
@@ -179,16 +190,16 @@
     <div id="hud">
       <div class="pill">第 <b id="dayTxt">1</b> 天</div>
       <div class="pill gold"><canvas id="icGold" width="72" height="72"></canvas><b id="goldTxt">0</b></div>
-      <div class="pill">货架 <b id="shelfTxt">0/12</b></div>
+      <button class="pill" id="shelfBtn" type="button">货架 <b id="shelfTxt">0/12</b></button>
       <div class="pill">天赋 <b id="talentTxt">0</b></div>
       <div class="pill">店铺 <b id="shopLvTxt">Lv.1</b></div>
       <div class="pill" id="phasePill">准备中</div>
       <button class="pill" id="whBtn" type="button">仓库 <b id="whTxt">0</b></button>
       <button class="pill" id="muteBtn" type="button">音效 开</button>
     </div>
-    <div id="caveInfo">今日进洞 <b id="caveTxt">0/2</b></div>
+    <div id="caveInfo">今晚进洞 <b id="caveTxt">0/2</b></div>
     <button id="helpBtn" type="button">?</button>
-    <div id="verBadge">v27</div>
+    <div id="verBadge">v28</div>
 
     <button id="actBtn" class="big" type="button"></button>
     <div id="hintBar">进洞采材料 → 后院锻造 → 点成品箱上架 → 店内柜台后开业</div>
