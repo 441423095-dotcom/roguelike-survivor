@@ -604,7 +604,7 @@ function checkUnlocks(silent) {
 }
 function unlockedRecipes() { return RECIPES.filter(r => !r.unlock || isUnlocked(r.unlock)); }
 function whTotal() { let n = 0; for (const m of MATS) n += S.mats[m.k] || 0; return n; }
-function caveLimit() { const d = S.day, lv = S.shopLv || 1; let n = 2; if (d >= 10 || lv >= 2) n++; if (d >= 20 || lv >= 3) n++; if (d >= 30 || lv >= 4) n++; return n + talentLv('caveRun'); }
+function caveLimit() { const d = S.day, lv = S.shopLv || 1; let n = 1; if (d >= 10 || lv >= 2) n++; if (d >= 20 || lv >= 3) n++; if (d >= 30 || lv >= 4) n++; return n + talentLv('caveRun'); }
 function caveRunsUsed() {
   if (S.caveRunsDay !== S.day) { S.caveRuns = 0; S.caveRunsDay = S.day; }
   return S.caveRuns;
@@ -2654,34 +2654,34 @@ function drawCamp() {
 const FLOORS = [
   { id: 1, name: '浅洞', desc: '掉落：铁片（小兵 / 老鼠 / 史莱姆）', hpMul: 1.0, dmgMul: 1.0, spdMul: 1.0,
     pool: ['grunt', 'mouse', 'slime'], drops: [['iron', 1.0]], normalCap: 22,
-    boss: { name: '食人花王', skill: 'dash', key: 'boss-charger', tk: 'f1', tint: '#ff8a6a', h: 145, hp: 680, dmg: 12, r: 28, colors: ['#ff8a6a', '#9ad06a', '#5a8a3a', '#ffe9a0'] }, bossLoot: { iron: 10 } },
+    boss: { name: '食人花王', skill: 'dash', key: 'boss-charger', tk: 'f1', tint: '#ff8a6a', h: 145, hp: 680, dmg: 12, r: 28, colors: ['#ff8a6a', '#9ad06a', '#5a8a3a', '#ffe9a0'] }, bossLoot: { iron: 6 } },
   { id: 2, name: '深洞', desc: '掉落：兽骨（老鼠 / 史莱姆 / 红蛛）', hpMul: 1.36, dmgMul: 1.22, spdMul: 1.02,
     pool: ['mouse', 'slime', 'rusher'], drops: [['bone', 1.0]], normalCap: 22,
-    boss: { name: '独眼蛛后', skill: 'summon', key: 'boss-orb', tk: 'f2', tint: '#8fd0ff', h: 145, hp: 1020, dmg: 14, r: 29, colors: ['#8fd0ff', '#cfe6ff', '#3a6a9a', '#ffffff'] }, bossLoot: { bone: 10 } },
+    boss: { name: '独眼蛛后', skill: 'summon', key: 'boss-orb', tk: 'f2', tint: '#8fd0ff', h: 145, hp: 1020, dmg: 14, r: 29, colors: ['#8fd0ff', '#cfe6ff', '#3a6a9a', '#ffffff'] }, bossLoot: { bone: 6 } },
   { id: 3, name: '蓝晶洞', desc: '掉落：蓝水晶（小兵 / 红蛛 / 咒罐）', hpMul: 1.72, dmgMul: 1.44, spdMul: 1.04,
     pool: ['grunt', 'rusher', 'caster'], drops: [['blueCrystal', 1.0]], normalCap: 22,
-    boss: { name: '毒沼蛤王', skill: 'poison', key: 'boss', tk: 'f3', tint: '#9ae06a', h: 145, hp: 1360, dmg: 16, r: 30, colors: ['#9ae06a', '#3fa84a', '#d6ff9a', '#2a5a32'] }, bossLoot: { blueCrystal: 10 } },
+    boss: { name: '毒沼蛤王', skill: 'poison', key: 'boss', tk: 'f3', tint: '#9ae06a', h: 145, hp: 1360, dmg: 16, r: 30, colors: ['#9ae06a', '#3fa84a', '#d6ff9a', '#2a5a32'] }, bossLoot: { blueCrystal: 6 } },
   { id: 4, name: '铁匠洞', desc: '掉落：精铁（红蛛 / 青蟹 / 石魔）', hpMul: 2.08, dmgMul: 1.66, spdMul: 1.06,
     pool: ['rusher', 'sprinter', 'brute'], drops: [['fineIron', 1.0]], normalCap: 22,
-    boss: { name: '千机弩兽', skill: 'barrage', key: 'boss-orb', tk: 'f4', tint: '#ffd24d', h: 145, hp: 1700, dmg: 19, r: 31, colors: ['#ffd24d', '#ff9a3a', '#8a5a1a', '#fff2b0'] }, bossLoot: { fineIron: 10 } },
+    boss: { name: '千机弩兽', skill: 'barrage', key: 'boss-orb', tk: 'f4', tint: '#ffd24d', h: 145, hp: 1700, dmg: 19, r: 31, colors: ['#ffd24d', '#ff9a3a', '#8a5a1a', '#fff2b0'] }, bossLoot: { fineIron: 6 } },
   { id: 5, name: '火岩洞', desc: '掉落：火焰石（咒罐 / 青蟹 / 赤眼）', hpMul: 2.44, dmgMul: 1.88, spdMul: 1.08,
     pool: ['caster', 'sprinter', 'elite'], drops: [['fireStone', 1.0]], normalCap: 22,
-    boss: { name: '冰霜雪女', skill: 'freeze', key: 'boss', tk: 'f5', tint: '#c8f0ff', h: 145, hp: 2040, dmg: 21, r: 32, colors: ['#c8f0ff', '#8ad8ff', '#4a8ac8', '#ffffff'] }, bossLoot: { fireStone: 10 } },
+    boss: { name: '冰霜雪女', skill: 'freeze', key: 'boss', tk: 'f5', tint: '#c8f0ff', h: 145, hp: 2040, dmg: 21, r: 32, colors: ['#c8f0ff', '#8ad8ff', '#4a8ac8', '#ffffff'] }, bossLoot: { fireStone: 6 } },
   { id: 6, name: '寒冰洞', desc: '掉落：寒冰石（小兵 / 咒罐 / 赤眼）', hpMul: 2.80, dmgMul: 2.10, spdMul: 1.10,
     pool: ['grunt', 'caster', 'elite'], drops: [['iceStone', 1.0]], normalCap: 22,
-    boss: { name: '雷角兽', skill: 'chain', key: 'boss-charger', tk: 'f6', tint: '#ffe066', h: 145, hp: 2380, dmg: 23, r: 33, colors: ['#ffe066', '#fff6c8', '#8a6a1a', '#ffb347'] }, bossLoot: { iceStone: 10 } },
+    boss: { name: '雷角兽', skill: 'chain', key: 'boss-charger', tk: 'f6', tint: '#ffe066', h: 145, hp: 2380, dmg: 23, r: 33, colors: ['#ffe066', '#fff6c8', '#8a6a1a', '#ffb347'] }, bossLoot: { iceStone: 6 } },
   { id: 7, name: '雷穴', desc: '掉落：雷电石（青蟹 / 红蛛 / 赤眼）', hpMul: 3.16, dmgMul: 2.32, spdMul: 1.12,
     pool: ['sprinter', 'rusher', 'elite'], drops: [['thunderStone', 1.0]], normalCap: 22,
-    boss: { name: '影分身忍者', skill: 'clone', key: 'boss', tk: 'f7', tint: '#a07aff', h: 145, hp: 2720, dmg: 25, r: 34, colors: ['#a07aff', '#5a3a9a', '#d6b8ff', '#2a1a4a'] }, bossLoot: { thunderStone: 10 } },
+    boss: { name: '影分身忍者', skill: 'clone', key: 'boss', tk: 'f7', tint: '#a07aff', h: 145, hp: 2720, dmg: 25, r: 34, colors: ['#a07aff', '#5a3a9a', '#d6b8ff', '#2a1a4a'] }, bossLoot: { thunderStone: 6 } },
   { id: 8, name: '暗影洞', desc: '掉落：暗影石（老鼠 / 咒罐 / 石魔）', hpMul: 3.52, dmgMul: 2.54, spdMul: 1.14,
     pool: ['mouse', 'caster', 'brute'], drops: [['shadowStone', 1.0]], normalCap: 22,
-    boss: { name: '炎墙鬼', skill: 'wall', key: 'boss-charger', tk: 'f8', tint: '#ff7a3a', h: 145, hp: 3060, dmg: 27, r: 35, colors: ['#ff7a3a', '#ffd24d', '#b0301a', '#fff0a0'] }, bossLoot: { shadowStone: 10 } },
+    boss: { name: '炎墙鬼', skill: 'wall', key: 'boss-charger', tk: 'f8', tint: '#ff7a3a', h: 145, hp: 3060, dmg: 27, r: 35, colors: ['#ff7a3a', '#ffd24d', '#b0301a', '#fff0a0'] }, bossLoot: { shadowStone: 6 } },
   { id: 9, name: '龙骨洞', desc: '掉落：龙骨（石魔 / 赤眼 / 青蟹）', hpMul: 3.88, dmgMul: 2.76, spdMul: 1.16,
     pool: ['brute', 'elite', 'sprinter'], drops: [['dragonBone', 1.0]], normalCap: 22,
-    boss: { name: '血蝠王', skill: 'leech', key: 'boss-orb', tk: 'f9', tint: '#ff5a7a', h: 145, hp: 3400, dmg: 30, r: 36, colors: ['#ff5a7a', '#8a1a3a', '#ffb0c0', '#ffe0e8'] }, bossLoot: { dragonBone: 10 } },
+    boss: { name: '血蝠王', skill: 'leech', key: 'boss-orb', tk: 'f9', tint: '#ff5a7a', h: 145, hp: 3400, dmg: 30, r: 36, colors: ['#ff5a7a', '#8a1a3a', '#ffb0c0', '#ffe0e8'] }, bossLoot: { dragonBone: 6 } },
   { id: 10, name: '星辰洞', desc: '掉落：星辰石（赤眼 / 石魔 / 咒罐）', hpMul: 4.24, dmgMul: 2.98, spdMul: 1.18,
     pool: ['elite', 'brute', 'caster'], drops: [['starStone', 1.0]], normalCap: 22,
-    boss: { name: '星辰魔君', skill: 'ult', key: 'boss', tk: 'f10', tint: '#d0a0ff', h: 145, hp: 3740, dmg: 32, r: 38, colors: ['#d0a0ff', '#6ac8ff', '#fff2b0', '#3a2a7a'] }, bossLoot: { starStone: 10 } }
+    boss: { name: '星辰魔君', skill: 'ult', key: 'boss', tk: 'f10', tint: '#d0a0ff', h: 145, hp: 3740, dmg: 32, r: 38, colors: ['#d0a0ff', '#6ac8ff', '#fff2b0', '#3a2a7a'] }, bossLoot: { starStone: 6 } }
 ];
 // 小怪：sheet=Ninja Adventure 行走图（4 方向×4 帧），mon=单图（可爱史莱姆），mh=显示高度（主角 96px 的 58%-81%）
 const EK = {
@@ -2698,7 +2698,7 @@ const EK = {
 const AUGS = [
   { id: 'atk',   icon: '⚔', name: '攻击强化',   desc: '手里剑伤害 +25%', max: 8 },
   { id: 'rate',  icon: '⚡', name: '疾风攻速',   desc: '攻击间隔 -12%', max: 6 },
-  { id: 'multi', icon: '✹', name: '多发手里剑', desc: '每次多投 1 枚（扇形散开）', max: 3 },
+  { id: 'multi', icon: '✹', name: '多重弹射', desc: '手里剑 +1 枚；命中后 30%/层 弹射到附近敌人', max: 3 },
   { id: 'boom',  icon: '✸', name: '爆炸符',     desc: '命中引发爆炸，范围伤害', max: 3 },
   { id: 'heal',  icon: '♥', name: '疗伤术',     desc: '立刻回复 30 生命，生命上限 +15', max: 5 },
   { id: 'move',  icon: '➤', name: '轻身步法',   desc: '移动速度 +10%', max: 5 },
@@ -2709,16 +2709,22 @@ const AUGS = [
   { id: 'clone', icon: '影', name: '影分身',     desc: '每次攻击额外投 1 枚 60% 伤害的影分身手里剑', max: 2 },
   { id: 'harvest', icon: '材', name: '满载',     desc: '本趟材料产出 +50%', max: 2 },
   { id: 'chestUp', icon: '箱', name: '寻宝',     desc: '怪物掉宝箱概率 +6%/级', max: 3 },
-  { id: 'heartUp', icon: '心', name: '回春',     desc: '爱心掉落 +6%/级，爱心回血 +6', max: 3 }
+  { id: 'heartUp', icon: '心', name: '回春',     desc: '爱心掉落 +6%/级，爱心回血 +6', max: 3 },
+  { id: 'qi',    icon: '刀', name: '刀气',     desc: '忍刀挥砍时放出一道穿透刀气（50% 伤害，飞得远）', max: 3 },
+  { id: 'reach', icon: '斩', name: '横扫',     desc: '忍刀挥砍范围 +22%/级', max: 3 },
+  { id: 'pierce', icon: '穿', name: '穿透',    desc: '苦无穿透 +1 个敌人，暴击率 +4%/级', max: 3 }
 ];
-const run = { dmg: 1, rate: 1, mult: 1, boom: 0, crit: 0.05, critDmg: 2, spd: 1, frost: 0, hpAdd: 0, taken: {}, thunder: 0, lifesteal: 0, clone: 0, harvest: 0, chestUp: 0, heartUp: 0 };
-function runReset() { run.dmg = 1; run.rate = 1; run.mult = 1; run.boom = 0; run.crit = 0.05; run.critDmg = 2; run.spd = 1; run.frost = 0; run.hpAdd = 0; run.taken = {}; run.thunder = 0; run.lifesteal = 0; run.clone = 0; run.harvest = 0; run.chestUp = 0; run.heartUp = 0; }
+const run = { dmg: 1, rate: 1, mult: 1, boom: 0, crit: 0.05, critDmg: 2, spd: 1, frost: 0, hpAdd: 0, taken: {}, thunder: 0, lifesteal: 0, clone: 0, harvest: 0, chestUp: 0, heartUp: 0, bounce: 0, qi: 0, reach: 0, pierce: 0, weapon: null };
+function runReset() { run.dmg = 1; run.rate = 1; run.mult = 1; run.boom = 0; run.crit = 0.05; run.critDmg = 2; run.spd = 1; run.frost = 0; run.hpAdd = 0; run.taken = {}; run.thunder = 0; run.lifesteal = 0; run.clone = 0; run.harvest = 0; run.chestUp = 0; run.heartUp = 0; run.bounce = 0; run.qi = 0; run.reach = 0; run.pierce = 0; run.weapon = null; }
 function augDesc(a) { const n = run.taken[a.id] || 0; return a.desc + (n ? '（已选 ' + n + ' 层）' : ''); }
 function applyAug(a) {
   run.taken[a.id] = (run.taken[a.id] || 0) + 1;
   if (a.id === 'atk') run.dmg += 0.25;
   else if (a.id === 'rate') run.rate *= 0.88;
-  else if (a.id === 'multi') run.mult += 1;
+  else if (a.id === 'multi') { run.mult += 1; run.bounce += 0.30; }
+  else if (a.id === 'qi') run.qi += 1;
+  else if (a.id === 'reach') run.reach += 1;
+  else if (a.id === 'pierce') { run.pierce += 1; run.crit += 0.04; }
   else if (a.id === 'boom') run.boom += 1;
   else if (a.id === 'heal') { run.hpAdd += 15; cave.player.maxhp += 15; cave.player.hp = Math.min(cave.player.maxhp, cave.player.hp + 30); }
   else if (a.id === 'move') run.spd += 0.10;
@@ -2736,8 +2742,77 @@ function refreshAugHud() {
   const el = $('augBar'); if (!el) return;
   const parts = [];
   for (const a of AUGS) { const n = run.taken[a.id] || 0; if (n) parts.push(a.icon + '×' + n); }
-  el.textContent = parts.length ? '本趟强化：' + parts.join('  ') : '';
-  el.style.display = parts.length ? 'block' : 'none';
+  const w = WEAPONS[run.weapon];
+  const head = w ? '武器：' + w.name : '未选武器';
+  el.textContent = parts.length ? head + ' · 本趟强化：' + parts.join('  ') : head;
+  el.style.display = 'block';
+}
+/* ---------- 进洞武器 3 选 1：手里剑（远程）/ 忍刀（近战）/ 苦无（穿透） ---------- */
+const WEAPONS = {
+  shuriken: { id: 'shuriken', name: '手里剑', icon: 'shuriken', kind: '远程 · 均衡', desc: '自动投掷手里剑，射程远。强化多出：多重弹射、影分身、爆炸、雷电、冰冻', dmg: '单发 14', cd: '0.50 秒/发' },
+  blade:    { id: 'blade',    name: '忍刀',   icon: 'katana',   kind: '近战 · 高伤', desc: '扇形挥砍，一次扫中面前一片敌人。强化多出：刀气、横扫、吸血、会心', dmg: '单砍 24', cd: '0.62 秒/刀' },
+  kunai:    { id: 'kunai',    name: '苦无',   icon: 'kunai',    kind: '穿透 · 暴击', desc: '直线飞刀，可穿透 2 个敌人。强化多出：穿透、暴击、雷电、冰冻', dmg: '单发 12（暴击高）', cd: '0.44 秒/发' }
+};
+const AUG_TAGS = {
+  shuriken: ['multi', 'clone', 'boom', 'thunder', 'frost', 'rate', 'atk'],
+  blade: ['qi', 'reach', 'lifesteal', 'atk', 'rate', 'crit', 'heal', 'move'],
+  kunai: ['pierce', 'crit', 'atk', 'rate', 'frost', 'thunder', 'move']
+};
+const AUG_PROD = ['harvest', 'chestUp', 'heartUp'];
+function augPoolForWeapon(w) {
+  const avail = AUGS.filter(a => (run.taken[a.id] || 0) < a.max);
+  const tags = AUG_TAGS[w] || AUG_TAGS.shuriken;
+  const wpool = avail.filter(a => tags.includes(a.id));
+  const ppool = avail.filter(a => AUG_PROD.includes(a.id) || a.id === 'heal' || a.id === 'move');
+  return { avail, wpool, ppool };
+}
+function pickAugForWeapon() {
+  const p = augPoolForWeapon(run.weapon || 'shuriken');
+  const src = p.wpool.length ? p.wpool : p.avail;
+  return src.length ? src[Math.floor(Math.random() * src.length)] : null;
+}
+function openWeaponModal() {
+  if (scene !== 'cave') return;
+  openModal('weapon', '山洞 · 选一把武器');
+  const body = $('modalBody');
+  const sub = document.createElement('div'); sub.className = 'msub';
+  sub.textContent = '本趟山洞只用这一把武器；清房后的三选一强化会优先给这把武器匹配的流派';
+  body.appendChild(sub);
+  const row = document.createElement('div'); row.className = 'augRow';
+  ['shuriken', 'blade', 'kunai'].forEach(id => {
+    const w = WEAPONS[id];
+    const card = document.createElement('button'); card.type = 'button'; card.className = 'augCard weaponCard';
+    card.dataset.weapon = id;
+    const ic = document.createElement('div'); ic.className = 'augIcon weaponIcon';
+    ic.appendChild(iconCvs(w.icon, 54));
+    const nm = document.createElement('div'); nm.className = 'augName'; nm.textContent = w.name;
+    const lv = document.createElement('div'); lv.className = 'augLv'; lv.textContent = w.kind;
+    const ds = document.createElement('div'); ds.className = 'augDesc'; ds.textContent = w.desc;
+    const st = document.createElement('div'); st.className = 'wStat'; st.textContent = w.dmg + ' · ' + w.cd;
+    card.appendChild(ic); card.appendChild(nm); card.appendChild(lv); card.appendChild(ds); card.appendChild(st);
+    card.addEventListener('click', () => chooseWeapon(id));
+    row.appendChild(card);
+  });
+  body.appendChild(row);
+  $('modalFoot').innerHTML = '';
+}
+function chooseWeapon(id) {
+  const w = WEAPONS[id]; if (!w) return;
+  run.weapon = id;
+  if (id === 'kunai') run.crit += 0.08;
+  else if (id === 'blade') run.critDmg += 0.15;
+  closeModal();
+  SFX.aug();
+  const startAugN = (hasTalent('fight1') ? 1 : 0) + talentLv('multi');
+  for (let i = 0; i < startAugN; i++) {
+    const a = pickAugForWeapon();
+    if (!a) break;
+    applyAug(a);
+    floatText(512, 300 - i * 26, '山洞老手：' + a.name, '#ffe066', 22, 1.6);
+  }
+  refreshAugHud(); refreshCaveHud();
+  floatText(512, 262, '本趟武器：' + w.name, '#ffe066', 26, 1.8);
+  toast('本趟武器：' + w.name + '（' + w.kind + '）');
 }
 const cave = {
   active: false, floor: 1, t: 0, wave: 0, state: '', spawnQ: [], spawnT: 0, breakT: 0, doneT: 0,
@@ -2746,7 +2821,8 @@ const cave = {
   loot: {}, returned: null, kills: 0, atkCd: 0, shake: 0, hurtFlash: 0, banner: '', bannerT: 0, bannerKind: '', boss: null,
   cracks: [], coinRain: [], bossIntroT: 0, bossIntroDur: 1.5, chests: 0, augPicked: false,
   poisons: [], walls: [], chains: [], clones: [], leech: null,
-  rooms: [], roomIdx: 0, room: null, obstacles: [], pendingAug: 0, pendingAugT: 0, doorCd: 0, roomFade: 0, autoEvent: null, autoT: 0
+  rooms: [], roomIdx: 0, room: null, obstacles: [], pendingAug: 0, pendingAugT: 0, doorCd: 0, roomFade: 0, autoEvent: null, autoT: 0,
+  fogs: [], bladeFx: [], breakQ: [], matDrops: 0
 };
 const caveBgs = {};
 function buildCaveBg(floor) {
@@ -2847,30 +2923,28 @@ function beginDive(floor) {
   SFX.change();
 }
 
-/* ============================ 山洞房间地图（元气骑士式；房间数 1层4 → 5层8，之后每层+1） ============================ */
-const ROOM_R = { x0: 64, x1: W - 64, y0: 114, y1: H - 58 };
-const ROOM_DOORS = {
-  N: { x: 512, y: ROOM_R.y0, inside: { x: 512, y: ROOM_R.y0 + 52 } },
-  S: { x: 512, y: ROOM_R.y1, inside: { x: 512, y: ROOM_R.y1 - 52 } },
-  W: { x: ROOM_R.x0, y: 414, inside: { x: ROOM_R.x0 + 64, y: 414 } },
-  E: { x: ROOM_R.x1, y: 414, inside: { x: ROOM_R.x1 - 64, y: 414 } }
-};
-// 墙体立面厚度（全部画在房间边界内侧；外侧是暗岩壁）
-const ROOM_WALL = { top: 24, side: 16, bot: 18 };
-// 每层主题：地砖/墙砖只从仓库 tilesets 按 16×16（floor 为 24×24）整块裁剪，整数倍放大平铺，不拉伸
+/* ============================ 山洞房间地图（不规则岩洞；房间数随层增加 4/5/6/7/8+） ============================ */
+const ROOM_R = { x0: 64, x1: W - 64, y0: 114, y1: H - 58 }; // 房间最大范围；实际每间房用它生成自己的不规则岩洞形状
+const ROOM_BOUNDS = ROOM_R;
+// 每层泥土/岩石主题（都是土石风：地面泥土碎石色块、不规则岩壁、火把暖光，不用整齐砖块）
 const CAVE_THEMES = {
-  1: { name: '地牢', floor: { src: 'floor', sx: 96, sy: 0, sw: 24, sh: 24 }, tint: 'rgba(255,150,70,.08)', wall: { src: 'temple', sx: 32, sy: 160, sw: 16, sh: 16 }, wallTint: 'rgba(104,46,16,.52)', base: '#2a170c', inner: '#150b05', rim: '#c8863c', glow: '255,174,84', fog: 'rgba(36,14,4,.24)' },
-  2: { name: '地牢深处', floor: { src: 'temple', sx: 48, sy: 176, sw: 16, sh: 16 }, tint: 'rgba(36,70,150,.46)', wall: { src: 'temple', sx: 32, sy: 160, sw: 16, sh: 16 }, wallTint: 'rgba(18,28,70,.62)', base: '#0a0e1e', inner: '#060812', rim: '#5a78c8', glow: '122,162,255', fog: 'rgba(8,14,46,.34)' },
-  3: { name: '神殿', floor: { src: 'temple', sx: 32, sy: 160, sw: 16, sh: 16 }, tint: 'rgba(255,224,160,.06)', wall: { src: 'temple', sx: 32, sy: 160, sw: 16, sh: 16 }, wallTint: 'rgba(96,66,32,.58)', base: '#2a2014', inner: '#161008', rim: '#e0c080', glow: '255,226,160', fog: 'rgba(60,40,14,.18)' },
-  4: { name: '沙漠铁匠', floor: { src: 'temple', sx: 32, sy: 176, sw: 16, sh: 16 }, tint: 'rgba(232,164,52,.36)', wall: { src: 'temple', sx: 32, sy: 160, sw: 16, sh: 16 }, wallTint: 'rgba(128,78,24,.54)', base: '#33240e', inner: '#1c1207', rim: '#e8ac50', glow: '255,196,98', fog: 'rgba(96,54,10,.20)' },
-  5: { name: '火山', floor: { src: 'volcano', sx: 0, sy: 48, sw: 16, sh: 16 }, tint: 'rgba(132,28,8,.50)', wall: { src: 'volcano', sx: 32, sy: 48, sw: 16, sh: 16 }, wallTint: 'rgba(64,12,4,.44)', base: '#1a0907', inner: '#0d0403', rim: '#e05a2a', glow: '255,122,58', fog: 'rgba(84,12,0,.26)' },
-  6: { name: '冰霜神殿', floor: { src: 'temple', sx: 48, sy: 160, sw: 16, sh: 16 }, tint: 'rgba(40,110,160,.44)', wall: { src: 'temple', sx: 32, sy: 160, sw: 16, sh: 16 }, wallTint: 'rgba(16,48,66,.62)', base: '#0a1822', inner: '#050c14', rim: '#7ac8f0', glow: '160,224,255', fog: 'rgba(10,40,70,.26)' },
-  7: { name: '熔金库', floor: { src: 'volcano', sx: 16, sy: 48, sw: 16, sh: 16 }, tint: 'rgba(170,110,10,.46)', wall: { src: 'volcano', sx: 32, sy: 48, sw: 16, sh: 16 }, wallTint: 'rgba(70,46,8,.50)', base: '#221806', inner: '#110c03', rim: '#f0c040', glow: '255,224,96', fog: 'rgba(80,50,0,.22)' },
-  8: { name: '暗影回廊', floor: { src: 'temple', sx: 48, sy: 176, sw: 16, sh: 16 }, tint: 'rgba(92,28,130,.50)', wall: { src: 'temple', sx: 32, sy: 160, sw: 16, sh: 16 }, wallTint: 'rgba(34,14,56,.62)', base: '#120a1c', inner: '#0a0512', rim: '#9a6ae0', glow: '192,144,255', fog: 'rgba(26,8,44,.30)' },
-  9: { name: '沙暴遗迹', floor: { src: 'floor', sx: 96, sy: 0, sw: 24, sh: 24 }, tint: 'rgba(150,90,30,.34)', wall: { src: 'temple', sx: 32, sy: 160, sw: 16, sh: 16 }, wallTint: 'rgba(96,60,22,.56)', base: '#2a1c0c', inner: '#160e05', rim: '#d0a050', glow: '255,200,112', fog: 'rgba(70,40,8,.22)' },
-  10: { name: '星辰殿', floor: { src: 'volcano', sx: 0, sy: 48, sw: 16, sh: 16 }, tint: 'rgba(60,40,150,.52)', wall: { src: 'volcano', sx: 32, sy: 48, sw: 16, sh: 16 }, wallTint: 'rgba(22,16,64,.58)', base: '#0e0a22', inner: '#070514', rim: '#9a86f0', glow: '200,184,255', fog: 'rgba(18,10,56,.28)' }
+  1:  { soil: '#6a4a2a', soilD: '#3e2814', soilL: '#8a643a', rock: '#3c2c1e', rockD: '#1e150e', rockL: '#5c4630', rim: '#b88c56', glow: '255,172,92', crystal: '#8fd8ff', fogRgb: '230,200,150', dark: 'rgba(14,8,4,.50)', texTint: 'rgba(60,36,14,.55)', rockTint: 'rgba(16,10,6,.62)' },
+  2:  { soil: '#4a3e36', soilD: '#28201c', soilL: '#6a564a', rock: '#2a2420', rockD: '#14100e', rockL: '#463a34', rim: '#8c7a6a', glow: '255,156,86', crystal: '#7ab8ff', fogRgb: '150,160,200', dark: 'rgba(6,6,12,.56)', texTint: 'rgba(34,28,22,.55)', rockTint: 'rgba(10,8,8,.64)' },
+  3:  { soil: '#8a6a3c', soilD: '#5c401c', soilL: '#ab8850', rock: '#4a3820', rockD: '#261a0c', rockL: '#6e5634', rim: '#d8b070', glow: '255,206,120', crystal: '#7ae0ff', fogRgb: '235,210,150', dark: 'rgba(20,12,4,.46)', texTint: 'rgba(90,60,24,.50)', rockTint: 'rgba(24,14,6,.58)' },
+  4:  { soil: '#9a6a30', soilD: '#6a4216', soilL: '#c08a44', rock: '#4e3418', rockD: '#281808', rockL: '#755428', rim: '#f0b058', glow: '255,186,90', crystal: '#ffd24d', fogRgb: '245,196,120', dark: 'rgba(26,14,2,.46)', texTint: 'rgba(110,64,16,.50)', rockTint: 'rgba(28,14,4,.58)' },
+  5:  { soil: '#3c2520', soilD: '#1c1110', soilL: '#5c3830', rock: '#241614', rockD: '#100908', rockL: '#402826', rim: '#e0562a', glow: '255,110,50', crystal: '#ff7a3a', fogRgb: '255,120,60', dark: 'rgba(10,2,0,.56)', texTint: 'rgba(40,14,8,.55)', rockTint: 'rgba(10,4,2,.66)' },
+  6:  { soil: '#3e4e5a', soilD: '#222e38', soilL: '#586e7e', rock: '#263440', rockD: '#101a22', rockL: '#40566a', rim: '#9ad8f0', glow: '170,220,255', crystal: '#bfefff', fogRgb: '170,220,255', dark: 'rgba(2,8,14,.52)', texTint: 'rgba(26,44,58,.55)', rockTint: 'rgba(6,12,18,.62)' },
+  7:  { soil: '#4a3a1e', soilD: '#2a2010', soilL: '#6a5630', rock: '#2e2410', rockD: '#140f08', rockL: '#4e3e1e', rim: '#f0c040', glow: '255,214,96', crystal: '#ffd24d', fogRgb: '255,220,120', dark: 'rgba(12,8,2,.54)', texTint: 'rgba(60,44,10,.55)', rockTint: 'rgba(12,8,2,.64)' },
+  8:  { soil: '#382c4a', soilD: '#1f182e', soilL: '#4e3e66', rock: '#241c34', rockD: '#0f0b1a', rockL: '#3c2e54', rim: '#a07ae8', glow: '190,140,255', crystal: '#c890ff', fogRgb: '170,130,255', dark: 'rgba(6,2,14,.56)', texTint: 'rgba(34,22,52,.55)', rockTint: 'rgba(8,4,14,.64)' },
+  9:  { soil: '#7a5a30', soilD: '#4c3618', soilL: '#9c7840', rock: '#443018', rockD: '#22160a', rockL: '#664c26', rim: '#d8a850', glow: '255,196,110', crystal: '#ffd24d', fogRgb: '225,190,120', dark: 'rgba(18,10,2,.48)', texTint: 'rgba(80,54,18,.52)', rockTint: 'rgba(20,12,4,.60)' },
+  10: { soil: '#3a3460', soilD: '#201c40', soilL: '#524a84', rock: '#221e3e', rockD: '#0e0c20', rockL: '#3a3464', rim: '#a89af0', glow: '200,184,255', crystal: '#b0c8ff', fogRgb: '170,165,255', dark: 'rgba(4,4,18,.56)', texTint: 'rgba(24,20,56,.55)', rockTint: 'rgba(6,4,16,.64)' }
 };
-const cavePat = {}, caveStages = {};
+const caveStageCur = { key: '', cv: null };
+let shapeSeq = 0;
+function makeSeededRand(seed) {
+  let a = (seed >>> 0) || 1;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
 function themeTileCanvas(tt, tint) {
   const sheet = IMG.tilesets && IMG.tilesets[tt.src]; if (!sheet) return null;
   const cv = document.createElement('canvas'); cv.width = 48; cv.height = 48;
@@ -2879,104 +2953,292 @@ function themeTileCanvas(tt, tint) {
   if (tint) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = tint; g.fillRect(0, 0, 48, 48); g.globalCompositeOperation = 'source-over'; }
   return cv;
 }
-function buildFloorPat(floor) {
-  const t = CAVE_THEMES[floor] || CAVE_THEMES[1];
-  if (!cavePat[floor]) cavePat[floor] = themeTileCanvas(t.floor, t.tint);
-  return cavePat[floor];
-}
-function buildCaveStage(floor) {
-  const t = CAVE_THEMES[floor] || CAVE_THEMES[1];
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
-  const R = ROOM_R, rw = R.x1 - R.x0, rh = R.y1 - R.y0;
-  const WT = ROOM_WALL.top, WS = ROOM_WALL.side, WB = ROOM_WALL.bot;
-  const floorCv = buildFloorPat(floor);
-  const wallCv = themeTileCanvas(t.wall, t.wallTint);
-  const wallPat = wallCv ? x.createPattern(wallCv, 'repeat') : null;
-  // 1) 房间外：暗岩壁底
-  x.fillStyle = t.inner; x.fillRect(0, 0, W, H);
-  if (wallPat) { x.save(); x.globalAlpha = 0.32; x.fillStyle = wallPat; x.fillRect(0, 0, W, H); x.restore(); }
-  let vg = x.createRadialGradient(W / 2, H / 2, 240, W / 2, H / 2, 640);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.60)');
-  x.fillStyle = vg; x.fillRect(0, 0, W, H);
-  // 2) 地砖：48×48 整数倍平铺（24→×2、16→×3），整块对齐，带砖缝倒角与轻微明暗变化
-  x.save(); x.beginPath(); x.rect(R.x0, R.y0, rw, rh); x.clip();
-  if (floorCv) {
-    for (let gy = 0, py = R.y0; py < R.y1; gy++, py += 48) {
-      for (let gx = 0, px = R.x0; px < R.x1; gx++, px += 48) {
-        x.drawImage(floorCv, px, py);
-        const hv = (gx * 7 + gy * 13) % 5;
-        if (hv === 0) { x.fillStyle = 'rgba(0,0,0,.07)'; x.fillRect(px, py, 48, 48); }
-        else if (hv === 3) { x.fillStyle = 'rgba(255,255,255,.035)'; x.fillRect(px, py, 48, 48); }
-        x.fillStyle = 'rgba(0,0,0,.11)'; x.fillRect(px, py, 48, 2); x.fillRect(px, py, 2, 48);
-        x.fillStyle = 'rgba(255,255,255,.055)'; x.fillRect(px + 2, py + 2, 46, 1); x.fillRect(px + 2, py + 2, 1, 46);
-      }
-    }
-  } else { x.fillStyle = t.base; x.fillRect(R.x0, R.y0, rw, rh); }
-  // 主题薄雾 + 中心亮 / 四角暗
-  x.fillStyle = t.fog; x.fillRect(R.x0, R.y0, rw, rh);
-  const lg = x.createRadialGradient(512, 430, 50, 512, 430, 520);
-  lg.addColorStop(0, 'rgba(255,255,255,.05)'); lg.addColorStop(0.55, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(0,0,0,.36)');
-  x.fillStyle = lg; x.fillRect(R.x0, R.y0, rw, rh);
-  // 墙投到地面的阴影（厚墙的落差感）
-  let sg = x.createLinearGradient(0, R.y0, 0, R.y0 + 56);
-  sg.addColorStop(0, 'rgba(0,0,0,.64)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
-  x.fillStyle = sg; x.fillRect(R.x0, R.y0, rw, 56);
-  sg = x.createLinearGradient(0, R.y1, 0, R.y1 - 40);
-  sg.addColorStop(0, 'rgba(0,0,0,.50)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
-  x.fillStyle = sg; x.fillRect(R.x0, R.y1 - 40, rw, 40);
-  sg = x.createLinearGradient(R.x0, 0, R.x0 + 50, 0);
-  sg.addColorStop(0, 'rgba(0,0,0,.58)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
-  x.fillStyle = sg; x.fillRect(R.x0, R.y0, 50, rh);
-  sg = x.createLinearGradient(R.x1, 0, R.x1 - 50, 0);
-  sg.addColorStop(0, 'rgba(0,0,0,.58)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
-  x.fillStyle = sg; x.fillRect(R.x1 - 50, R.y0, 50, rh);
-  // 3) 墙体立面：上/下/左/右四条厚墙，顶面高光 → 立面砖 → 底边暗线
-  const gv = (x0, y0, x1, y1, stops) => { const gg = x.createLinearGradient(x0, y0, x1, y1); stops.forEach(s2 => gg.addColorStop(s2[0], s2[1])); return gg; };
-  // 上墙
-  x.fillStyle = wallPat || t.base; x.fillRect(R.x0, R.y0, rw, WT);
-  x.fillStyle = gv(0, R.y0, 0, R.y0 + WT, [[0, 'rgba(255,255,255,.22)'], [0.32, 'rgba(255,255,255,.02)'], [1, 'rgba(0,0,0,.50)']]); x.fillRect(R.x0, R.y0, rw, WT);
-  // 下墙
-  x.fillStyle = wallPat || t.base; x.fillRect(R.x0, R.y1 - WB, rw, WB);
-  x.fillStyle = gv(0, R.y1 - WB, 0, R.y1, [[0, 'rgba(255,255,255,.10)'], [0.4, 'rgba(0,0,0,.18)'], [1, 'rgba(0,0,0,.58)']]); x.fillRect(R.x0, R.y1 - WB, rw, WB);
-  // 左墙
-  x.fillStyle = wallPat || t.base; x.fillRect(R.x0, R.y0 + WT, WS, rh - WT - WB);
-  x.fillStyle = gv(R.x0, 0, R.x0 + WS, 0, [[0, 'rgba(255,255,255,.15)'], [0.42, 'rgba(0,0,0,.20)'], [1, 'rgba(0,0,0,.54)']]); x.fillRect(R.x0, R.y0 + WT, WS, rh - WT - WB);
-  // 右墙
-  x.fillStyle = wallPat || t.base; x.fillRect(R.x1 - WS, R.y0 + WT, WS, rh - WT - WB);
-  x.fillStyle = gv(R.x1 - WS, 0, R.x1, 0, [[0, 'rgba(0,0,0,.52)'], [0.55, 'rgba(0,0,0,.16)'], [1, 'rgba(255,255,255,.12)']]); x.fillRect(R.x1 - WS, R.y0 + WT, WS, rh - WT - WB);
-  // 四角转角石：整块封住，压暗 + 内沿高光，绝不露半块砖
-  const cap = (ax, ay, w, h) => {
-    x.fillStyle = wallPat || t.base; x.fillRect(ax, ay, w, h);
-    x.fillStyle = 'rgba(0,0,0,.42)'; x.fillRect(ax, ay, w, h);
-    x.fillStyle = 'rgba(255,255,255,.20)'; x.fillRect(ax, ay, w, 2); x.fillRect(ax, ay, 2, h);
-    x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(ax, ay + h - 2, w, 2); x.fillRect(ax + w - 2, ay, 2, h);
-  };
-  cap(R.x0, R.y0, WS + 8, WT + 6);
-  cap(R.x1 - WS - 8, R.y0, WS + 8, WT + 6);
-  cap(R.x0, R.y1 - WB - 6, WS + 8, WB + 6);
-  cap(R.x1 - WS - 8, R.y1 - WB - 6, WS + 8, WB + 6);
-  // 内沿：粗暗线 + 主题色细高光（门会压在上面）
-  x.strokeStyle = 'rgba(6,3,2,.9)'; x.lineWidth = 5;
-  x.strokeRect(R.x0 + WS, R.y0 + WT, rw - WS * 2, rh - WT - WB);
-  x.strokeStyle = t.rim; x.globalAlpha = 0.55; x.lineWidth = 2;
-  x.strokeRect(R.x0 + WS + 4, R.y0 + WT + 4, rw - WS * 2 - 8, rh - WT - WB - 8);
-  x.globalAlpha = 1;
-  x.restore();
-  // 4) 房间外沿粗框
-  x.strokeStyle = 'rgba(4,2,1,.92)'; x.lineWidth = 8; x.strokeRect(R.x0 - 4, R.y0 - 4, rw + 8, rh + 8);
-  x.strokeStyle = t.rim; x.globalAlpha = 0.5; x.lineWidth = 2; x.strokeRect(R.x0 - 7, R.y0 - 7, rw + 14, rh + 14); x.globalAlpha = 1;
-  // 5) 上墙两盏壁灯光晕（只做光斑，不放家具）
-  for (const lx of [R.x0 + 128, R.x1 - 128]) {
-    const fl = x.createRadialGradient(lx, R.y0 + 10, 2, lx, R.y0 + 10, 116);
-    fl.addColorStop(0, 'rgba(' + t.glow + ',0.50)'); fl.addColorStop(0.35, 'rgba(' + t.glow + ',0.15)'); fl.addColorStop(1, 'rgba(' + t.glow + ',0)');
-    x.fillStyle = fl; x.fillRect(lx - 116, R.y0 - 44, 232, 220);
-    x.fillStyle = 'rgba(20,10,4,.55)'; x.fillRect(lx - 6, R.y0 + 2, 12, 4);
-    x.fillStyle = '#fff0c0'; x.fillRect(lx - 3, R.y0 + 6, 6, 8);
-    x.fillStyle = 'rgba(' + t.glow + ',0.95)'; x.fillRect(lx - 5, R.y0 + 10, 10, 6);
+/* ---------- 每间房的不规则形状：大小不一 + 圆缺四角 + 边上凹口（避开门的中央区域） ---------- */
+function roomShape(room) {
+  if (room && room.shape) return room.shape;
+  const B = ROOM_BOUNDS;
+  const R = makeSeededRand(((room ? room.id + 1 : 1) * 7919 + (cave.floor || 1) * 131 + 17));
+  const type = room ? room.type : 'battle';
+  // 有大有小：Boss 房宽敞大厅，入口偏小，其余随机收缩/外扩
+  let pL, pR, pT, pB;
+  if (type === 'boss') { pL = R() * 8; pR = R() * 8; pT = R() * 6; pB = R() * 6; }
+  else if (type === 'start') { pL = 24 + R() * 26; pR = 24 + R() * 26; pT = 10 + R() * 16; pB = 10 + R() * 16; }
+  else { pL = 6 + R() * 36; pR = 6 + R() * 36; pT = 4 + R() * 22; pB = 4 + R() * 22; }
+  const b = { x0: B.x0 + Math.round(pL), x1: B.x1 - Math.round(pR), y0: B.y0 + Math.round(pT), y1: B.y1 - Math.round(pB) };
+  const cr = () => Math.round((type === 'boss' ? 22 : 18) + R() * (type === 'boss' ? 22 : 44));
+  const c = [cr(), cr(), cr(), cr()];
+  // 缺角：1-2 个边上的弧形凹口
+  const notches = [];
+  const nn = R() < 0.4 ? 2 : 1;
+  const sides = ['N', 'S', 'W', 'E'];
+  for (let i = 0; i < nn; i++) {
+    const side = sides[Math.floor(R() * 4)];
+    let pos = 0.1 + R() * 0.8;
+    if (Math.abs(pos - 0.5) < 0.19) pos = pos < 0.5 ? 0.16 + R() * 0.1 : 0.74 + R() * 0.1;
+    if (type === 'boss') pos = pos < 0.5 ? 0.2 + R() * 0.08 : 0.72 + R() * 0.08;
+    const w = 76 + R() * 96, d = 18 + R() * 28;
+    const horiz = side === 'N' || side === 'S';
+    const nx = horiz ? b.x0 + (b.x1 - b.x0) * pos : (side === 'W' ? b.x0 : b.x1);
+    const ny = horiz ? (side === 'N' ? b.y0 : b.y1) : b.y0 + (b.y1 - b.y0) * pos;
+    notches.push({ side, pos, w, d, cx: nx, cy: ny, rx: horiz ? w / 2 : d, ry: horiz ? d : w / 2, horiz });
   }
-  caveStages[floor] = c;
-  return c;
+  const sh = { sid: ++shapeSeq, b, c, notches, torches: [], crystals: [], bones: [] };
+  // 上墙两盏火把（避开 N 门与缺口）
+  const nx0 = b.x0, nx1 = b.x1;
+  const freeX = (x) => Math.abs(x - 512) > 100 && !notches.some(nt => nt.horiz && Math.abs(nt.cx - x) < nt.rx + 26);
+  let tx1 = Math.round(nx0 + (nx1 - nx0) * (0.12 + R() * 0.12));
+  let tx2 = Math.round(nx0 + (nx1 - nx0) * (0.76 + R() * 0.12));
+  if (!freeX(tx1)) tx1 = nx0 + 88; if (!freeX(tx2)) tx2 = nx1 - 88;
+  sh.torches.push({ x: tx1, y: b.y0 + 6 }, { x: tx2, y: b.y0 + 6 });
+  // 水晶簇 2 处（靠边角/墙根，避开门）
+  const cand = [
+    { x: b.x0 + 58, y: b.y0 + 108, side: 'W' }, { x: b.x1 - 58, y: b.y0 + 108, side: 'E' },
+    { x: b.x0 + 58, y: b.y1 - 104, side: 'W' }, { x: b.x1 - 58, y: b.y1 - 104, side: 'E' },
+    { x: b.x0 + (b.x1 - b.x0) * 0.22, y: b.y1 - 64, side: 'S' }, { x: b.x0 + (b.x1 - b.x0) * 0.78, y: b.y1 - 64, side: 'S' }
+  ];
+  for (let i = 0; i < 2 && cand.length; i++) {
+    const p2 = cand.splice(Math.floor(R() * cand.length), 1)[0];
+    if (p2) sh.crystals.push({ x: p2.x, y: p2.y, n: 3 + Math.floor(R() * 3), seed: R() * 9 });
+  }
+  // 骨头 1-2 堆（边缘地带，避开中心）
+  const nb = 1 + (R() < 0.6 ? 1 : 0);
+  for (let i = 0; i < nb; i++) {
+    let bx = b.x0 + 84 + R() * (b.x1 - b.x0 - 168);
+    let by = b.y0 + 96 + R() * (b.y1 - b.y0 - 180);
+    if (Math.abs(bx - 512) < 150 && Math.abs(by - 408) < 120) by = by < 408 ? by - 120 : by + 120;
+    by = clamp(by, b.y0 + 90, b.y1 - 90);
+    sh.bones.push({ x: bx, y: by, seed: R() * 9, skull: R() < 0.65, rot: (R() - 0.5) * 1.1 });
+  }
+  if (room) room.shape = sh;
+  return sh;
+}
+function roomBounds(room) { return roomShape(room).b; }
+function doorPos(room, dir) {
+  const b = roomBounds(room);
+  if (dir === 'N') return { x: 512, y: b.y0 };
+  if (dir === 'S') return { x: 512, y: b.y1 };
+  if (dir === 'W') return { x: b.x0, y: 414 };
+  return { x: b.x1, y: 414 };
+}
+function doorInside(room, dir) {
+  const D = doorPos(room, dir);
+  if (dir === 'N') return { x: D.x, y: D.y + 60 };
+  if (dir === 'S') return { x: D.x, y: D.y - 60 };
+  if (dir === 'W') return { x: D.x + 64, y: D.y };
+  return { x: D.x - 64, y: D.y };
+}
+// 点是否在房间可行走范围内（bounds + 四角圆缺 + 边缺口）
+function roomIn(room, x, y, r) {
+  r = r || 0;
+  const sh = roomShape(room), b = sh.b, cc = sh.c;
+  if (x < b.x0 + r || x > b.x1 - r || y < b.y0 + r || y > b.y1 - r) return false;
+  if (x < b.x0 + cc[0] && y < b.y0 + cc[0]) { const q = Math.max(6, cc[0] - r), dx = (b.x0 + cc[0] - x) / q, dy = (b.y0 + cc[0] - y) / q; if (dx * dx + dy * dy > 1) return false; }
+  if (x > b.x1 - cc[1] && y < b.y0 + cc[1]) { const q = Math.max(6, cc[1] - r), dx = (x - (b.x1 - cc[1])) / q, dy = (b.y0 + cc[1] - y) / q; if (dx * dx + dy * dy > 1) return false; }
+  if (x > b.x1 - cc[2] && y > b.y1 - cc[2]) { const q = Math.max(6, cc[2] - r), dx = (x - (b.x1 - cc[2])) / q, dy = (y - (b.y1 - cc[2])) / q; if (dx * dx + dy * dy > 1) return false; }
+  if (x < b.x0 + cc[3] && y > b.y1 - cc[3]) { const q = Math.max(6, cc[3] - r), dx = (b.x0 + cc[3] - x) / q, dy = (y - (b.y1 - cc[3])) / q; if (dx * dx + dy * dy > 1) return false; }
+  for (const nt of sh.notches) {
+    if (nt.horiz) { if (Math.abs(y - nt.cy) > nt.ry + r) continue; }
+    else { if (Math.abs(x - nt.cx) > nt.rx + r) continue; }
+    const dx = (x - nt.cx) / (nt.rx + r), dy = (y - nt.cy) / (nt.ry + r);
+    if (dx * dx + dy * dy < 1) return false;
+  }
+  return true;
+}
+// 不规则轮廓点（带岩石棱角抖动 + 缺口内凹），与解析碰撞基本吻合
+function shapeOutline(sh) {
+  if (sh.pts) return sh.pts;
+  const b = sh.b, c = sh.c, R = makeSeededRand(sh.sid * 733 + 5);
+  const pts = [];
+  const pushEdge = (x0, y0, x1, y1, side, nx, ny) => {
+    const len = Math.hypot(x1 - x0, y1 - y0), segs = Math.max(4, Math.round(len / 46));
+    const nt = sh.notches.find(q => q.side === side);
+    const full = side === 'N' || side === 'S' ? (b.x1 - b.x0) : (b.y1 - b.y0);
+    const base = side === 'N' || side === 'W' ? (side === 'N' ? b.x0 : b.y0) : -1;
+    for (let i = 0; i < segs; i++) {
+      const t = i / segs;
+      const env = Math.sin(t * Math.PI);
+      let off = (i === 0 ? 0 : (R() - 0.5) * 10 * env);
+      if (nt) {
+        const tc = side === 'N' || side === 'S' ? (nt.cx - b.x0) / (b.x1 - b.x0) : (nt.cy - b.y0) / (b.y1 - b.y0);
+        const tw = nt.w / 2 / full;
+        if (t >= tc - tw && t <= tc + tw) { const k = (t - (tc - tw)) / (2 * tw); off -= nt.d * Math.pow(Math.sin(k * Math.PI), 0.7) * 0.95; }
+      }
+      pts.push({ x: x0 + (x1 - x0) * t + nx * off, y: y0 + (y1 - y0) * t + ny * off });
+    }
+  };
+  const pushArc = (cx, cy, r, a0, a1) => { const n = 4; for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * (i / n); pts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r }); } };
+  pushEdge(b.x0 + c[0], b.y0, b.x1 - c[1], b.y0, 'N', 0, -1);
+  pushArc(b.x1 - c[1], b.y0 + c[1], c[1], -Math.PI / 2, 0);
+  pushEdge(b.x1, b.y0 + c[1], b.x1, b.y1 - c[2], 'E', 1, 0);
+  pushArc(b.x1 - c[2], b.y1 - c[2], c[2], 0, Math.PI / 2);
+  pushEdge(b.x1 - c[2], b.y1, b.x0 + c[3], b.y1, 'S', 0, 1);
+  pushArc(b.x0 + c[3], b.y1 - c[3], c[3], Math.PI / 2, Math.PI);
+  pushEdge(b.x0, b.y1 - c[3], b.x0, b.y0 + c[0], 'W', -1, 0);
+  pushArc(b.x0 + c[0], b.y0 + c[0], c[0], Math.PI, Math.PI * 1.5);
+  sh.pts = pts;
+  return pts;
+}
+function shapePath(sh) {
+  const pts = shapeOutline(sh);
+  const p = new Path2D();
+  p.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) p.lineTo(pts[i].x, pts[i].y);
+  p.closePath();
+  return p;
+}
+/* ---------- 洞穴房间静态底图（岩壁 + 不规则轮廓 + 泥土碎石地面 + 钟乳石/水晶/骨头） ---------- */
+function buildRoomStage(room) {
+  const floor = cave.floor, t = CAVE_THEMES[floor] || CAVE_THEMES[1];
+  const sh = roomShape(room), b = sh.b;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
+  const R = makeSeededRand(sh.sid * 977 + floor * 53 + 7);
+  // 1) 外部岩壁：暗底 + 岩块斑纹 + 暗岩贴图 + 暗角
+  x.fillStyle = t.rockD; x.fillRect(0, 0, W, H);
+  for (let i = 0; i < 300; i++) {
+    const px = R() * W, py = R() * H, s2 = 10 + R() * 46;
+    x.fillStyle = R() < 0.52 ? 'rgba(0,0,0,.18)' : 'rgba(255,255,255,.028)';
+    x.beginPath(); x.moveTo(px, py); x.lineTo(px + s2, py + R() * 8 - 4); x.lineTo(px + s2 * 0.6, py + s2 * 0.7); x.lineTo(px - R() * 8, py + s2 * 0.5); x.closePath(); x.fill();
+  }
+  const rockTile = themeTileCanvas({ src: 'volcano', sx: 32, sy: 48, sw: 16, sh: 16 }, t.rockTint);
+  if (rockTile) { x.save(); x.globalAlpha = 0.46; x.fillStyle = x.createPattern(rockTile, 'repeat'); x.fillRect(0, 0, W, H); x.restore(); }
+  let vg = x.createRadialGradient(W / 2, H / 2, 220, W / 2, H / 2, 680);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.74)');
+  x.fillStyle = vg; x.fillRect(0, 0, W, H);
+
+  const pts = shapeOutline(sh), path = shapePath(sh);
+  // 2) 岩壁厚环（轮廓外粗描边 + 沿边岩块）
+  x.save();
+  x.lineJoin = 'round'; x.lineCap = 'round';
+  x.strokeStyle = 'rgba(0,0,0,.56)'; x.lineWidth = 92; x.stroke(path);
+  x.strokeStyle = t.rockD; x.lineWidth = 70; x.stroke(path);
+  x.strokeStyle = t.rock; x.lineWidth = 46; x.stroke(path);
+  x.strokeStyle = t.rockL; x.globalAlpha = 0.55; x.lineWidth = 16; x.stroke(path); x.globalAlpha = 1;
+  for (const p of pts) {
+    if (R() < 0.42) continue;
+    const s2 = 8 + R() * 17;
+    const dx = p.x - 512, dy = p.y - 410, dl = Math.hypot(dx, dy) || 1;
+    const ox = dx / dl * (6 + R() * 18), oy = dy / dl * (6 + R() * 18);
+    x.fillStyle = 'rgba(0,0,0,.30)'; x.beginPath(); x.arc(p.x + ox + 3, p.y + oy + 4, s2, 0, TAU); x.fill();
+    x.fillStyle = R() < 0.5 ? t.rock : t.rockL; x.beginPath(); x.arc(p.x + ox, p.y + oy, s2, 0, TAU); x.fill();
+    x.fillStyle = 'rgba(255,236,200,.10)'; x.beginPath(); x.arc(p.x + ox - s2 * 0.25, p.y + oy - s2 * 0.28, s2 * 0.45, 0, TAU); x.fill();
+  }
+  x.strokeStyle = t.rim; x.globalAlpha = 0.5; x.lineWidth = 4; x.stroke(path); x.globalAlpha = 1;
+  x.restore();
+
+  // 3) 地面（泥土 + 碎石色块，不用砖缝）
+  x.save(); x.clip(path);
+  const gg = x.createRadialGradient(512, 420, 60, 512, 420, 580);
+  gg.addColorStop(0, t.soilL); gg.addColorStop(0.45, t.soil); gg.addColorStop(1, t.soilD);
+  x.fillStyle = gg; x.fillRect(0, 0, W, H);
+  const floorCv = themeTileCanvas({ src: 'floor', sx: 96, sy: 0, sw: 24, sh: 24 }, t.texTint);
+  if (floorCv) { x.save(); x.globalAlpha = 0.20; x.fillStyle = x.createPattern(floorCv, 'repeat'); x.fillRect(0, 0, W, H); x.restore(); }
+  // 土色色块（明暗斑驳）
+  for (let i = 0; i < 110; i++) {
+    const px = b.x0 + R() * (b.x1 - b.x0), py = b.y0 + R() * (b.y1 - b.y0);
+    const rw = 26 + R() * 110, rh = 12 + R() * 46;
+    x.fillStyle = R() < 0.55 ? 'rgba(0,0,0,' + (0.05 + R() * 0.08).toFixed(3) + ')' : 'rgba(255,236,190,' + (0.025 + R() * 0.055).toFixed(3) + ')';
+    x.beginPath(); x.ellipse(px, py, rw, rh, R() * 3, 0, TAU); x.fill();
+  }
+  // 苔痕/湿渍（主题色淡染）
+  for (let i = 0; i < 16; i++) {
+    const px = b.x0 + R() * (b.x1 - b.x0), py = b.y0 + R() * (b.y1 - b.y0);
+    x.fillStyle = R() < 0.5 ? hexA(t.crystal, 0.045) : hexA(t.rim, 0.05);
+    x.beginPath(); x.ellipse(px, py, 30 + R() * 70, 16 + R() * 34, R() * 3, 0, TAU); x.fill();
+  }
+  // 碎石点
+  for (let i = 0; i < 200; i++) {
+    const px = b.x0 + 6 + R() * (b.x1 - b.x0 - 12), py = b.y0 + 6 + R() * (b.y1 - b.y0 - 12);
+    const sz = 2 + Math.floor(R() * 5);
+    x.fillStyle = R() < 0.55 ? 'rgba(28,20,12,.36)' : 'rgba(226,206,164,.22)';
+    x.fillRect(px, py, sz, sz);
+    if (R() < 0.3) { x.fillStyle = 'rgba(0,0,0,.26)'; x.fillRect(px + 1, py + sz, sz, 1); }
+  }
+  // 地面裂纹
+  for (let i = 0; i < 8; i++) {
+    let px = b.x0 + 70 + R() * (b.x1 - b.x0 - 140), py = b.y0 + 60 + R() * (b.y1 - b.y0 - 120);
+    let a = R() * TAU;
+    x.strokeStyle = 'rgba(10,6,4,.34)'; x.lineWidth = 2; x.beginPath(); x.moveTo(px, py);
+    for (let k = 0; k < 6; k++) { a += (R() - 0.5) * 0.9; px += Math.cos(a) * (13 + R() * 16); py += Math.sin(a) * (9 + R() * 10); x.lineTo(px, py); }
+    x.stroke();
+  }
+  // 墙内阴影 + 中心微亮
+  x.save(); x.lineJoin = 'round'; x.lineCap = 'round';
+  x.strokeStyle = 'rgba(0,0,0,.44)'; x.lineWidth = 60; x.stroke(path);
+  x.strokeStyle = 'rgba(0,0,0,.32)'; x.lineWidth = 28; x.stroke(path);
+  x.restore();
+  const lg = x.createRadialGradient(512, 430, 40, 512, 430, 520);
+  lg.addColorStop(0, 'rgba(255,240,200,.06)'); lg.addColorStop(0.55, 'rgba(255,240,200,0)'); lg.addColorStop(1, 'rgba(0,0,0,.42)');
+  x.fillStyle = lg; x.fillRect(b.x0 - 80, b.y0 - 80, b.x1 - b.x0 + 160, b.y1 - b.y0 + 160);
+  x.restore();
+
+  // 4) 洞顶钟乳石（上沿垂下，避开门区），左右边沿少量石刺
+  for (const p of pts) {
+    const nearTop = p.y <= b.y0 + 12;
+    const nearSide = (p.x <= b.x0 + 12 || p.x >= b.x1 - 12) && p.y > b.y0 + 30 && p.y < b.y1 - 46;
+    if (nearTop) {
+      if (Math.abs(p.x - 512) < 92 || R() < 0.2) continue;
+      const tall = 16 + R() * 46, wid = 12 + R() * 18;
+      x.fillStyle = t.rockD; x.beginPath(); x.moveTo(p.x - wid / 2, p.y - 12); x.lineTo(p.x + wid / 2, p.y - 12); x.lineTo(p.x + (R() - 0.5) * 6, p.y + tall); x.closePath(); x.fill();
+      x.fillStyle = t.rock; x.beginPath(); x.moveTo(p.x - wid / 2 + 2, p.y - 10); x.lineTo(p.x - wid / 6, p.y - 10); x.lineTo(p.x - 1, p.y + tall * 0.68); x.closePath(); x.fill();
+      x.fillStyle = 'rgba(255,238,200,.18)'; x.fillRect(p.x - wid * 0.2, p.y - 8, 2, tall * 0.4);
+    } else if (nearSide && R() < 0.45) {
+      const tall = 12 + R() * 26, wid = 10 + R() * 12;
+      const dirx = p.x < 512 ? 1 : -1;
+      const yy = p.y - 8;
+      x.fillStyle = t.rockD; x.beginPath(); x.moveTo(p.x - dirx * 12, yy - wid / 2); x.lineTo(p.x - dirx * 12, yy + wid / 2); x.lineTo(p.x + dirx * tall, yy + (R() - 0.5) * 6); x.closePath(); x.fill();
+      x.fillStyle = t.rockL; x.beginPath(); x.moveTo(p.x - dirx * 10, yy - wid / 4); x.lineTo(p.x - dirx * 10, yy); x.lineTo(p.x + dirx * tall * 0.7, yy - 1); x.closePath(); x.fill();
+    }
+  }
+  // 5) 水晶簇
+  for (const cr of sh.crystals) {
+    const col = t.crystal;
+    x.save();
+    const g0 = x.createRadialGradient(cr.x, cr.y, 2, cr.x, cr.y, 60);
+    g0.addColorStop(0, hexA(col, 0.30)); g0.addColorStop(1, hexA(col, 0));
+    x.fillStyle = g0; x.fillRect(cr.x - 62, cr.y - 62, 124, 124);
+    x.fillStyle = 'rgba(0,0,0,.30)'; x.beginPath(); x.ellipse(cr.x, cr.y + 8, 26, 7, 0, 0, TAU); x.fill();
+    for (let i = 0; i < cr.n; i++) {
+      const a = -Math.PI / 2 + (i - (cr.n - 1) / 2) * 0.42 + (R() - 0.5) * 0.2;
+      const len = 22 + R() * 28, wd = 9 + R() * 6;
+      const bx = cr.x + (i - (cr.n - 1) / 2) * 8, by = cr.y + 6;
+      x.save(); x.translate(bx, by); x.rotate(a + Math.PI / 2);
+      x.fillStyle = hexA(col, 0.92); x.beginPath(); x.moveTo(-wd / 2, 0); x.lineTo(-wd / 2, -len * 0.72); x.lineTo(0, -len); x.lineTo(wd / 2, -len * 0.72); x.lineTo(wd / 2, 0); x.closePath(); x.fill();
+      x.fillStyle = 'rgba(255,255,255,.55)'; x.fillRect(-wd / 2 + 2, -len * 0.68, 2, len * 0.5);
+      x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(wd / 2 - 2, -len * 0.64, 2, len * 0.5);
+      x.restore();
+    }
+    x.restore();
+  }
+  // 6) 骨头 / 头骨
+  for (const bo of sh.bones) {
+    x.save(); x.translate(bo.x, bo.y); x.rotate(bo.rot);
+    x.fillStyle = 'rgba(0,0,0,.26)'; x.beginPath(); x.ellipse(0, 8, 28, 8, 0, 0, TAU); x.fill();
+    const drawBone = (dx, dy, a, len) => {
+      x.save(); x.translate(dx, dy); x.rotate(a);
+      x.fillStyle = '#e6dabc'; x.fillRect(-len / 2, -3, len, 6);
+      x.fillRect(-len / 2 - 4, -6, 6, 6); x.fillRect(-len / 2 - 4, 0, 6, 6); x.fillRect(len / 2 - 2, -6, 6, 6); x.fillRect(len / 2 - 2, 0, 6, 6);
+      x.fillStyle = 'rgba(64,44,26,.55)'; x.fillRect(-len / 2, 2, len, 2);
+      x.restore();
+    };
+    drawBone(-8, 2, 0.5, 30); drawBone(6, -2, -0.4, 24);
+    if (bo.skull) {
+      x.fillStyle = '#ece2c6'; x.beginPath(); x.arc(14, 7, 10, 0, TAU); x.fill(); x.fillRect(8, 11, 12, 7);
+      x.fillStyle = '#2a1a10'; x.fillRect(9, 5, 4, 5); x.fillRect(16, 5, 4, 5); x.fillRect(13, 11, 2, 4); x.fillRect(10, 14, 1.6, 4); x.fillRect(15, 14, 1.6, 4);
+    }
+    x.restore();
+  }
+  // 7) 全局暗角（四周暗、中心微亮）
+  const dk = x.createRadialGradient(512, 430, 200, 512, 430, 680);
+  dk.addColorStop(0, 'rgba(0,0,0,0)'); dk.addColorStop(0.58, t.dark); dk.addColorStop(1, 'rgba(0,0,0,.80)');
+  x.fillStyle = dk; x.fillRect(0, 0, W, H);
+  return cv;
+}
+function stageKeyFor(room) { return (cave.floor || 1) + '_' + roomShape(room).sid; }
+function ensureRoomStage(room) {
+  const key = stageKeyFor(room);
+  if (caveStageCur.key !== key || !caveStageCur.cv) { caveStageCur.key = key; caveStageCur.cv = buildRoomStage(room); }
+  return caveStageCur.cv;
 }
 function caveRoomCount(floor) { return Math.max(4, Math.min(14, floor + 3)); } // 1层4、2层5、3层6、4层7、5层8，6层起继续加房（上限14）
 function genCaveRooms(floor) {
@@ -3022,27 +3284,53 @@ function drawTileSprite(key, spr, dx, dy, dw, dh) {
 function genRoomObstacles(room) {
   if (room.obstacles) return room.obstacles;
   const arr = [];
+  const b = roomBounds(room);
   const combat = room.type === 'battle' || room.type === 'elite' || room.type === 'boss';
-  const n = room.type === 'boss' ? 3 : combat ? 4 + Math.floor(Math.random() * 3) : room.type === 'start' ? 0 : 2;
-  const kinds = [];
-  const pool = ['jar', 'jar', 'crate', 'crate', 'rock'];
-  for (let i = 0; i < n; i++) kinds.push(i < 3 ? ['jar', 'crate', 'rock'][i] : pool[Math.floor(Math.random() * pool.length)]);
-  for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const tmp = kinds[i]; kinds[i] = kinds[j]; kinds[j] = tmp; }
-  for (const kind of kinds) {
+  const pilesN = room.type === 'boss' ? 2 : combat ? 2 + Math.floor(Math.random() * 2) : room.type === 'start' ? 0 : 1;
+  const safe = (x, y, m) => {
+    if (!roomIn(room, x, y, m)) return false;
+    if (Math.abs(x - 512) < 96) return false;               // 南北门通道
+    if (Math.abs(y - 414) < 58) return false;               // 东西门通道
+    if (Math.hypot(x - 512, y - 408) < 168) return false;   // 房间中心（宝箱/祭坛/商人）
+    if (Math.hypot(x - 512, y - (b.y1 - 130)) < 120) return false; // 出生落点
+    return true;
+  };
+  let pileId = 0;
+  for (let pi = 0; pi < pilesN; pi++) {
+    const r0 = Math.random();
+    const kind = pi === 0 ? 'jar' : (r0 < 0.45 ? 'jar' : r0 < 0.82 ? 'crate' : 'rock');
     const it = CAVE_ITEMS[kind];
-    let placed = null;
-    for (let tries = 0; tries < 80 && !placed; tries++) {
-      const x = rnd(ROOM_R.x0 + 84, ROOM_R.x1 - 84), y = rnd(ROOM_R.y0 + 78, ROOM_R.y1 - 60);
-      if (Math.abs(x - 512) < 92) continue; // 留出南北门通道与房间中轴
-      if (Math.abs(y - 414) < 58) continue; // 留出东西门通道
-      if (Math.hypot(x - 512, y - 408) < 150) continue; // 留出房间中心（宝箱/祭坛/商人）
-      if (Math.hypot(x - 512, y - ROOM_R.y1 + 140) < 110) continue; // 出生落点
+    let center = null;
+    for (let tries = 0; tries < 90 && !center; tries++) {
+      const x = rnd(b.x0 + 100, b.x1 - 100), y = rnd(b.y0 + 96, b.y1 - 76);
+      if (!safe(x, y, 62)) continue;
       let ok = true;
-      for (const o of arr) if (Math.hypot(o.x - x, o.y - y) < 92) ok = false;
-      if (ok) placed = { x, y };
+      for (const o of arr) if (Math.hypot(o.x - x, o.y - y) < 122) ok = false;
+      if (ok) center = { x, y };
     }
-    if (!placed) continue;
-    arr.push({ x: placed.x, y: placed.y, w: it.w, h: it.h, hp: it.hp, maxhp: it.hp, kind, dead: false, flash: 0, seed: rnd(0, 6), shake: 0 });
+    if (!center) continue;
+    // 一堆：同类罐子/木箱 2-4 个挤在一起（前后错位、大小略不同）；石头 1-2 块
+    let count;
+    if (kind === 'rock') count = 1 + (Math.random() < 0.55 ? 1 : 0);
+    else if (room.type === 'boss') count = 2 + Math.floor(Math.random() * 2);
+    else count = 2 + Math.floor(Math.random() * 2) + (Math.random() < 0.4 ? 1 : 0);
+    const offs = [
+      { x: 0, y: 0, sc: 1 },
+      { x: -it.w * 0.84, y: it.h * 0.10, sc: 0.94 },
+      { x: it.w * 0.84, y: -it.h * 0.06, sc: 0.96 },
+      { x: it.w * 0.32, y: it.h * 0.52, sc: 0.90 },
+      { x: -it.w * 0.42, y: it.h * 0.46, sc: 0.92 }
+    ];
+    let added = 0;
+    for (let ci = 0; ci < count && ci < offs.length; ci++) {
+      const of = offs[ci];
+      const ox2 = center.x + of.x + (ci ? rnd(-4, 4) : 0), oy2 = center.y + of.y + (ci ? rnd(-3, 3) : 0);
+      if (!roomIn(room, ox2, oy2, 24)) continue;
+      if (Math.abs(ox2 - 512) < 58 || Math.abs(oy2 - 414) < 40) continue;
+      arr.push({ x: ox2, y: oy2, w: Math.round(it.w * of.sc), h: Math.round(it.h * of.sc), hp: it.hp, maxhp: it.hp, kind, dead: false, flash: 0, seed: rnd(0, 6), shake: 0, pile: pileId, back: ci >= 3 });
+      added++;
+    }
+    if (added) pileId++;
   }
   room.obstacles = arr;
   return arr;
@@ -3058,33 +3346,65 @@ function roomBlocked(x, y, r) {
 function spawnDropAt(type, kind, x, y) {
   cave.drops.push({ kind: kind || 'mat', type, x: x + rnd(-8, 8), y: y + rnd(-8, 8), z: 12, age: 0, vx: rnd(-70, 70), vy: rnd(-70, 70), vz: rnd(120, 200), landed: false, mag: false, dead: false, seed: rnd(0, 6) });
 }
+// 一趟山洞的材料总量上限：1 层 19 → 5 层 23（+Boss 大包 6 ≈ 25-29，够锻造 6-10 件）；「满载」+50%/层
+function caveMatCap() { return Math.round((18 + (cave.floor || 1)) * (1 + 0.5 * (run.harvest || 0))); }
+function dropMat(type, x, y, force) {
+  if (!type) return false;
+  if (!force && (cave.matDrops || 0) >= caveMatCap()) return false;
+  if (!force) cave.matDrops = (cave.matDrops || 0) + 1;
+  spawnDropAt(type, 'mat', x === undefined ? 512 : x, y === undefined ? 400 : y);
+  return true;
+}
+function gainMat(type, n, x, y, quiet) {
+  if (!type || n <= 0) return 0;
+  const can = Math.max(0, Math.min(n, caveMatCap() - (cave.matDrops || 0)));
+  if (!can) return 0;
+  cave.matDrops = (cave.matDrops || 0) + can;
+  cave.loot[type] = (cave.loot[type] || 0) + can;
+  if (!quiet && x !== undefined) floatText(x, y === undefined ? 360 : y, '+' + MATNAME[type] + ' ×' + can, '#c8ffb4', 24, 1.4);
+  refreshCaveHud();
+  return can;
+}
 function nextFloorMat(floor, step) {
   const idx = floor - 1 + (step || 1);
   return idx < FLOORS.length ? FLOORS[idx].drops[0][0] : null;
 }
 function rollRareDrop(x, y) {
   const n1 = nextFloorMat(cave.floor, 1), n2 = nextFloorMat(cave.floor, 2);
-  if (n1 && Math.random() < 0.02) spawnDropAt(n1, 'mat', x, y);
-  if (n2 && Math.random() < 0.005) spawnDropAt(n2, 'mat', x, y);
+  if (n1 && Math.random() < 0.02) dropMat(n1, x, y);
+  if (n2 && Math.random() < 0.005) dropMat(n2, x, y);
 }
-function breakObstacle(o) {
+function breakObstacle(o, chained) {
   if (o.dead) return;
   o.dead = true;
   const it = CAVE_ITEMS[o.kind] || CAVE_ITEMS.crate;
-  // 碎片粒子（罐片/木屑/碎石）+ 灰尘
-  pxBurst(o.x, o.y - o.h * 0.42, it.shards, 26, { smin: 70, smax: 300, g: 420, sizeMin: 4, sizeMax: 11, lifeMin: 0.3, lifeMax: 0.75 });
-  dustBurst(o.x, o.y - 4, 8);
-  if (o.kind === 'jar') SFX.shatter();
-  else SFX.explode();
-  const coin = o.kind === 'rock' ? 2 : (o.kind === 'jar' ? 2 : 1);
-  S.gold += coin; floatText(o.x, o.y - o.h - 8, '+' + coin + ' 金', '#ffe066', 20, 0.9);
-  const mat = rollDrop();
-  spawnDropAt(mat, 'mat', o.x, o.y - 10);
-  if (o.kind === 'jar' && Math.random() < 0.25) spawnDropAt(mat, 'mat', o.x, o.y - 10);
-  const heartP = o.kind === 'jar' ? 0.18 : o.kind === 'crate' ? 0.10 : 0.08;
+  // 碎片粒子（罐片/木屑/碎石）+ 灰尘 + 轻震
+  pxBurst(o.x, o.y - o.h * 0.42, it.shards, chained ? 15 : 22, { smin: 70, smax: 310, g: 420, sizeMin: 4, sizeMax: 11, lifeMin: 0.3, lifeMax: 0.75 });
+  dustBurst(o.x, o.y - 4, 6);
+  cave.shake = Math.max(cave.shake, chained ? 3 : 5);
+  if (o.kind === 'jar') SFX.shatter(); else SFX.explode();
+  const coin = o.kind === 'rock' ? 2 : 1;
+  S.gold += coin; floatText(o.x, o.y - o.h - 8, '+' + coin + ' 金', '#ffe066', 18, 0.7);
+  // 材料概率掉（总量受 caveMatCap 控制：一趟 20-30）
+  const matP = o.kind === 'jar' ? 0.48 : o.kind === 'crate' ? 0.36 : 0.30;
+  if (Math.random() < matP) dropMat(rollDrop(), o.x, o.y - 10);
+  const heartP = o.kind === 'jar' ? 0.10 : o.kind === 'crate' ? 0.07 : 0.05;
   if (Math.random() < heartP) spawnDropAt(null, 'heart', o.x, o.y - 10);
   rollRareDrop(o.x, o.y - 10);
-  save(); refreshHud();
+  // 成堆 / 相邻易碎品连锁碎裂（排队逐个爆开）
+  if (!chained) {
+    let linked = 0;
+    for (const q of cave.obstacles) {
+      if (q.dead || q === o) continue;
+      const near = q.pile === o.pile || Math.hypot(q.x - o.x, q.y - (o.y - 4)) < 84;
+      if (!near) continue;
+      const d = Math.hypot(q.x - o.x, q.y - o.y);
+      (cave.breakQ = cave.breakQ || []).push({ o: q, t: 0.055 + Math.min(0.14, d * 0.0014) });
+      linked++;
+    }
+    if (linked) floatText(o.x, o.y - o.h - 26, '连锁碎裂 ×' + (linked + 1), '#ffd86a', 22, 0.9);
+    save(); refreshHud();
+  }
 }
 function damageObstacle(o, dmg) {
   if (o.dead) return;
@@ -3102,11 +3422,11 @@ function roomClear() {
   if (room.type === 'battle' || room.type === 'elite') {
     c.state = 'cleared';
     const dropType = f.drops[0][0];
-    const bonusN = room.type === 'elite' ? 4 : 2;
-    for (let i = 0; i < bonusN; i++) spawnDropAt(dropType, 'mat', 512 + rnd(-40, 40), 390 + rnd(-30, 30));
+    const bonusN = room.type === 'elite' ? 2 : 1;
+    for (let i = 0; i < bonusN; i++) dropMat(dropType, 512 + rnd(-40, 40), 390 + rnd(-30, 30));
     if (room.type === 'elite') {
       const rare = nextFloorMat(c.floor, 1);
-      if (rare) spawnDropAt(rare, 'mat', 512 + rnd(-20, 20), 380);
+      if (rare) dropMat(rare, 512 + rnd(-20, 20), 380);
       spawnDropAt(null, 'chest', 512 + rnd(-24, 24), 420);
     }
     floatText(512, 320, room.type === 'elite' ? '精英房清空！' : '房间清空！', '#ffe066', 30, 1.4);
@@ -3120,23 +3440,24 @@ function roomClear() {
   }
   // 铁栅门开启：音效 + 门口灰尘
   SFX.gate();
-  for (const d of room.doors) { const D = ROOM_DOORS[d.dir]; if (D) dustBurst(D.x + (d.dir === 'W' ? 12 : d.dir === 'E' ? -12 : 0), D.y + (d.dir === 'N' ? 12 : d.dir === 'S' ? -12 : 0), 6); }
+  for (const d of room.doors) { const D = doorPos(room, d.dir); dustBurst(D.x + (d.dir === 'W' ? 12 : d.dir === 'E' ? -12 : 0), D.y + (d.dir === 'N' ? 12 : d.dir === 'S' ? -12 : 0), 6); }
 }
 function enterCaveRoom(idx, fromDoor) {
   const c = cave, room = c.rooms[idx]; if (!room) return;
   c.roomIdx = idx; c.room = room; room.visited = true; room.enters++;
   c.enemies = []; c.shots = []; c.fireballs = []; c.telegraphs = []; c.rings = []; c.fxs = []; c.poisons = []; c.walls = []; c.chains = []; c.clones = []; c.leech = null; c.drops = []; c.boss = null; c.cracks = []; c.coinRain = [];
   c.bannerT = 0; c.bossIntroT = 0; c.pendingAug = 0; c.pendingAugT = 0; c.autoEvent = null;
-  c.obstacles = genRoomObstacles(room);
+  c.bladeFx = []; c.breakQ = []; c.obstacles = genRoomObstacles(room);
   c.doorCd = 0.55; c.roomFade = 0.38;
   if (room.cleared && !(room.openT > 0)) room.openT = 1;
   const p = c.player;
+  const rb = roomBounds(room);
   const ds = fromDoor !== undefined && fromDoor !== null ? room.doors.find(d => d.to === fromDoor) : null;
-  if (ds) { const pos = ROOM_DOORS[ds.dir].inside; p.x = pos.x; p.y = pos.y; }
-  else { p.x = 512; p.y = ROOM_R.y1 - 140; }
+  if (ds) { const pos = doorInside(room, ds.dir); p.x = pos.x; p.y = pos.y; }
+  else { p.x = 512; p.y = rb.y1 - 130; }
   p.inv = Math.max(p.inv, 0.35); p.moving = false; p.wasMoving = false;
   c._lx = p.x; c._ly = p.y;
-  if (!caveStages[c.floor]) buildCaveStage(c.floor);
+  ensureRoomStage(room); initRoomFog(room);
   if ((room.type === 'battle' || room.type === 'elite') && !room.cleared) {
     c.spawnQ = buildRoomWave(room);
     c.state = 'spawn'; c.spawnT = 0.2;
@@ -3153,14 +3474,16 @@ function enterCaveRoom(idx, fromDoor) {
 function buildRoomWave(room) {
   const f = FLOORS[cave.floor - 1];
   const arr = [];
+  const rb0 = roomBounds(room);
   const pos = () => {
-    for (let i = 0; i < 20; i++) {
-      const x = rnd(ROOM_R.x0 + 60, ROOM_R.x1 - 60), y = rnd(ROOM_R.y0 + 90, ROOM_R.y1 - 70);
+    for (let i = 0; i < 30; i++) {
+      const x = rnd(rb0.x0 + 60, rb0.x1 - 60), y = rnd(rb0.y0 + 90, rb0.y1 - 70);
       if (Math.hypot(x - cave.player.x, y - cave.player.y) < 150) continue;
+      if (!roomIn(room, x, y, 16)) continue;
       if (roomBlocked(x, y, 16)) continue;
       return { x, y };
     }
-    return { x: rnd(ROOM_R.x0 + 60, ROOM_R.x1 - 60), y: rnd(ROOM_R.y0 + 90, ROOM_R.y1 - 70) };
+    return { x: 512, y: rb0.y0 + 170 };
   };
   const pickK = () => f.pool[Math.floor(Math.random() * f.pool.length)];
   if (room.type === 'elite') {
@@ -3260,11 +3583,10 @@ function giveChestRoom(room) {
   burst(512, 390, ['#ffe066', '#fff2b0', '#ffd24d'], 22);
   if (Math.random() < 0.55) {
     const t = f.drops[0][0];
-    const n = 6 + Math.floor(Math.random() * 4) + cave.floor;
-    cave.loot[t] = (cave.loot[t] || 0) + n;
-    floatText(512, 338, '宝箱房：' + MATNAME[t] + ' ×' + n, '#c8ffb4', 26, 1.6);
+    const n = 3 + Math.floor(Math.random() * 3) + Math.floor(cave.floor / 2);
+    if (!gainMat(t, n, 512, 338)) floatText(512, 338, '宝箱房：材料袋已满', '#ffe0a0', 22, 1.2);
     const rare = nextFloorMat(cave.floor, 1);
-    if (rare && Math.random() < 0.35) { cave.loot[rare] = (cave.loot[rare] || 0) + 1; floatText(512, 366, '意外收获：' + MATNAME[rare] + ' ×1', '#ffe066', 20, 1.5); }
+    if (rare && Math.random() < 0.30) { if (dropMat(rare, 512, 366)) floatText(512, 366, '意外收获：' + MATNAME[rare] + ' ×1', '#ffe066', 20, 1.5); }
   } else {
     const pool = RECIPES.filter(r => recipeUnlocked(r));
     const r = pickOne(pool) || RECIPES[0];
@@ -3287,20 +3609,21 @@ function drawSkull(cx, cy, sc) {
   }
   ctx.fillStyle = '#2a0a0a'; ctx.fillRect(ox + 3 * sc, oy + 3 * sc, 5 * sc, 2 * sc);
 }
-function doorSignPos(D, dir) {
-  if (dir === 'N') return { x: D.x, y: ROOM_R.y0 + 88 };
-  if (dir === 'S') return { x: D.x, y: ROOM_R.y1 - 88 };
-  if (dir === 'W') return { x: ROOM_R.x0 + 92, y: D.y - 60 };
-  return { x: ROOM_R.x1 - 92, y: D.y - 60 };
+function doorSignPos(room, dir) {
+  const b = roomBounds(room);
+  if (dir === 'N') return { x: 512, y: b.y0 + 96 };
+  if (dir === 'S') return { x: 512, y: b.y1 - 96 };
+  if (dir === 'W') return { x: b.x0 + 108, y: 414 - 58 };
+  return { x: b.x1 - 108, y: 414 - 58 };
 }
-function drawBossDoorSign(D, dir) {
-  const p = doorSignPos(D, dir);
+function drawBossDoorSign(room, dir) {
+  const D = doorPos(room, dir), p = doorSignPos(room, dir);
   const pu = 0.5 + 0.5 * Math.sin(time * 5);
   const w = 116, h = 48, x = p.x - w / 2, y = p.y - h / 2;
   ctx.save();
-  const g = ctx.createRadialGradient(p.x, p.y, 6, p.x, p.y, 92);
+  const g = ctx.createRadialGradient(p.x, p.y, 6, p.x, p.y, 96);
   g.addColorStop(0, 'rgba(255,70,50,' + (0.30 + 0.24 * pu).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,40,20,0)');
-  ctx.fillStyle = g; ctx.fillRect(p.x - 96, p.y - 96, 192, 192);
+  ctx.fillStyle = g; ctx.fillRect(p.x - 100, p.y - 100, 200, 200);
   rr(x, y, w, h, 9); ctx.fillStyle = 'rgba(36,8,8,.95)'; ctx.fill();
   ctx.lineWidth = 4; ctx.strokeStyle = pu > 0.5 ? '#ff7a62' : '#d83a2a'; ctx.stroke();
   rr(x + 4, y + 4, w - 8, h - 8, 5); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,180,150,.42)'; ctx.stroke();
@@ -3308,14 +3631,14 @@ function drawBossDoorSign(D, dir) {
   txt('BOSS', x + 50, p.y - 1, 23, '#ffe0d0', 'left', 'rgba(24,4,4,.95)');
   // 指向门的小红箭头
   const ang = Math.atan2(D.y - p.y, D.x - p.x);
-  ctx.save(); ctx.translate(p.x + Math.cos(ang) * 70, p.y + Math.sin(ang) * 54); ctx.rotate(ang);
+  ctx.save(); ctx.translate(p.x + Math.cos(ang) * 66, p.y + Math.sin(ang) * 48); ctx.rotate(ang);
   ctx.fillStyle = '#ff6a54'; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-7, -10); ctx.lineTo(-7, 10); ctx.closePath(); ctx.fill();
   ctx.strokeStyle = 'rgba(40,6,6,.9)'; ctx.lineWidth = 2; ctx.stroke();
   ctx.restore();
   ctx.restore();
 }
-function drawSpecialDoorSign(D, dir, spec) {
-  const p = doorSignPos(D, dir);
+function drawSpecialDoorSign(room, dir, spec) {
+  const D = doorPos(room, dir), p = doorSignPos(room, dir);
   const pu = 0.5 + 0.5 * Math.sin(time * 4 + 1);
   const w = 42, h = 36, x = p.x - w / 2, y = p.y - h / 2;
   ctx.save();
@@ -3326,91 +3649,155 @@ function drawSpecialDoorSign(D, dir, spec) {
   ctx.lineWidth = 3; ctx.strokeStyle = spec.col; ctx.stroke();
   txt(spec.ch, p.x, p.y - 1, 22, spec.txt, 'center', 'rgba(14,8,4,.95)');
   const ang = Math.atan2(D.y - p.y, D.x - p.x);
-  ctx.save(); ctx.translate(p.x + Math.cos(ang) * 42, p.y + Math.sin(ang) * 38); ctx.rotate(ang);
+  ctx.save(); ctx.translate(p.x + Math.cos(ang) * 40, p.y + Math.sin(ang) * 34); ctx.rotate(ang);
   ctx.fillStyle = spec.col; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-6, -8); ctx.lineTo(-6, 8); ctx.closePath(); ctx.fill();
   ctx.restore();
   ctx.restore();
 }
+/* ---------- 棕色铁栅栏门（仓库 door-data.js → CAVE_DOOR 32×16）+ 火把 ---------- */
+const doorCvCache = {};
+function doorSprite(tint) {
+  const key = tint || 'def';
+  if (doorCvCache[key]) return doorCvCache[key];
+  const sheet = IMG.tilesets && IMG.tilesets.door; if (!sheet) return null;
+  const cv = document.createElement('canvas'); cv.width = 78; cv.height = 39;
+  const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.drawImage(sheet, 0, 0, 32, 16, 0, 0, 78, 39);
+  if (tint) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = tint; g.fillRect(0, 0, 78, 39); }
+  doorCvCache[key] = cv;
+  return cv;
+}
+function drawCaveTorches(room, t) {
+  const sh = roomShape(room);
+  for (let i = 0; i < sh.torches.length; i++) {
+    const f = sh.torches[i];
+    const fl = 0.80 + 0.13 * Math.sin(time * 9.3 + i * 2.1) + 0.07 * Math.sin(time * 17.7 + i * 1.7);
+    const R = 184 * fl;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(f.x, f.y + 26, 4, f.x, f.y + 26, R);
+    g.addColorStop(0, 'rgba(' + t.glow + ',' + (0.30 * fl).toFixed(3) + ')');
+    g.addColorStop(0.42, 'rgba(' + t.glow + ',' + (0.11 * fl).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(' + t.glow + ',0)');
+    ctx.fillStyle = g; ctx.fillRect(f.x - R, f.y - R + 26, R * 2, R * 2);
+    ctx.restore();
+    ctx.save();
+    ctx.fillStyle = '#241509'; ctx.fillRect(f.x - 5, f.y + 2, 10, 18);
+    ctx.fillStyle = '#5a3a1c'; ctx.fillRect(f.x - 8, f.y + 18, 16, 5);
+    ctx.fillStyle = '#8a5a28'; ctx.fillRect(f.x - 4, f.y + 2, 3, 16);
+    const fh = 15 + Math.sin(time * 13 + i) * 3.5, fw = 10 + Math.sin(time * 17 + i * 2) * 1.5;
+    ctx.fillStyle = '#d8481e'; ctx.beginPath(); ctx.moveTo(f.x - fw / 2, f.y - 2); ctx.lineTo(f.x + fw / 2, f.y - 2); ctx.lineTo(f.x + Math.sin(time * 21 + i) * 2, f.y - 4 - fh); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ff9a2a'; ctx.beginPath(); ctx.moveTo(f.x - fw * 0.32, f.y - 2); ctx.lineTo(f.x + fw * 0.32, f.y - 2); ctx.lineTo(f.x + Math.sin(time * 19 + i) * 1.5, f.y - 3 - fh * 0.72); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffe9a0'; ctx.fillRect(f.x - 2, f.y - 2 - fh * 0.42, 4, fh * 0.36);
+    for (let k = 0; k < 2; k++) {
+      const ph = (time * 1.6 + k * 0.5 + i * 0.3) % 1;
+      ctx.fillStyle = k ? '#ffd24d' : '#ff8a2a';
+      ctx.globalAlpha = (1 - ph) * 0.8;
+      ctx.fillRect(f.x + Math.sin(ph * 7 + k * 2 + i) * 6 - 2, f.y - 6 - ph * 34, 4, 4);
+    }
+    ctx.restore();
+  }
+}
+function drawCaveDoor(room, dir, openK, isBoss, t) {
+  const D = doorPos(room, dir);
+  const horiz = dir === 'N' || dir === 'S';
+  const cv = doorSprite(isBoss ? 'rgba(255,84,52,.55)' : null);
+  const gw = 78, gh = 44;
+  const rx = horiz ? D.x - gw / 2 : D.x - gh / 2;
+  const ry = horiz ? D.y - gh / 2 : D.y - gw / 2;
+  const rw = horiz ? gw : gh, rh = horiz ? gh : gw;
+  ctx.save();
+  // 门洞外沿（凿在岩壁里）
+  rr(rx - 6, ry - 6, rw + 12, rh + 12, 10); ctx.fillStyle = 'rgba(10,7,5,.70)'; ctx.fill();
+  ctx.lineWidth = 2.5; ctx.strokeStyle = isBoss ? 'rgba(200,70,54,.85)' : 'rgba(130,104,74,.72)'; ctx.stroke();
+  rr(rx, ry, rw, rh, 6);
+  const grad = horiz ? ctx.createLinearGradient(0, ry, 0, ry + rh) : ctx.createLinearGradient(rx, 0, rx + rw, 0);
+  grad.addColorStop(0, '#050403'); grad.addColorStop(1, '#1a120c');
+  ctx.fillStyle = grad; ctx.fill();
+  // 铁栅栏门：清怪后沿岩壁方向滑出（收进岩石里）
+  ctx.save();
+  rr(rx, ry, rw, rh, 6); ctx.clip();
+  const ease = 1 - Math.pow(1 - clamp(openK, 0, 1), 3);
+  const slide = ease * 46;
+  ctx.imageSmoothingEnabled = false;
+  if (!cv) {
+    ctx.fillStyle = '#6a4526';
+    for (let i = 0; i < 4; i++) { if (horiz) ctx.fillRect(D.x - 30 + i * 17, D.y - 20 - slide, 8, 40); else ctx.fillRect(D.x - 20 - slide, D.y - 30 + i * 17, 40, 8); }
+  } else if (dir === 'N') {
+    ctx.drawImage(cv, D.x - 39, D.y - 24 - slide, 78, 39);
+  } else if (dir === 'S') {
+    ctx.drawImage(cv, D.x - 39, D.y - 17 + slide, 78, 39);
+  } else if (dir === 'W') {
+    ctx.save(); ctx.translate(D.x + 2 - slide, D.y); ctx.rotate(-Math.PI / 2);
+    ctx.drawImage(cv, -39, -19.5, 78, 39); ctx.restore();
+  } else {
+    ctx.save(); ctx.translate(D.x - 2 + slide, D.y); ctx.rotate(Math.PI / 2);
+    ctx.drawImage(cv, -39, -19.5, 78, 39); ctx.restore();
+  }
+  ctx.restore();
+  // 已开门：门洞透光 + 金色箭头
+  if (openK > 0.72) {
+    const a = clamp((openK - 0.72) / 0.28, 0, 1);
+    const pu = 0.6 + 0.4 * Math.sin(time * 5);
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(' + t.glow + ',' + (0.18 + 0.14 * pu).toFixed(3) + ')';
+    rr(rx + 2, ry + 2, rw - 4, rh - 4, 5); ctx.fill();
+    ctx.translate(D.x, D.y);
+    const rot = dir === 'N' ? 0 : dir === 'S' ? Math.PI : dir === 'W' ? -Math.PI / 2 : Math.PI / 2;
+    ctx.rotate(rot);
+    const bob = Math.sin(time * 5) * 2.5;
+    ctx.fillStyle = '#ffe066';
+    ctx.beginPath(); ctx.moveTo(0, -22 + bob); ctx.lineTo(-11, -6 + bob); ctx.lineTo(-3.5, -6 + bob); ctx.lineTo(-3.5, 10 + bob); ctx.lineTo(3.5, 10 + bob); ctx.lineTo(3.5, -6 + bob); ctx.lineTo(11, -6 + bob); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(60,30,6,.9)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
 function drawCaveRoomStage(c) {
-  if (!caveStages[c.floor]) buildCaveStage(c.floor);
   const t = CAVE_THEMES[c.floor] || CAVE_THEMES[1];
-  ctx.drawImage(caveStages[c.floor], 0, 0);
-  const room = c.room; if (!room) return;
+  const room = c.room;
+  if (!room) { ctx.fillStyle = t.rockD; ctx.fillRect(0, 0, W, H); return; }
+  const sh = roomShape(room);
+  const stage = ensureRoomStage(room);
+  ctx.drawImage(stage, 0, 0);
+  drawRoomFog(0.85, false);
+  drawCaveTorches(room, t);
   const locked = !room.cleared;
   const openK = room.cleared ? clamp(room.openT === undefined ? 1 : room.openT, 0, 1) : 0;
-  const sheet = IMG.tilesets && IMG.tilesets.element;
   const rooms = c.rooms || [];
   for (const d of room.doors) {
-    const D = ROOM_DOORS[d.dir]; if (!D) continue;
     const toT = rooms[d.to] ? rooms[d.to].type : 'battle';
     const isBoss = toT === 'boss';
     const spec = toT === 'shop' ? { ch: '商', col: '#ffd24d', txt: '#fff0b8' } : toT === 'chest' ? { ch: '宝', col: '#ffa640', txt: '#ffe0a0' } : toT === 'altar' ? { ch: '祭', col: '#c880ff', txt: '#f2d4ff' } : null;
-    let cx, cy, rot;
-    if (d.dir === 'N') { cx = D.x; cy = ROOM_R.y0 + 8; rot = 0; }
-    else if (d.dir === 'S') { cx = D.x; cy = ROOM_R.y1 - 8; rot = Math.PI; }
-    else if (d.dir === 'W') { cx = ROOM_R.x0 + 8; cy = D.y; rot = -Math.PI / 2; }
-    else { cx = ROOM_R.x1 - 8; cy = D.y; rot = Math.PI / 2; }
-    // Boss 房门：红光（先铺在门口地面/墙上，进门前一眼看清）
+    // Boss 房门：门口红光（进门前一眼看清）
     if (isBoss) {
+      const D0 = doorPos(room, d.dir);
       const pu = 0.55 + 0.45 * Math.sin(time * 5);
       ctx.save();
-      const gl = ctx.createRadialGradient(cx, cy, 4, cx, cy, 112);
-      gl.addColorStop(0, 'rgba(255,70,50,' + (0.40 + 0.24 * pu).toFixed(3) + ')');
+      const gl = ctx.createRadialGradient(D0.x, D0.y, 4, D0.x, D0.y, 118);
+      gl.addColorStop(0, 'rgba(255,70,50,' + (0.42 + 0.24 * pu).toFixed(3) + ')');
       gl.addColorStop(0.55, 'rgba(220,40,30,' + (0.08 + 0.12 * pu).toFixed(3) + ')');
       gl.addColorStop(1, 'rgba(180,20,20,0)');
-      ctx.fillStyle = gl; ctx.fillRect(cx - 116, cy - 116, 232, 232);
-      // 地面警示红光条（朝房间内侧）
-      const ix = d.dir === 'W' ? 1 : d.dir === 'E' ? -1 : 0, iy = d.dir === 'N' ? 1 : d.dir === 'S' ? -1 : 0;
-      const gx0 = cx + ix * 40 - (iy ? 30 : 0), gy0 = cy + iy * 40 - (ix ? 30 : 0);
-      ctx.fillStyle = 'rgba(255,60,40,' + (0.10 + 0.10 * pu).toFixed(3) + ')';
-      if (ix) ctx.fillRect(Math.min(cx, cx + ix * 86), cy - 30, 46, 60); else ctx.fillRect(cx - 30, Math.min(cy, cy + iy * 86), 60, 46);
+      ctx.fillStyle = gl; ctx.fillRect(D0.x - 120, D0.y - 120, 240, 240);
       ctx.restore();
     }
-    ctx.save();
-    ctx.translate(cx, cy); ctx.rotate(rot);
-    // 石门框（厚框）
-    rr(-28, -28, 56, 56, 5); ctx.fillStyle = t.inner; ctx.fill();
-    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(8,4,2,.95)'; ctx.stroke();
-    ctx.lineWidth = 2; ctx.strokeStyle = isBoss ? '#ff7a6a' : t.rim; ctx.globalAlpha = 0.85; ctx.stroke(); ctx.globalAlpha = 1;
-    // 门洞
-    rr(-23, -23, 46, 46, 3); ctx.fillStyle = '#070403'; ctx.fill();
-    // 铁栅栏门（清怪后向上收进墙里）
-    ctx.save();
-    ctx.beginPath(); ctx.rect(-23, -23, 46, 46); ctx.clip();
-    const slide = (1 - Math.pow(1 - openK, 3)) * 50;
-    if (sheet) { ctx.imageSmoothingEnabled = false; ctx.drawImage(sheet, GATE_SPR.sx, GATE_SPR.sy, GATE_SPR.sw, GATE_SPR.sh, -24, -25 - slide, 48, 48); }
-    else { ctx.fillStyle = '#6a5030'; for (let i = -2; i <= 2; i++) ctx.fillRect(i * 9 - 2, -25 - slide, 5, 50); }
-    ctx.restore();
-    // 已开门：门洞透光 + 指向门外的箭头
-    if (openK > 0.75) {
-      const pu = 0.6 + 0.4 * Math.sin(time * 5);
-      const dg = ctx.createLinearGradient(0, -23, 0, 23);
-      dg.addColorStop(0, 'rgba(' + t.glow + ',' + (0.46 * pu).toFixed(3) + ')');
-      dg.addColorStop(1, 'rgba(' + t.glow + ',0)');
-      ctx.fillStyle = dg; ctx.fillRect(-23, -23, 46, 46);
-      const bob = Math.sin(time * 5) * 3;
-      ctx.fillStyle = '#ffe066';
-      ctx.beginPath(); ctx.moveTo(0, -18 + bob); ctx.lineTo(-10, -3 + bob); ctx.lineTo(-3, -3 + bob); ctx.lineTo(-3, 12 + bob); ctx.lineTo(3, 12 + bob); ctx.lineTo(3, -3 + bob); ctx.lineTo(10, -3 + bob); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(60,30,6,.9)'; ctx.lineWidth = 2; ctx.stroke();
-    }
-    ctx.restore();
-    // 门牌标志
-    if (isBoss) drawBossDoorSign(D, d.dir);
-    else if (spec) drawSpecialDoorSign(D, d.dir, spec);
+    drawCaveDoor(room, d.dir, openK, isBoss, t);
+    if (isBoss) drawBossDoorSign(room, d.dir);
+    else if (spec) drawSpecialDoorSign(room, d.dir, spec);
   }
   if (locked) {
-    // 上锁提示牌（放到左上内墙边，不挡门和 Boss 骷髅牌）
+    const b = sh.b;
     ctx.save();
     const tt = (room.type === 'elite' ? '精英房' : room.type === 'boss' ? 'Boss 房' : '战斗房') + ' · 清怪开门';
-    const tw = 176, tx = ROOM_R.x0 + ROOM_WALL.side + 14, ty = ROOM_R.y0 + ROOM_WALL.top + 12;
+    const tw = 176, tx = b.x0 + 24, ty = b.y0 + 24;
     rr(tx, ty, tw, 30, 8); ctx.fillStyle = 'rgba(26,14,8,.86)'; ctx.fill(); ctx.strokeStyle = '#c8924a'; ctx.lineWidth = 2; ctx.stroke();
     txt(tt, tx + tw / 2, ty + 15, 16, '#ffe0a8', 'center', null);
     ctx.restore();
   }
 }
 function drawCaveObstacles() {
-  for (const o of cave.obstacles) {
-    if (o.dead) continue;
+  const list = cave.obstacles.filter(o => !o.dead).sort((a, b) => a.y - b.y);
+  for (const o of list) {
     const it = CAVE_ITEMS[o.kind] || CAVE_ITEMS.crate;
     if (o.shake > 0) o.shake = Math.max(0, o.shake - 1 / 60);
     ctx.save();
@@ -3459,6 +3846,34 @@ function drawCaveRoomProps(c) {
     ctx.globalAlpha = gl; ctx.fillStyle = '#ff5a4a'; ctx.beginPath(); ctx.arc(px, py - 62, 17, 0, TAU); ctx.fill();
     ctx.globalAlpha = 1; ctx.strokeStyle = '#ffd0c0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px, py - 62, 17, 0, TAU); ctx.stroke();
     txt(room.used ? '祭坛已沉寂' : '献血祭坛（走近）', px, py - 88, 19, '#ffd8c8', 'center', 'rgba(24,10,8,.85)');
+  }
+  ctx.restore();
+}
+function initRoomFog(room) {
+  const sh = roomShape(room), b = sh.b, R = makeSeededRand(sh.sid * 311 + 7);
+  cave.fogs = [];
+  for (let i = 0; i < 14; i++) cave.fogs.push({ x: b.x0 + R() * (b.x1 - b.x0), y: b.y0 + 30 + R() * (b.y1 - b.y0 - 40), r: 46 + R() * 92, a: 0.03 + R() * 0.045, vx: (R() - 0.5) * 16, vy: (R() < 0.5 ? -1 : 1) * (2 + R() * 7), seed: R() * 9, ph: R() * 6 });
+}
+function updateRoomFog(dt) {
+  if (!cave.room) return;
+  const b = roomBounds(cave.room);
+  for (const f of cave.fogs) {
+    f.x += f.vx * dt; f.y += f.vy * dt;
+    if (f.x < b.x0 - 90) f.x = b.x1 + 50; else if (f.x > b.x1 + 90) f.x = b.x0 - 50;
+    if (f.y < b.y0 - 50) f.y = b.y1 + 10; else if (f.y > b.y1 + 60) f.y = b.y0 - 30;
+  }
+}
+function drawRoomFog(mul, front) {
+  const t = CAVE_THEMES[cave.floor] || CAVE_THEMES[1];
+  ctx.save();
+  for (const f of cave.fogs) {
+    const a = f.a * mul * (front ? 0.55 : 1) * (0.72 + 0.28 * Math.sin(time * 0.65 + f.ph));
+    if (a <= 0.004) continue;
+    const r = f.r * (1 + 0.14 * Math.sin(time * 0.45 + f.seed));
+    const g = ctx.createRadialGradient(f.x, f.y, 2, f.x, f.y, r);
+    g.addColorStop(0, 'rgba(' + t.fogRgb + ',' + a.toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(' + t.fogRgb + ',0)');
+    ctx.fillStyle = g; ctx.fillRect(f.x - r, f.y - r, r * 2, r * 2);
   }
   ctx.restore();
 }
@@ -3520,12 +3935,14 @@ function startCave(floor) {
   document.body.classList.add('cave');
   cave.active = true; cave.t = 0; cave.wave = 0; cave.state = 'room'; cave.spawnQ = []; cave.spawnT = 0; cave.breakT = 0;
   cave.enemies = []; cave.shots = []; cave.fireballs = []; cave.drops = []; cave.telegraphs = []; cave.rings = []; cave.fxs = [];
-  cave.loot = {}; cave.returned = null; cave.normalDrops = 0; cave.chests = 0; cave.augPicked = false;
+  cave.loot = {}; cave.returned = null; cave.normalDrops = 0; cave.matDrops = 0; cave.chests = 0; cave.augPicked = false;
   cave.kills = 0; cave.atkCd = 0; cave.shake = 0; cave.hurtFlash = 0; cave.banner = ''; cave.bannerT = 0; cave.bannerKind = ''; cave.boss = null;
   cave.cracks = []; cave.coinRain = []; cave.bossIntroT = 0;
   cave.poisons = []; cave.walls = []; cave.chains = []; cave.clones = []; cave.leech = null;
   cave.rooms = genCaveRooms(floor); cave.room = null; cave.roomIdx = 0; cave.obstacles = []; cave.pendingAug = 0; cave.pendingAugT = 0;
+  cave.fogs = []; cave.bladeFx = []; cave.breakQ = [];
   runReset();
+  run.weapon = null;
   run.dmg *= 1 + 0.08 * talentLv('atk');
   run.rate *= 1 + 0.06 * talentLv('rate');
   run.crit += 0.04 * talentLv('crit');
@@ -3535,15 +3952,8 @@ function startCave(floor) {
   Object.assign(cave.player, { x: 512, y: 520, hp: maxhp, maxhp, r: 9, facing: 'down', moving: false, wasMoving: false, walkIdx: 0, walkDist: 0, walkFrame: 0, faceCand: '', faceHold: 0, inv: 0, hurtT: 0, frozen: 0 });
   joy.active = false; joy.dx = 0; joy.dy = 0;
   cave._lx = cave.player.x; cave._ly = cave.player.y;
-  const startAugN = (hasTalent('fight1') ? 1 : 0) + talentLv('multi'); // 山洞老手 + 连击：进洞自带随机强化
-  for (let i = 0; i < startAugN; i++) {
-    const a = pickOne(AUGS);
-    applyAug(a);
-    floatText(512, 320 - i * 26, '山洞老手：' + a.name, '#ffe066', 22, 1.6);
-  }
-  buildCaveStage(floor);
   enterCaveRoom(0, null);
-  SFX.wave();
+  openWeaponModal(); // 进洞先 3 选 1 选武器，选完才开始
   refreshCaveHud();
 }
 function buildWave(floor, wave) { // 兼容旧调试：保留简单波次生成
@@ -3563,7 +3973,8 @@ function spawnBoss() {
   cave.boss = {
     name: bd.name, type: bd.type, key: bd.key, tk: bd.tk, skill: bd.skill, h: bd.h, colors: bd.colors, r: bd.r, dmg: bd.dmg,
     x: 512, y: 408, hp, maxhp: hp, anim: 0, flash: 0, cd: 2.2,
-    dash: null, hitCd: 0, dead: false, chargeT: 0, chargeDur: 0.8, seed: rnd(0, 6), skillN: 0
+    dash: null, hitCd: 0, dead: false, chargeT: 0, chargeDur: 0.8, seed: rnd(0, 6), skillN: 0,
+    summonCd: 5.5, rangedCd: 3.2
   };
   cave.banner = bd.name; cave.bannerT = 1.5; cave.bannerKind = 'boss';
   cave.bossIntroT = 1.5; cave.bossIntroDur = 1.5;
@@ -3581,7 +3992,7 @@ function spawnEnemy(kind, fx, fy, elite) {
   const d = EK[kind]; const f = FLOORS[cave.floor - 1];
   let x, y;
   if (fx !== undefined) { x = fx; y = fy; }
-  else { x = rnd(ROOM_R.x0 + 60, ROOM_R.x1 - 60); y = rnd(ROOM_R.y0 + 90, ROOM_R.y1 - 70); }
+  else { const rb0 = cave.room ? roomBounds(cave.room) : ROOM_R; x = rnd(rb0.x0 + 60, rb0.x1 - 60); y = rnd(rb0.y0 + 90, rb0.y1 - 70); }
   const dayMul = 1 + 0.04 * Math.min(25, S.day - 1);
   const cleared = (cave.rooms || []).filter(r => r.cleared).length;
   const roomMul = 1 + 0.09 * cleared;
@@ -3592,7 +4003,7 @@ function spawnEnemy(kind, fx, fy, elite) {
   cave.enemies.push({
     kind, x, y, r, sc: 1, sheet: d.sheet || null, mon: d.mon || null, mh, cols: d.cols, hp, maxhp: hp, elite: !!elite,
     dmg, spd: d.spd * f.spdMul * rnd(0.94, 1.06) * (elite ? 1.06 : 1),
-    cd: rnd(0, 0.5), anim: rnd(0, 4), walkT: rnd(0, 2), seed: rnd(0, 6), kbx: 0, kby: 0, row: 0, flash: 0, frozen: 0, dead: false, shootCd: elite ? rnd(1.4, 2.4) : 0
+    cd: rnd(0, 0.5), anim: rnd(0, 4), walkT: rnd(0, 2), seed: rnd(0, 6), kbx: 0, kby: 0, row: 0, flash: 0, frozen: 0, dead: false, shootCd: elite ? rnd(1.4, 2.4) : 0, summoned: false
   });
 }
 function nearestEnemy(x, y) {
@@ -3617,25 +4028,23 @@ function killEnemy(e) {
   pxBurst(e.x, e.y - mh * 0.45, cols, e.elite ? 36 : 24, { smin: 60, smax: 300, g: 360, sizeMin: 3, sizeMax: 9, lifeMin: 0.32, lifeMax: 0.8, up: 70, spread: mh * 0.24 });
   pxBurst(e.x, e.y - mh * 0.45, ['#ffffff', '#fff2d0'], 8, { smin: 60, smax: 220, g: 240, sizeMin: 2, sizeMax: 5, lifeMin: 0.2, lifeMax: 0.45, up: 50, spread: mh * 0.16 });
   dustBurst(e.x, e.y - 2, 7);
-  const capN = (FLOORS[cave.floor - 1].normalCap || 18) + 8 * (run.harvest || 0);
   const addDrop = (type, kind) => {
     cave.drops.push({ kind: kind || 'mat', type, x: e.x + rnd(-10, 10), y: e.y - 12 + rnd(-8, 8), z: 12, age: 0, vx: rnd(-70, 70), vy: rnd(-70, 70), vz: rnd(120, 200), landed: false, mag: false, dead: false, seed: rnd(0, 6) });
   };
-  // 材料：约 80% 掉 1 个、其中约四成掉 2 个；单趟普通掉落上限 18 个（采集术/满载略升）
-  if ((cave.normalDrops || 0) < capN) {
+  // 材料：约 42% 掉 1 个、其中约四分之一掉 2 个；总量受 caveMatCap（一趟 20-30）控制
+  if ((cave.matDrops || 0) < caveMatCap()) {
     const roll = Math.random() / (1 + 0.08 * talentLv('gather'));
-    let n = roll < 0.5 ? 2 : (roll < 0.9 ? 1 : 0);
+    let n = roll < 0.10 ? 2 : (roll < 0.42 ? 1 : 0);
     if (run.harvest && Math.random() < 0.5 * run.harvest) n += 1; // 局内「满载」
-    const can = Math.min(n, capN - (cave.normalDrops || 0));
-    for (let i = 0; i < can; i++) { cave.normalDrops = (cave.normalDrops || 0) + 1; addDrop(rollDrop()); }
+    for (let i = 0; i < n; i++) dropMat(rollDrop(), e.x + rnd(-10, 10), e.y - 12 + rnd(-8, 8));
   }
   // 小概率掉后面层的稀有材料：下一层 2%，下下层 0.5%；精英必掉 1 个下一层材料
   const r1 = nextFloorMat(cave.floor, 1), r2 = nextFloorMat(cave.floor, 2);
-  if (r1 && Math.random() < 0.02) addDrop(r1);
-  if (r2 && Math.random() < 0.005) addDrop(r2);
-  if (e.elite && r1) addDrop(r1);
-  if (Math.random() < (e.elite ? 0.55 : 0.04) + 0.06 * (run.heartUp || 0)) addDrop(null, 'heart');
-  if (Math.random() < (e.elite ? 0.55 : 0.04) + 0.06 * (run.chestUp || 0)) addDrop(null, 'chest');
+  if (r1 && Math.random() < 0.02) dropMat(r1, e.x, e.y);
+  if (r2 && Math.random() < 0.005) dropMat(r2, e.x, e.y);
+  if (e.elite && r1) dropMat(r1, e.x, e.y);
+  if (Math.random() < (e.elite ? 0.55 : 0.03) + 0.06 * (run.heartUp || 0)) addDrop(null, 'heart');
+  if (Math.random() < (e.elite ? 0.55 : 0.03) + 0.06 * (run.chestUp || 0)) addDrop(null, 'chest');
   const gained = Math.floor(S.kills / 200);
   if (gained > S.killsClaimed) {
     const add = gained - S.killsClaimed; S.killsClaimed = gained; S.tp += add;
@@ -3665,7 +4074,8 @@ function addTelegraph(x, y, r, dur, onEnd) {
   cave.telegraphs.push({ x, y, r, t: 0, dur, onEnd });
 }
 function bossDashAt(b, tx, ty, warnDur, dashDur, dmg) {
-  tx = clamp(tx, ROOM_R.x0 + 66, ROOM_R.x1 - 66); ty = clamp(ty, ROOM_R.y0 + 66, ROOM_R.y1 - 66);
+  const rb0 = cave.room ? roomBounds(cave.room) : ROOM_R;
+  tx = clamp(tx, rb0.x0 + 66, rb0.x1 - 66); ty = clamp(ty, rb0.y0 + 66, rb0.y1 - 66);
   b.chargeT = warnDur; b.chargeDur = warnDur; // 预警期间压扁蓄力
   SFX.warn();
   addTelegraph(tx, ty, 48, warnDur, () => {
@@ -3675,12 +4085,78 @@ function bossDashAt(b, tx, ty, warnDur, dashDur, dmg) {
   });
 }
 function bossSummon(b, kind, n) {
+  const cap = 10; // 场上 Boss 召唤的小怪上限 10 只
+  const alive = cave.enemies.filter(e => !e.dead && e.summoned).length;
+  const can = Math.min(n === undefined ? 2 : n, Math.max(0, cap - alive));
+  if (can <= 0) return 0;
   SFX.warn();
   floatText(b.x, b.y - 96, '召唤帮手！', '#ffd0a0', 22, 1.1);
   burst(b.x, b.y - 40, ['#ff9a5a', '#ffe066'], 14);
-  for (let i = 0; i < n; i++) {
-    spawnEnemy(kind, clamp(b.x + rnd(-90, 90), ROOM_R.x0 + 60, ROOM_R.x1 - 60), clamp(b.y + rnd(-30, 60), ROOM_R.y0 + 70, ROOM_R.y1 - 70));
+  const rb0 = cave.room ? roomBounds(cave.room) : ROOM_R;
+  for (let i = 0; i < can; i++) {
+    spawnEnemy(kind, clamp(b.x + rnd(-96, 96), rb0.x0 + 60, rb0.x1 - 60), clamp(b.y + rnd(-30, 70), rb0.y0 + 70, rb0.y1 - 70));
+    const e = cave.enemies[cave.enemies.length - 1];
+    if (e) e.summoned = true;
   }
+  return can;
+}
+/* ---------- Boss 远程技能：火球雨 / 毒液弹 / 环形弹幕（全部带红圈预警 + 特效） ---------- */
+function bossVolleyFire(b) {
+  const p = cave.player, rb0 = cave.room ? roomBounds(cave.room) : ROOM_R;
+  SFX.warn(); floatText(b.x, b.y - 86, '火球弹幕！', '#ffb07a', 22, 1.0);
+  const pts = [{ x: p.x, y: p.y }];
+  for (let i = 0; i < 3; i++) pts.push({ x: clamp(p.x + rnd(-150, 150), rb0.x0 + 60, rb0.x1 - 60), y: clamp(p.y + rnd(-110, 110), rb0.y0 + 70, rb0.y1 - 60) });
+  for (const pt of pts) {
+    addTelegraph(pt.x, pt.y, 52, 0.85, () => {
+      if (scene !== 'cave' || b.dead) return;
+      SFX.boom(); cave.shake = Math.max(cave.shake, 8);
+      pxBurst(pt.x, pt.y, ['#ff7a2a', '#ffd24d', '#ffb03a', '#fff0a0'], 16, { smin: 60, smax: 270, g: 120, sizeMin: 4, sizeMax: 9, lifeMin: 0.25, lifeMax: 0.55, spread: 16 });
+      const pp = cave.player;
+      if (Math.hypot(pp.x - pt.x, pp.y - pt.y) < 58) hurtPlayer(Math.round(b.dmg * 0.85));
+      for (let i = 0; i < 4; i++) {
+        const a = i / 4 * TAU + rnd(0, 0.6);
+        capPush(cave.fireballs, { x: pt.x + Math.cos(a) * 14, y: pt.y + Math.sin(a) * 14, vx: Math.cos(a) * 205, vy: Math.sin(a) * 205, r: 8, dmg: Math.max(4, Math.round(b.dmg * 0.55)), t: 0, seed: rnd(0, 6), kind: 'fire' }, MAX_FIREBALLS);
+      }
+    });
+  }
+  b.chargeT = 0.72; b.chargeDur = 0.72;
+}
+function bossVolleyPoison(b) {
+  const p = cave.player, rb0 = cave.room ? roomBounds(cave.room) : ROOM_R;
+  SFX.warn(); floatText(b.x, b.y - 86, '毒液弹！', '#a6ff7a', 22, 1.0);
+  const pts = [{ x: p.x, y: p.y }, { x: p.x + rnd(-100, 100), y: p.y + rnd(-80, 80) }, { x: p.x + rnd(-100, 100), y: p.y + rnd(-80, 80) }];
+  for (const pt of pts) {
+    pt.x = clamp(pt.x, rb0.x0 + 52, rb0.x1 - 52); pt.y = clamp(pt.y, rb0.y0 + 58, rb0.y1 - 52);
+    addTelegraph(pt.x, pt.y, 50, 0.9, () => {
+      if (scene !== 'cave' || b.dead) return;
+      SFX.boom();
+      pxBurst(pt.x, pt.y, ['#a6ff7a', '#3fa84a', '#d6ff9a', '#4a9a3a'], 14, { smin: 50, smax: 230, g: 160, sizeMin: 4, sizeMax: 8, lifeMin: 0.25, lifeMax: 0.55, spread: 14 });
+      cave.poisons.push({ x: pt.x, y: pt.y, r: 56, t: 0, dur: 3.6, tick: 0.2, dmg: Math.max(4, Math.round(b.dmg * 0.42)), seed: rnd(0, 6) });
+      const pp = cave.player;
+      if (Math.hypot(pp.x - pt.x, pp.y - pt.y) < 54) hurtPlayer(Math.round(b.dmg * 0.6));
+    });
+  }
+  b.chargeT = 0.72; b.chargeDur = 0.72;
+}
+function bossRingVolley(b) {
+  SFX.warn(); floatText(b.x, b.y - 86, '环形弹幕！', '#d0b0ff', 22, 1.0);
+  b.chargeT = 0.82; b.chargeDur = 0.82;
+  cave.rings.push({ x: b.x, y: b.y - 30, r: 18, max: 114, t: 0, dur: 0.82, color: '#ff7a5a' });
+  addTelegraph(b.x, b.y - 30, 92, 0.82, () => {
+    if (scene !== 'cave' || b.dead) return;
+    SFX.boom(); cave.shake = Math.max(cave.shake, 8);
+    const n = 16;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + rnd(-0.08, 0.08);
+      capPush(cave.fireballs, { x: b.x + Math.cos(a) * 26, y: b.y - 30 + Math.sin(a) * 26, vx: Math.cos(a) * 195, vy: Math.sin(a) * 195, r: 9, dmg: Math.max(4, Math.round(b.dmg * 0.55)), t: 0, seed: rnd(0, 6), kind: 'orb' }, MAX_FIREBALLS);
+    }
+  });
+}
+function bossRanged(b) {
+  const r = Math.random();
+  if (r < 0.36) bossVolleyFire(b);
+  else if (r < 0.68) bossVolleyPoison(b);
+  else bossRingVolley(b);
 }
 function bossFan(b) {
   const p = cave.player;
@@ -3704,15 +4180,8 @@ function startBossSkill(b) {
     b.cd *= 0.9;
     bossDashAt(b, p.x, p.y, 0.9, 0.32, Math.round(b.dmg * 1.15));
   } else if (skill === 'summon') {
-    b.cd = 4.0 * rage;
-    bossSummon(b, pickK(), 3);
-    if (b.skillN % 2 === 0) {
-      SFX.warn();
-      for (let i = 0; i < 3; i++) {
-        const tx = clamp(p.x + rnd(-90, 90), 60, W - 60), ty = clamp(p.y + rnd(-70, 70), 130, H - 60);
-        addTelegraph(tx, ty, 50, 1.0, () => { if (scene === 'cave' && Math.hypot(p.x - tx, p.y - ty) < 54) hurtPlayer(Math.round(b.dmg * 0.8)); });
-      }
-    }
+    b.cd = 4.2 * rage;
+    bossVolleyPoison(b);
   } else if (skill === 'poison') {
     b.cd = 3.8 * rage;
     SFX.warn(); floatText(b.x, b.y - 78, '毒沼！', '#a6ff7a', 22, 1.0);
@@ -3793,7 +4262,6 @@ function startBossSkill(b) {
     }
     const px = p.x, py = p.y;
     addTelegraph(px, py, 74, 1.1, () => { if (scene === 'cave' && Math.hypot(cave.player.x - px, cave.player.y - py) < 78) hurtPlayer(dmgU); });
-    bossSummon(b, pickK(), 4);
   }
 }
 function updateBoss(dt) {
@@ -3804,6 +4272,15 @@ function updateBoss(dt) {
   if (b.hitCd > 0) b.hitCd -= dt;
   if (b.chargeT > 0) b.chargeT = Math.max(0, b.chargeT - dt);
   if (cave.bossIntroT > 0) return;
+  if (b.summonCd === undefined) b.summonCd = 5.5;
+  if (b.rangedCd === undefined) b.rangedCd = 3.2;
+  // 召唤：每 12 秒一次，每次 2 只，场上召唤怪上限 10 只
+  b.summonCd -= dt;
+  if (b.summonCd <= 0) {
+    b.summonCd = 12;
+    const poolS = FLOORS[cave.floor - 1].pool;
+    bossSummon(b, poolS[Math.floor(Math.random() * poolS.length)], 2);
+  }
   if (b.dash) {
     const d = b.dash; d.t += dt;
     const k = clamp(d.t / d.dur, 0, 1);
@@ -3812,6 +4289,9 @@ function updateBoss(dt) {
     if (k >= 1) b.dash = null;
     return;
   }
+  // 远程技能：火球 / 毒液 / 弹幕（红圈预警），约 4.6-5.8 秒一次，与近身技能交错
+  b.rangedCd -= dt;
+  if (b.rangedCd <= 0) { b.rangedCd = 4.6 + Math.random() * 1.2; bossRanged(b); }
   b.cd -= dt * 1.15;
   if (b.cd <= 0) startBossSkill(b);
   if (b.hitCd <= 0 && Math.hypot(p.x - b.x, p.y - b.y) < b.r + p.r) {
@@ -3894,14 +4374,31 @@ function endCave(reason) {
 }
 
 function openAugModal() {
-  const pool = AUGS.filter(a => (run.taken[a.id] || 0) < a.max);
-  if (!pool.length) return;
-  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
-  const pick = pool.slice(0, Math.min(3, pool.length));
+  const w = run.weapon || 'shuriken';
+  const pools = augPoolForWeapon(w);
+  const avail = pools.avail;
+  if (!avail.length) return;
+  const picked = [];
+  const take = (src, n) => {
+    let tries = 0;
+    while (picked.length < 3 && n > 0 && tries < 40) {
+      tries++;
+      const pool = src.filter(a => !picked.includes(a));
+      if (!pool.length) break;
+      picked.push(pool[Math.floor(Math.random() * pool.length)]);
+      n--;
+    }
+  };
+  take(pools.wpool, 2);
+  take(pools.ppool, 3 - picked.length);
+  take(avail, 3 - picked.length);
+  for (let i = picked.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t2 = picked[i]; picked[i] = picked[j]; picked[j] = t2; }
+  const pick = picked.slice(0, 3);
   openModal('aug', (cave.room && cave.room.type === 'elite' ? '精英房清空' : '房间清空') + ' · 三选一');
   const body = $('modalBody');
   const sub = document.createElement('div'); sub.className = 'msub';
-  sub.textContent = '选一个流派或产出强化（本趟山洞有效）：攻击/多重/爆炸/雷电/冰冻/吸血/分身，或材料 +50% / 宝箱率 / 爱心';
+  const wname = WEAPONS[w] ? WEAPONS[w].name : '手里剑';
+  sub.textContent = '当前武器：' + wname + ' · 优先出匹配流派，也会混入材料 / 宝箱 / 爱心产出强化（本趟有效）';
   body.appendChild(sub);
   const row = document.createElement('div'); row.className = 'augRow';
   pick.forEach(a => {
@@ -3942,16 +4439,149 @@ function openChest(x, y) {
     burst(x, y - 14, ['#ffe066', '#fff2b0', '#ffd24d'], 14);
   } else {
     const t = rollDrop();
-    const n = Math.round((5 + Math.floor(Math.random() * 3)) * (1 + 0.15 * talentLv('luck')));
-    cave.loot[t] = (cave.loot[t] || 0) + n;
-    floatText(x, y - 26, '宝箱：' + MATNAME[t] + ' ×' + n, '#c8ffb4', 23, 1.4);
+    const n = Math.round((2 + Math.floor(Math.random() * 3)) * (1 + 0.1 * talentLv('luck')));
+    if (!gainMat(t, n, x, y - 26)) floatText(x, y - 26, '宝箱：' + MATNAME[t] + '（背包满了）', '#ffe0a0', 20, 1.1);
     burst(x, y - 14, ['#c8ffb4', '#8cff9a', '#fff2b0'], 12);
     rollRareDrop(x, y - 14);
     refreshCaveHud();
   }
   SFX.chest();
 }
+function drawShotSprite(s) {
+  if (s.w === 'kunai') {
+    icon('kunai', s.x, s.y, 24, 1, (s.ang || 0) + 0.78);
+  } else if (s.w === 'qi') {
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.ang || 0);
+    ctx.globalAlpha = clamp(1 - s.t / (s.life || 0.85), 0, 1) * 0.95 + 0.05;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(140,220,255,.32)'; ctx.lineWidth = 20;
+    ctx.beginPath(); ctx.arc(-12, 0, 24, -0.95, 0.95); ctx.stroke();
+    ctx.strokeStyle = '#e8fbff'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.arc(-12, 0, 24, -0.95, 0.95); ctx.stroke();
+    ctx.strokeStyle = '#8fd8ff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(-12, 0, 31, -0.8, 0.8); ctx.stroke();
+    ctx.restore();
+  } else {
+    icon('shuriken', s.x, s.y, 18, 1, s.rot);
+  }
+}
+function drawBladeFx() {
+  for (const bf of (cave.bladeFx || [])) {
+    const k = clamp(bf.t / bf.dur, 0, 1);
+    ctx.save(); ctx.translate(bf.x, bf.y); ctx.rotate(bf.ang);
+    ctx.globalAlpha = (1 - k) * 0.95; ctx.lineCap = 'round';
+    const sweep = bf.half * (0.55 + 0.45 * k);
+    ctx.strokeStyle = 'rgba(255,240,180,.26)'; ctx.lineWidth = 34;
+    ctx.beginPath(); ctx.arc(0, 0, bf.reach * 0.72, -sweep, sweep); ctx.stroke();
+    ctx.strokeStyle = '#fff6d8'; ctx.lineWidth = 12;
+    ctx.beginPath(); ctx.arc(0, 0, bf.reach * 0.8, -sweep * 0.85, sweep * 0.85); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,210,77,.9)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(0, 0, bf.reach * 0.9, -sweep, sweep); ctx.stroke();
+    ctx.restore();
+  }
+}
+function bladeConeHit(p, base, reach, half, x, y, r) {
+  const dx = x - p.x, dy = y - (p.y - 8), d = Math.hypot(dx, dy);
+  if (d > reach + r) return false;
+  if (d < 34) return true;
+  let da = Math.atan2(dy, dx) - base; da = Math.atan2(Math.sin(da), Math.cos(da));
+  return Math.abs(da) <= half;
+}
+function shurikenAttack(base) {
+  const c = cave, p = c.player;
+  c.atkCd = 0.5 / run.rate;
+  const n = run.mult;
+  for (let i = 0; i < n; i++) {
+    const ang = base + (i - (n - 1) / 2) * 0.17;
+    let dmg = 14 * run.dmg;
+    const crit = Math.random() < run.crit;
+    if (crit) dmg *= run.critDmg;
+    capPush(c.shots, { x: p.x + Math.cos(ang) * 14, y: p.y - 16 + Math.sin(ang) * 14, vx: Math.cos(ang) * 660, vy: Math.sin(ang) * 660, dmg: Math.round(dmg), crit, r: 8, t: 0, rot: 0, dead: false, w: 'shuriken', ang }, MAX_SHOTS);
+  }
+  for (let i = 0; i < (run.clone || 0); i++) {
+    const ang2 = base + (i % 2 ? -0.62 : 0.62) + Math.PI * 0.1;
+    capPush(c.shots, { x: p.x + Math.cos(ang2) * 16, y: p.y - 16 + Math.sin(ang2) * 16, vx: Math.cos(ang2) * 660, vy: Math.sin(ang2) * 660, dmg: Math.round(14 * run.dmg * 0.6), crit: false, r: 7, t: 0, rot: 0, dead: false, clone: true, w: 'shuriken', ang: ang2 }, MAX_SHOTS);
+  }
+  addCaveFx('fx-slash', p.x + Math.cos(base) * 36, p.y - 22 + Math.sin(base) * 36, 0.16, 56, base);
+  SFX.slash();
+}
+function kunaiAttack(base) {
+  const c = cave, p = c.player;
+  c.atkCd = 0.44 / run.rate;
+  let dmg = 12 * run.dmg;
+  const crit = Math.random() < (run.crit + 0.08);
+  if (crit) dmg *= run.critDmg;
+  const pierce = 2 + (run.pierce || 0);
+  capPush(c.shots, { x: p.x + Math.cos(base) * 14, y: p.y - 16 + Math.sin(base) * 14, vx: Math.cos(base) * 760, vy: Math.sin(base) * 760, dmg: Math.round(dmg), crit, r: 7, t: 0, rot: 0, dead: false, w: 'kunai', pierce, hit: [], ang: base }, MAX_SHOTS);
+  for (let i = 0; i < (run.clone || 0); i++) {
+    const ang2 = base + (i % 2 ? -0.38 : 0.38);
+    capPush(c.shots, { x: p.x + Math.cos(ang2) * 16, y: p.y - 16 + Math.sin(ang2) * 16, vx: Math.cos(ang2) * 720, vy: Math.sin(ang2) * 720, dmg: Math.round(12 * run.dmg * 0.6), crit: false, r: 6, t: 0, rot: 0, dead: false, w: 'kunai', pierce: 0, hit: [], clone: true, ang: ang2 }, MAX_SHOTS);
+  }
+  SFX.slash();
+}
+function bladeAttack(base) {
+  const c = cave, p = c.player;
+  c.atkCd = 0.62 / run.rate;
+  const reach = 110 * (1 + 0.22 * (run.reach || 0));
+  const half = 1.0;
+  c.bladeFx.push({ x: p.x, y: p.y - 14, ang: base, t: 0, dur: 0.2, reach, half });
+  if (c.bladeFx.length > 5) c.bladeFx.shift();
+  SFX.slash();
+  c.shake = Math.max(c.shake, 3);
+  // 敌人：扇形内的全部命中
+  for (const e of c.enemies) {
+    if (e.dead) continue;
+    if (!bladeConeHit(p, base, reach, half, e.x, e.y - e.mh * 0.45, e.r + 10)) continue;
+    let dmg = 24 * run.dmg;
+    const crit = Math.random() < (run.crit + 0.04);
+    if (crit) dmg *= run.critDmg;
+    dmg = Math.round(dmg);
+    e.hp -= dmg; e.flash = 0.16; e.kbx += Math.cos(base) * 260; e.kby += Math.sin(base) * 260;
+    pxBurst(e.x, e.y - e.mh * 0.45, ['#fff6c8', '#ffd24d', '#ff9a3a', '#ffffff'], 8, { smin: 60, smax: 240, g: 180, sizeMin: 3, sizeMax: 7, lifeMin: 0.16, lifeMax: 0.4 });
+    if (crit) { addCaveFx('fx-thunder', e.x, e.y - e.mh * 0.6, 0.3, 78); SFX.thunder(); }
+    if (run.frost > 0) { e.frozen = 1.2 + 0.25 * run.frost; addCaveFx('fx-ice', e.x, e.y - e.mh * 0.42, 0.36, 54); }
+    if (run.lifesteal > 0) { p.hp = Math.min(p.maxhp, p.hp + Math.max(1, Math.round(dmg * 0.08 * run.lifesteal))); }
+    if (run.thunder > 0 && Math.random() < 0.25 * run.thunder) {
+      let tg = null, td0 = 270;
+      for (const o of c.enemies) { if (o === e || o.dead) continue; const dd = Math.hypot(o.x - e.x, o.y - e.y); if (dd < td0) { td0 = dd; tg = o; } }
+      if (tg) { const td = Math.max(4, Math.round(dmg * 0.35 * run.thunder)); addCaveFx('fx-thunder', tg.x, tg.y - tg.mh * 0.5, 0.32, 84); tg.hp -= td; tg.flash = 0.14; floatText(tg.x, tg.y - tg.mh * 0.72 - 8, String(td), '#bfe8ff', 18, 0.5); SFX.thunder(); if (tg.hp <= 0) killEnemy(tg); }
+    }
+    SFX.hit();
+    floatText(e.x + rnd(-8, 8), e.y - e.mh * 0.72 - 8, (crit ? '暴击 ' : '') + dmg, crit ? '#ffd24d' : '#fff2a0', crit ? 23 : 20, 0.6);
+    if (e.hp <= 0) killEnemy(e);
+  }
+  // Boss
+  if (c.boss && !c.boss.dead) {
+    const b = c.boss, bh = b.h || 270;
+    if (bladeConeHit(p, base, reach, half, b.x, b.y - bh * 0.42, b.r + 46)) {
+      let dmg = 24 * run.dmg;
+      const crit = Math.random() < (run.crit + 0.04);
+      if (crit) dmg *= run.critDmg;
+      dmg = Math.round(dmg * (1 + 0.10 * talentLv('bossDmg')));
+      b.hp -= dmg; b.flash = 0.16;
+      pxBurst(b.x + rnd(-16, 16), b.y - bh * 0.42, ['#ffffff', '#fff2b0'].concat(b.colors || []), 8, { smin: 40, smax: 200, g: 220, sizeMin: 3, sizeMax: 6, lifeMin: 0.22, lifeMax: 0.5 });
+      if (crit) { addCaveFx('fx-thunder', b.x + rnd(-20, 20), b.y - bh * 0.55, 0.3, 96); SFX.thunder(); }
+      if (run.lifesteal > 0) { p.hp = Math.min(p.maxhp, p.hp + Math.max(1, Math.round(dmg * 0.08 * run.lifesteal))); }
+      if (run.boom > 0) { addCaveFx('fx-explosion', b.x, b.y - bh * 0.42, 0.4, (62 + 10 * run.boom) * 1.7 * (1 + 0.12 * talentLv('area'))); SFX.explode(); }
+      SFX.hit();
+      floatText(b.x + rnd(-30, 30), b.y - bh * 0.52 + rnd(-16, 16), (crit ? '暴击 ' : '') + dmg, crit ? '#ffd24d' : '#fff2a0', crit ? 25 : 21, 0.65);
+      if (b.hp <= 0) killBoss(b);
+    }
+  }
+  // 障碍：顺手劈碎罐子木箱
+  for (const o of c.obstacles) {
+    if (o.dead) continue;
+    if (bladeConeHit(p, base, reach, half, o.x, o.y - o.h * 0.42, Math.max(o.w, o.h) * 0.46)) damageObstacle(o, Math.round(24 * run.dmg));
+  }
+  // 刀气（忍刀专属强化）：挥出一道穿透刀气
+  const qi = run.qi || 0;
+  if (qi > 0) {
+    const dmg = Math.round(24 * run.dmg * (0.45 + 0.16 * qi));
+    capPush(c.shots, { x: p.x + Math.cos(base) * 28, y: p.y - 16 + Math.sin(base) * 28, vx: Math.cos(base) * 560, vy: Math.sin(base) * 560, dmg, crit: false, r: 16, t: 0, rot: 0, dead: false, w: 'qi', pierce: 99, hit: [], ang: base, life: 0.85 }, MAX_SHOTS);
+  }
+}
 function updateCave(dt) {
+
   const c = cave, p = c.player;
   if (modalKind) return; // 三选一弹窗时暂停战斗
   c.t += dt;
@@ -3964,10 +4594,11 @@ function updateCave(dt) {
   const spd = (p.frozen > 0 ? 0 : 200) * run.spd * clamp(mag0, 0, 1);
   const px0 = c._lx === undefined ? p.x : c._lx, py0 = c._ly === undefined ? p.y : c._ly;
   if (Math.hypot(ax, ay) > 0.05) {
-    const nx = clamp(p.x + ax * spd * dt, ROOM_R.x0 + 16, ROOM_R.x1 - 16);
-    const ny = clamp(p.y + ay * spd * dt, ROOM_R.y0 + 18, ROOM_R.y1 - 12);
-    if (!roomBlocked(nx, p.y, 9)) p.x = nx;
-    if (!roomBlocked(p.x, ny, 9)) p.y = ny;
+    const rbM = c.room ? roomBounds(c.room) : ROOM_R;
+    const nx = clamp(p.x + ax * spd * dt, rbM.x0 + 14, rbM.x1 - 14);
+    const ny = clamp(p.y + ay * spd * dt, rbM.y0 + 14, rbM.y1 - 14);
+    if ((!c.room || roomIn(c.room, nx, p.y, 9)) && !roomBlocked(nx, p.y, 9)) p.x = nx;
+    if ((!c.room || roomIn(c.room, p.x, ny, 9)) && !roomBlocked(p.x, ny, 9)) p.y = ny;
     updateFacing(p, ax, ay, dt);
   } else {
     updateFacing(p, 0, 0, dt);
@@ -3988,6 +4619,15 @@ function updateCave(dt) {
   if (c.doorCd > 0) c.doorCd = Math.max(0, c.doorCd - dt);
   if (c.room && c.room.cleared && (c.room.openT || 0) < 1) c.room.openT = Math.min(1, (c.room.openT || 0) + dt / 0.5);
   if (c.roomFade > 0) c.roomFade = Math.max(0, c.roomFade - dt);
+  updateRoomFog(dt);
+  // 连锁碎裂：排队逐个爆开
+  if (c.breakQ && c.breakQ.length) {
+    for (let i = c.breakQ.length - 1; i >= 0; i--) {
+      const bq = c.breakQ[i]; bq.t -= dt;
+      if (bq.t <= 0) { c.breakQ.splice(i, 1); if (!bq.o.dead) breakObstacle(bq.o, true); }
+    }
+  }
+  if (c.bladeFx && c.bladeFx.length) { for (const bf of c.bladeFx) bf.t += dt; c.bladeFx = c.bladeFx.filter(bf => bf.t < bf.dur); }
   for (const cr of c.cracks) cr.age += dt;
   c.cracks = c.cracks.filter(cr => cr.age < cr.dur);
   for (const cn of c.coinRain) { cn.life += dt; cn.y += cn.vy * dt; cn.x += cn.vx * dt; cn.rot += cn.spin * dt; }
@@ -4027,12 +4667,13 @@ function updateCave(dt) {
   }
   // 门：房间清空后走到门框内侧就进入相邻房间
   if (c.doorCd <= 0 && c.room && c.room.cleared && !modalKind) {
+    const rbD = roomBounds(c.room);
     for (const d of c.room.doors) {
-      const D = ROOM_DOORS[d.dir]; let hit = false;
-      if (d.dir === 'N') hit = p.y <= ROOM_R.y0 + 28 && Math.abs(p.x - D.x) < 74;
-      else if (d.dir === 'S') hit = p.y >= ROOM_R.y1 - 28 && Math.abs(p.x - D.x) < 74;
-      else if (d.dir === 'W') hit = p.x <= ROOM_R.x0 + 28 && Math.abs(p.y - D.y) < 78;
-      else hit = p.x >= ROOM_R.x1 - 28 && Math.abs(p.y - D.y) < 78;
+      let hit = false;
+      if (d.dir === 'N') hit = p.y <= rbD.y0 + 30 && Math.abs(p.x - 512) < 48;
+      else if (d.dir === 'S') hit = p.y >= rbD.y1 - 30 && Math.abs(p.x - 512) < 48;
+      else if (d.dir === 'W') hit = p.x <= rbD.x0 + 30 && Math.abs(p.y - 414) < 52;
+      else hit = p.x >= rbD.x1 - 30 && Math.abs(p.y - 414) < 52;
       if (hit) { SFX.step(); enterCaveRoom(d.to, c.room.id); return; }
     }
   }
@@ -4042,7 +4683,12 @@ function updateCave(dt) {
     if (e.frozen > 0) e.frozen -= dt;
     const dx = p.x - e.x, dy = p.y - e.y; const d = Math.hypot(dx, dy) || 1;
     const slow = e.frozen > 0 ? 0.45 : 1;
-    e.x = clamp(e.x + dx / d * e.spd * slow * dt + e.kbx * dt, ROOM_R.x0 + 24, ROOM_R.x1 - 24); e.y = clamp(e.y + dy / d * e.spd * slow * dt + e.kby * dt, ROOM_R.y0 + 46, ROOM_R.y1 - 22);
+    const rbE = c.room ? roomBounds(c.room) : ROOM_R;
+    let ex2 = clamp(e.x + dx / d * e.spd * slow * dt + e.kbx * dt, rbE.x0 + 24, rbE.x1 - 24);
+    let ey2 = clamp(e.y + dy / d * e.spd * slow * dt + e.kby * dt, rbE.y0 + 46, rbE.y1 - 22);
+    if (c.room && !roomIn(c.room, ex2, e.y, 4)) ex2 = e.x;
+    if (c.room && !roomIn(c.room, e.x, ey2, 4)) ey2 = e.y;
+    e.x = ex2; e.y = ey2;
     if (e.elite && !e.dead) {
       e.shootCd = (e.shootCd === undefined ? rnd(1.4, 2.4) : e.shootCd) - dt;
       if (e.shootCd <= 0 && d < 480) {
@@ -4071,7 +4717,7 @@ function updateCave(dt) {
     }
   }
 
-  // 自动攻击最近的怪（多发 / 暴击）
+  // 自动攻击最近的怪（按本趟武器：手里剑 / 忍刀 / 苦无）
   c.atkCd -= dt;
   const targetE = nearestEnemy(p.x, p.y);
   const bossAlive = c.boss && !c.boss.dead;
@@ -4085,31 +4731,21 @@ function updateCave(dt) {
     if (bossAlive && (!targetE || Math.hypot(c.boss.x - p.x, c.boss.y - p.y) < 520)) { tgtX = c.boss.x; tgtY = c.boss.y - (c.boss.h || 270) * 0.4; }
     else if (targetE) { tgtX = targetE.x; tgtY = targetE.y - 14; }
     else { tgtX = targetO.x; tgtY = targetO.y - targetO.h * 0.42; }
-    c.atkCd = 0.5 / run.rate;
     const base = Math.atan2(tgtY - (p.y - 16), tgtX - p.x);
-    const n = run.mult;
-    for (let i = 0; i < n; i++) {
-      const ang = base + (i - (n - 1) / 2) * 0.17;
-      let dmg = 14 * run.dmg;
-      const crit = Math.random() < run.crit;
-      if (crit) dmg *= run.critDmg;
-      dmg = Math.round(dmg);
-      capPush(c.shots, { x: p.x + Math.cos(ang) * 14, y: p.y - 16 + Math.sin(ang) * 14, vx: Math.cos(ang) * 660, vy: Math.sin(ang) * 660, dmg, crit, r: 8, t: 0, rot: 0, dead: false }, MAX_SHOTS);
-    }
-    for (let i = 0; i < (run.clone || 0); i++) {
-      const ang2 = base + (i % 2 ? -0.62 : 0.62) + Math.PI * 0.1;
-      const dmg2 = Math.round(14 * run.dmg * 0.6);
-      capPush(c.shots, { x: p.x + Math.cos(ang2) * 16, y: p.y - 16 + Math.sin(ang2) * 16, vx: Math.cos(ang2) * 660, vy: Math.sin(ang2) * 660, dmg: dmg2, crit: false, r: 7, t: 0, rot: 0, dead: false, clone: true }, MAX_SHOTS);
-    }
-    addCaveFx('fx-slash', p.x + Math.cos(base) * 36, p.y - 22 + Math.sin(base) * 36, 0.16, 56, base);
-    SFX.slash();
+    const wp = run.weapon || 'shuriken';
+    if (wp === 'blade') bladeAttack(base);
+    else if (wp === 'kunai') kunaiAttack(base);
+    else shurikenAttack(base);
   }
   for (const s of c.shots) {
     s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.rot += dt * 22;
     let hitOb = false;
     for (const o of c.obstacles) {
       if (o.dead) continue;
-      if (Math.hypot(s.x - o.x, s.y - (o.y - o.h * 0.42)) < Math.max(o.w, o.h) * 0.46 + s.r) { damageObstacle(o, s.dmg); s.dead = true; hitOb = true; break; }
+      if (Math.hypot(s.x - o.x, s.y - (o.y - o.h * 0.42)) < Math.max(o.w, o.h) * 0.46 + s.r) {
+        if (s.w === 'qi') { damageObstacle(o, Math.round(s.dmg * 0.6)); continue; }
+        damageObstacle(o, s.dmg); s.dead = true; hitOb = true; break;
+      }
     }
     if (hitOb) continue;
     if (c.boss && !c.boss.dead) {
@@ -4144,9 +4780,10 @@ function updateCave(dt) {
     if (s.dead) continue;
     for (const e of c.enemies) {
       if (e.dead) continue;
+      if (s.hit && s.hit.includes(e)) continue;
       const d = Math.hypot(e.x - s.x, (e.y - e.mh * 0.45) - s.y);
       if (d < e.r + s.r) {
-        s.dead = true;
+        if (s.pierce > 0) { s.pierce--; (s.hit || (s.hit = [])).push(e); } else s.dead = true;
         e.hp -= s.dmg; e.flash = 0.16; e.kbx += s.vx * 0.30; e.kby += s.vy * 0.30;
         // 打击火花
         pxBurst(s.x, s.y, ['#fff6c8', '#ffd24d', '#ff9a3a', '#ffffff'], 6, { smin: 60, smax: 220, g: 180, sizeMin: 3, sizeMax: 6, lifeMin: 0.16, lifeMax: 0.36 });
@@ -4183,10 +4820,20 @@ function updateCave(dt) {
         SFX.hit();
         floatText(e.x + rnd(-8, 8), e.y - e.mh * 0.72 - 8, (s.crit ? '暴击 ' : '') + s.dmg, s.crit ? '#ffd24d' : '#fff2a0', s.crit ? 23 : 20, 0.6);
         if (e.hp <= 0) killEnemy(e);
+        if (s.w === 'shuriken' && !s.bounced && (run.bounce || 0) > 0 && Math.random() < run.bounce) {
+          let tg = null, td0 = 330;
+          for (const o of c.enemies) { if (o === e || o.dead) continue; const dd = Math.hypot(o.x - s.x, o.y - s.y); if (dd < td0) { td0 = dd; tg = o; } }
+          if (tg) {
+            const a2 = Math.atan2((tg.y - tg.mh * 0.45) - s.y, tg.x - s.x);
+            s.vx = Math.cos(a2) * 660; s.vy = Math.sin(a2) * 660; s.ang = a2;
+            s.bounced = true; s.dead = false; s.pierce = 0; s.t = 0; s.hit = [e];
+            s.dmg = Math.round(s.dmg * 0.75);
+          }
+        }
         break;
       }
     }
-    if (s.t > 1.4) s.dead = true;
+    if (s.t > (s.life || 1.4)) s.dead = true;
   }
   c.shots = c.shots.filter(s => !s.dead);
   c.enemies = c.enemies.filter(e => !e.dead);
@@ -4198,7 +4845,7 @@ function updateCave(dt) {
   c.telegraphs = c.telegraphs.filter(t => !t.done);
   for (const f of c.fireballs) {
     f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt;
-    if (Math.random() < 0.6) capPush(parts, { x: f.x + rnd(-9, 9), y: f.y + rnd(-9, 9), vx: rnd(-35, 35), vy: rnd(-20, 50), g: -50, t: 0, max: rnd(0.18, 0.42), size: rnd(3, 7), color: f.ice ? pickOne(['#bfe8ff', '#8ad8ff', '#ffffff', '#4a9ad8']) : pickOne(['#ff7a2a', '#ffd24d', '#ffb03a', '#b0301a']) }, MAX_PARTS);
+    if (Math.random() < 0.6) capPush(parts, { x: f.x + rnd(-9, 9), y: f.y + rnd(-9, 9), vx: rnd(-35, 35), vy: rnd(-20, 50), g: -50, t: 0, max: rnd(0.18, 0.42), size: rnd(3, 7), color: f.ice ? pickOne(['#bfe8ff', '#8ad8ff', '#ffffff', '#4a9ad8']) : f.kind === 'poison' ? pickOne(['#a6ff7a', '#3fa84a', '#d6ff9a', '#6ae07a']) : f.kind === 'orb' ? pickOne(['#c89aff', '#9a5ae0', '#ffe066', '#ffffff']) : pickOne(['#ff7a2a', '#ffd24d', '#ffb03a', '#b0301a']) }, MAX_PARTS);
     if (Math.hypot(f.x - p.x, f.y - (p.y - 12)) < f.r + p.r) {
       if (f.ice && p.inv <= 0) { p.frozen = 1.8; floatText(p.x, p.y - 40, '冻结！', '#bfe8ff', 20, 0.9); SFX.ice(); }
       if (hurtPlayer(f.dmg)) return; f.done = true;
@@ -4659,12 +5306,14 @@ function drawCave() {
     ctx.beginPath(); ctx.ellipse(p.x, p.y - 22, 15, 24, 0, 0, TAU); ctx.stroke();
     ctx.restore();
   }
-  // 手里剑
-  for (const s of c.shots) icon('shuriken', s.x, s.y, 18, 1, s.rot);
+  // 玩家飞行物（手里剑 / 苦无 / 刀气）
+  for (const s of c.shots) drawShotSprite(s);
+  // 忍刀刀光
+  drawBladeFx();
   // 火焰弹
   for (const f of c.fireballs) {
     const pl = 0.85 + 0.15 * Math.sin(time * 14 + f.seed);
-    const cols = ['#b0301a', '#ff7a2a', '#ffb03a', '#ffd24d', '#fff0a0'];
+    const cols = f.ice ? ['#2a5a8a', '#4a8ad8', '#7ab8ff', '#bfe8ff', '#ffffff'] : f.kind === 'poison' ? ['#1e5a2a', '#3fa84a', '#6ae07a', '#a6ff7a', '#e8ffd0'] : f.kind === 'orb' ? ['#5a2a8a', '#9a5ae0', '#c89aff', '#ffe066', '#fff6d0'] : ['#b0301a', '#ff7a2a', '#ffb03a', '#ffd24d', '#fff0a0'];
     ctx.save();
     for (let i = 0; i < 5; i++) {
       const ang = time * 9 + i * 1.2566 + f.seed;
@@ -4694,6 +5343,8 @@ function drawCave() {
   }
   // 金币雨（Boss 死亡）
   for (const cn of c.coinRain) icon('coin', cn.x, cn.y, 26, 1, cn.rot);
+  // 前层薄雾
+  drawRoomFog(0.62, true);
   // 飞向 HUD 的材料图标
   drawFlyIcons();
   drawJoystick(true);
@@ -5332,7 +5983,7 @@ function openHelp() {
     '2. 点右下角木牌「开业」开始营业（再点变「打烊」，打烊后变「睡觉」，一块木牌三个状态轮换）。开业前街上只有路人走过，开业后每 4-7 秒来一个路人，货架有货时至少三成停下：一部分到柜台前排队，一部分进店在货架前逛，看中后自动成交（也可点顾客立即交货），钱飞到收银台；走近收银台点「收钱」入账，或者打烊自动收。',
     '3. 点右下角木牌「打烊」结束营业进入夜晚，弹窗里可以升级能力（花费已收紧，要攒钱）。店铺升级在右上角 ☰ 菜单「店铺」里：1→2 需累计卖出 30 件 + 300 金，2→3 需 90 件 + 900 金，3→4 需 200 件 + 2500 金；达标会发光，点升级扣金币换整张新地图（金光纸屑欢呼 2 秒），货架容量 12/18/24/36。',
     '3.5 店铺门口左侧有委托板：每天 3 个委托（只出已解锁装备、不重复），带客人头像和一句话；有普通、限时急单（5 分钟）、神秘委托（交付后揭晓重奖）、极品委托（只要 4 档极品）、连环委托（交完第 1 环追加第 2 环）、节日大单（大量同款），交货给金币 + 材料，只限当天（打烊后刷新）；点委托板或走近按「委托」查看。',
-    '4. 走近左上山洞选层进洞（白天晚上都能进，营业中要先打烊）：每天可进 2 次，随天数或店铺等级提升到 3-5 次；共 10 层，房间数随层数增加（1 层 4 房、2 层 5 房、3 层 6 房、4 层 7 房、5 层 8 房，6 层起每层再加 1 间）：入口、若干战斗房、精英房、Boss 房，以及商人 / 宝箱 / 祭坛随机 1 个；清完一房会开 2-4 个门选方向（精英房可抄近路直达 Boss），右上角小地图标已探索房间。Boss 房门有骷髅牌 + 红光，商人 / 宝箱 / 祭坛门有小图标门牌；门是铁栅栏，清完怪会收进墙里打开。进战斗/精英房会锁门，清怪自动开门，并三选一挑流派或产出强化（攻击 / 攻速 / 多重 / 爆炸 / 雷电 / 冰冻 / 吸血 / 分身，或材料 +50% / 宝箱率 / 爱心）。商人用金币买本层材料包 / 爱心药 / 随机极品；宝箱房走近开材料包或成品；祭坛献血换本趟强化；精英掉下一层稀有材料；每层小概率掉后面层稀有材料（下一层 2%，下下 0.5%）。房间里有可打碎的陶罐、木箱、石头（打碎溅碎片），掉材料、金币，还可能掉爱心。Boss 掉大材料包 + 天赋点并解锁下层装备；10 个 Boss 技能各不相同（冲刺 / 召唤 / 毒圈 / 弹幕 / 冰冻 / 雷电链 / 分身 / 火墙 / 吸血 / 全屏红圈），红圈预警记得走位躲开。打不过可撤退（材料保留一半）。',
+    '4. 走近左上山洞选层进洞（白天晚上都能进，营业中要先打烊）：每天默认进 1 次（随天数 / 店铺等级 / 天赋可加到 2-4 次），一趟材料约 20-30 个刚好够一天锻造 6-10 件；共 10 层，房间数随层数增加（1 层 4 房、2 层 5 房、3 层 6 房、4 层 7 房、5 层 8 房，6 层起每层再加 1 间）：入口、若干战斗房、精英房、Boss 房，以及商人 / 宝箱 / 祭坛随机 1 个；房间是不规则岩洞（有大有小、四角圆缺），清完一房开 2-4 个门选方向（精英房可抄近路直达 Boss），右上角小地图标已探索房间。进洞先 3 选 1 选本趟武器（手里剑远程 / 忍刀近战 / 苦无穿透），清房后的三选一优先出匹配强化（手里剑多重弹射、忍刀刀气吸血横扫、苦无穿透暴击），也会混入材料 +50% / 宝箱率 / 爱心。Boss 房门有骷髅牌 + 红光，商人 / 宝箱 / 祭坛门有小图标门牌。罐子木箱石头成堆摆放，打碎一个会连锁碎裂一片。Boss 每 12 秒召唤 2 只小怪（场上最多 10 只），还会放火球雨 / 毒液弹 / 环形弹幕（红圈预警记得走位躲开）。打不过可撤退（材料保留一半）。',
     '5. 营地左上的枯树是网状天赋树：40 个节点 / 76 级分战斗（攻击/攻速/暴击/移速/生命/吸血/范围/宝箱嗅觉/满载而归/破甲/寻宝）、经营（锻造速度/品质/极品溢价/客流/耐心/货架扩容/货架加层/委托奖励/店铺折扣/招牌）、后勤（每日进洞/小帮工学徒·伙计·掌柜/帮工勤快/仓库扩容/村子建设/季节活动/采集术/拾取术/省料/茶摊/钱串）三条分支；点亮相邻节点才解锁下一层，分支越深越贵（节点右上角数字是花费，1-4 点），点节点看说明再确认点亮，点亮时节点发光跳字、立刻生效；点亮越多树越茂盛。',
     '6. 锻造偶尔会敲出「极品」装备：卖价翻倍（×2），主角会高兴地跳起来；极品上架后金光环绕，还会吸引更多顾客进店。铁砧上方的小绿条是锻造进度，每敲一下都有叮当声和飞溅火花；升级里的「锻造速度」可以让敲得更快。右上角 ☰ 菜单里的「音效 开/关」可随时静音（同时停 BGM 与音效）。店铺背景音乐用仓库里的夜市 BGM（准备 / 营业两首循环，音量约为原来的三分之一，切换淡入淡出 1 秒）；进洞停 BGM 只留战斗音效（打击 / 爆炸 / 拾取 / 升级 / 宝箱做多做爽）；金币、卖货、收钱用短促的仓库市集音效。',
     '7. 装备全部摆在店铺货架里；不再用代码画长桌等家具，日后换大货架素材再接。',

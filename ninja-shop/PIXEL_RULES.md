@@ -106,3 +106,10 @@
 - 用法：`drawTileSprite('element', spr, dx, dy, dw, dh)` 按整格裁切并整数倍（×3=48px；灰石 32→48）nearest 放大，不切半、不非等比拉伸。`CAVE_ITEMS`/`GATE_SPR`/`CHEST_SPR` 在 `app5.js`。
 - 地砖只能整块平铺：`CAVE_THEMES[f].floor` 用 `temple (32,160)/(48,160)/(32,176)/(48,176)` 16×16 或 `volcano (0,48)/(16,48)` 16×16、`floor (96,0)` 24×24（48px）；墙砖用 `temple (32,160)` 或 `volcano (32,48)` 16×16 染色。`floor` 其余 24px 块有边缘/图案不齐，不要乱切；`wallsimple` 不再叠四角（旧 v34 用法已弃用），墙改由 `buildCaveStage` 画立面厚度 + 阴影 + 转角石块。
 - 不再用代码画家具/怪物；房间道具（商人桌、宝箱、祭坛）可以用 canvas 画底座/光效，但宝箱必须用素材整图。
+
+## v36 备注（2026-12-22）
+- 新增仓库 `src/art/door-data.js`（`window.CAVE_DOOR`，32×16 棕色铁栅栏门 PNG：顶横梁 + 4 根深色竖栏），已注入 `assets.tilesets.door` / `IMG.tilesets.door`；用法 `doorSprite(tint)` 整数放大到 78×39（×2.4375 保持像素最近邻），`drawCaveDoor` 按 N/S 直放、W 旋转 -90°、E 旋转 +90° 使用，清怪后整扇向两边滑开（不再用 element 拱门裁块画门，旧 `GATE_SPR` 仅保留远处门牌/兼容）。
+- 山洞不再用整齐地砖/蓝砖：`CAVE_THEMES` 改为 10 套土石主题（soil/soilD/soilL 泥土 + rock/rockD/rockL 岩壁 + crystal/fogRgb/glow），`themeTileCanvas` 仍可把 `floor/volcano/temple` 贴图染色当纹理叠加（地面 20%-55% 透明度做泥土碎石质感），但轮廓/暗角/岩石描边/钟乳石/水晶/骨头/火把/雾气都由 canvas 按 `roomShape` 不规则形状绘制。
+- 铁栅门只保留棕色门图（Boss 门用红色 tint），四方向旋转由 canvas transform 完成，不要非等比拉伸或切半。
+- 易碎品（陶罐 `element 32,16`、木箱 `element 0,0`、灰石 `nature 240,224,32,32`）成堆摆放：每堆同种 2-4 个，打碎触发连锁碎裂；罐/箱/石碎片颜色来自 `CAVE_ITEMS[kind].shards`。
+- 武器图标沿用图标表 `shuriken` / `katana` / `kunai`（`iconCvs` 54px 绘制在武器选择卡上），Boss 火球/毒液/环形弹仍由 canvas 绘制（火 #ff7a2a/橙、毒 #a6ff7a/绿、环形 orb 紫 #d0b0ff）。
