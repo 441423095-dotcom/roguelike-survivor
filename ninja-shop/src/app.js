@@ -234,13 +234,13 @@ function buildCampBg() {
 }
 
 /* 统一降饱和 + 略降对比 + 微微暖色，预处理一次缓存，避免每帧滤镜 */
-function toneImg(im) {
+function toneImg(im, bright) {
   if (!im) return null;
   const w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
   if (!w || !h) return im;
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d');
-  try { x.filter = 'saturate(0.55) contrast(0.94) brightness(1.03)'; } catch (e) { }
+  try { x.filter = 'saturate(0.55) contrast(0.94) brightness(' + (bright || 1.03) + ')'; } catch (e) { }
   x.imageSmoothingEnabled = false;
   x.drawImage(im, 0, 0);
   try { x.filter = 'none'; } catch (e) { }
@@ -1784,40 +1784,36 @@ function drawCamp() {
 const FLOORS = [
   {
     id: 1, name: '浅洞', desc: '掉落：铁片 · 兽骨（蘑菇 / 蝙蝠 / 史莱姆）', hpMul: 1.0, dmgMul: 1.0, spdMul: 1.0,
-    pool: ['shroom', 'bat', 'slime'],
+    pool: ['mushroom', 'bat', 'slime'],
     drops: [['iron', 0.55], ['bone', 0.45]], normalCap: 5,
-    boss: { name: '蘑菇山猪王', type: 'boar', key: 'boar', h: 286, hp: 780, dmg: 16, r: 58, colors: ['#b05a6a', '#f2d0b0', '#6a3a4a', '#ffe9a0'] },
+    boss: { name: '蘑菇山猪王', type: 'boar', key: 'boar', h: 270, hp: 780, dmg: 16, r: 58, colors: ['#b05a6a', '#f2d0b0', '#6a3a4a', '#ffe9a0'] },
     bossLoot: { iron: 4, bone: 3 }
   },
   {
-    id: 2, name: '深洞', desc: '掉落：蓝水晶 · 兽骨（骷髅 / 浮游眼 / 哥布林）', hpMul: 1.55, dmgMul: 1.35, spdMul: 1.08,
-    pool: ['skeleton', 'eye', 'goblin'],
+    id: 2, name: '深洞', desc: '掉落：蓝水晶 · 兽骨（骷髅 / 幽灵狐 / 蝙蝠）', hpMul: 1.55, dmgMul: 1.35, spdMul: 1.08,
+    pool: ['skeleton', 'fox', 'bat'],
     drops: [['blueCrystal', 0.58], ['bone', 0.42]], normalCap: 5,
-    boss: { name: '洞窟蝙蝠女王', type: 'bat', key: 'bat', h: 280, hp: 1500, dmg: 20, r: 54, colors: ['#6a5a9a', '#c9b8e8', '#3a2a5a', '#ffd0e0'] },
+    boss: { name: '洞窟蝙蝠女王', type: 'bat', key: 'bat', h: 264, hp: 1500, dmg: 20, r: 54, colors: ['#6a5a9a', '#c9b8e8', '#3a2a5a', '#ffd0e0'] },
     bossLoot: { blueCrystal: 5, bone: 4 }
   },
   {
-    id: 3, name: '熔洞', desc: '掉落：火焰石 · 精铁（火焰精灵 / 熔岩史莱姆 / 石像）', hpMul: 2.2, dmgMul: 1.7, spdMul: 1.14,
-    pool: ['firesprite', 'lava', 'golem'],
+    id: 3, name: '熔洞', desc: '掉落：火焰石 · 精铁（石像 / 骷髅 / 幽灵狐）', hpMul: 2.2, dmgMul: 1.7, spdMul: 1.14,
+    pool: ['golem', 'skeleton', 'fox'],
     drops: [['fireStone', 0.55], ['fineIron', 0.45]], normalCap: 5,
-    boss: { name: '熔岩火狐', type: 'fox', key: 'fox', h: 288, hp: 2500, dmg: 25, r: 56, colors: ['#ff7a2a', '#ffd24d', '#b0301a', '#fff0a0'] },
+    boss: { name: '熔岩火狐', type: 'fox', key: 'fox', h: 280, hp: 2500, dmg: 25, r: 56, colors: ['#ff7a2a', '#ffd24d', '#b0301a', '#fff0a0'] },
     bossLoot: { fireStone: 5, fineIron: 4 }
   }
 ];
-// 小怪：mon=怪物图键，mh=显示高度，cols=受击/死亡像素粒子配色
-// 1层 蘑菇/蝙蝠/史莱姆；2层 骷髅/浮游眼/哥布林；3层 火焰精灵/熔岩史莱姆/石像
+// 小怪：mon=怪物图键，mh=显示高度（=素材内容高，主角 96px 的 60%-80%），cols=受击/死亡像素粒子配色
+// 1层 蘑菇/蝙蝠/史莱姆(可爱版)；2层 骷髅/幽灵狐/蝙蝠；3层 石像/骷髅/幽灵狐
 const EK = {
-  shroom:     { hp: 26,  spd: 64,  dmg: 8,  r: 15, sc: 1.2,  sheet: 'grunt',  mon: 'shroom',     mh: 64, cols: ['#8c7aa8', '#e8d9b8', '#c8b08a', '#5a4a6a', '#ff5a4a'] },
-  bat:        { hp: 18,  spd: 126, dmg: 6,  r: 13, sc: 1.15, sheet: 'rusher', mon: 'bat',        mh: 58, cols: ['#4a3f5c', '#7a6a94', '#2a2438', '#b09ac8', '#ff4a4a'] },
-  slime:      { hp: 22,  spd: 52,  dmg: 6,  r: 14, sc: 1.15, sheet: 'grunt',  mon: 'slime',      mh: 60, cols: ['#6f9c96', '#a6cabe', '#49625f', '#d6ece4', '#ff7a6a'] },
-  skeleton:   { hp: 46,  spd: 66,  dmg: 10, r: 16, sc: 1.25, sheet: 'elite',  mon: 'skeleton',   mh: 84, cols: ['#d8d0c0', '#8a8072', '#3a3a4a', '#e8e0d0', '#5a4a8a'] },
-  eye:        { hp: 30,  spd: 74,  dmg: 8,  r: 15, sc: 1.2,  sheet: 'caster', mon: 'eye',        mh: 66, cols: ['#e8e0d0', '#7a6aa8', '#3a2e5a', '#b8a8e0', '#ff6a8a'] },
-  goblin:     { hp: 40,  spd: 92,  dmg: 9,  r: 15, sc: 1.2,  sheet: 'rusher', mon: 'goblin',     mh: 72, cols: ['#92ae7a', '#86664a', '#5c442c', '#c8d8b0', '#ff6a5a'] },
-  firesprite: { hp: 60,  spd: 98,  dmg: 12, r: 16, sc: 1.25, sheet: 'caster', mon: 'firesprite', mh: 72, cols: ['#e28a3e', '#f4b65c', '#8a4428', '#fce29c', '#fff2b0'] },
-  lava:       { hp: 78,  spd: 58,  dmg: 13, r: 18, sc: 1.35, sheet: 'brute',  mon: 'lava',       mh: 66, cols: ['#ff7a2a', '#ffd24d', '#b0301a', '#3a2a2e', '#fff0a0'] },
-  golem:      { hp: 120, spd: 44,  dmg: 15, r: 22, sc: 1.5,  sheet: 'brute',  mon: 'golem',      mh: 88, cols: ['#7c8a78', '#5a6458', '#8a9a5a', '#3e463c', '#c8b98a'] }
+  mushroom: { hp: 26,  spd: 62,  dmg: 8,  r: 17, sc: 1.2,  sheet: 'grunt',  mon: 'mushroom', mh: 68, cols: ['#8c7aa8', '#e8d9b8', '#c8b08a', '#5a4a6a', '#ff5a4a'] },
+  bat:      { hp: 18,  spd: 124, dmg: 6,  r: 14, sc: 1.15, sheet: 'rusher', mon: 'bat',      mh: 60, wk: 0.78, cols: ['#4a3f5c', '#7a6a94', '#2a2438', '#b09ac8', '#ff4a4a'] },
+  slime:    { hp: 22,  spd: 52,  dmg: 6,  r: 16, sc: 1.15, sheet: 'grunt',  mon: 'slime',    mh: 58, cols: ['#6f9c96', '#a6cabe', '#49625f', '#d6ece4', '#ff7a6a'] },
+  skeleton: { hp: 46,  spd: 66,  dmg: 10, r: 16, sc: 1.25, sheet: 'elite',  mon: 'skeleton', mh: 76, cols: ['#d8d0c0', '#8a8072', '#3a3a4a', '#e8e0d0', '#5a4a8a'] },
+  fox:      { hp: 40,  spd: 102, dmg: 9,  r: 16, sc: 1.2,  sheet: 'rusher', mon: 'fox',      mh: 70, cols: ['#4a3a68', '#7a5ab0', '#2a1e3a', '#b08aff', '#e8d8ff'] },
+  golem:    { hp: 120, spd: 44,  dmg: 15, r: 21, sc: 1.5,  sheet: 'brute',  mon: 'golem',    mh: 76, cols: ['#7c8a78', '#5a6458', '#8a9a5a', '#3e463c', '#c8b98a'] }
 };
-const MON_FOX_COLS = ['#4a3a68', '#7a5ab0', '#2a1e3a', '#b08aff', '#e8d8ff'];
 const cave = {
   active: false, floor: 1, t: 0, wave: 0, state: '', spawnQ: [], spawnT: 0, breakT: 0, doneT: 0,
   player: { x: 512, y: 500, hp: 100, maxhp: 100, r: 14, facing: 'down', moving: false, wasMoving: false, walkIdx: 0, walkDist: 0, walkFrame: 0, faceCand: '', faceHold: 0, inv: 0, hurtT: 0 },
@@ -1951,12 +1947,12 @@ function startCave(floor) {
 }
 function buildWave(floor, wave) {
   const f = FLOORS[floor - 1];
-  const counts = [7, 9, 11, 13];
-  const n = counts[Math.min(3, wave - 1)] + (floor - 1);
+  const counts = [6, 8, 10, 12, 14];
+  const n = counts[Math.min(4, wave - 1)] + (floor - 1);
   const arr = [];
   for (let i = 0; i < n; i++) {
     let k = f.pool[Math.floor(Math.random() * f.pool.length)];
-    if (floor === 1 && wave === 1) k = Math.random() < 0.72 ? 'shroom' : 'bat';
+    if (floor === 1 && wave === 1) k = Math.random() < 0.72 ? 'mushroom' : 'bat';
     arr.push(k);
   }
   return arr;
@@ -2002,7 +1998,7 @@ function spawnEnemy(kind, fx, fy) {
   const mon = d.mon;
   const mh = d.mh;
   cave.enemies.push({
-    kind, x, y, r: d.r, sc: d.sc, sheet: d.sheet, mon, mh, cols: d.cols, hp, maxhp: hp,
+    kind, x, y, r: d.r, sc: d.sc, sheet: d.sheet, mon, mh, wk: d.wk || 1, cols: d.cols, hp, maxhp: hp,
     dmg: Math.round(d.dmg * f.dmgMul * (1 + 0.03 * Math.min(25, S.day - 1))),
     spd: d.spd * f.spdMul * rnd(0.94, 1.06),
     cd: rnd(0, 0.5), anim: rnd(0, 4), seed: rnd(0, 6), kbx: 0, kby: 0, row: 0, flash: 0, dead: false
@@ -2105,7 +2101,7 @@ function startBossSkill(b) {
   if (b.type === 'boar') {
     const pick = pickOne(['charge', 'summon', 'poison']);
     if (pick === 'charge') bossDashAt(b, p.x, p.y, 0.95, 0.36, 18);
-    else if (pick === 'summon') { bossSummon(b, 'grunt', 3); b.cd = 3.2; }
+    else if (pick === 'summon') { bossSummon(b, 'mushroom', 3); b.cd = 3.2; }
     else {
       SFX.warn();
       for (let i = 0; i < 4; i++) {
@@ -2122,7 +2118,7 @@ function startBossSkill(b) {
   } else if (b.type === 'bat') {
     const pick = pickOne(['dive', 'summon', 'sonic']);
     if (pick === 'dive') bossDashAt(b, p.x, p.y, 0.9, 0.34, 17);
-    else if (pick === 'summon') { bossSummon(b, 'rusher', 3); b.cd = 3.2; }
+    else if (pick === 'summon') { bossSummon(b, 'bat', 3); b.cd = 3.2; }
     else {
       SFX.warn();
       addTelegraph(b.x, b.y, 175, 1.15, () => {
@@ -2296,7 +2292,7 @@ function updateCave(dt) {
     if (e.flash > 0) e.flash -= dt;
     const dx = p.x - e.x, dy = p.y - e.y; const d = Math.hypot(dx, dy) || 1;
     e.x = clamp(e.x + dx / d * e.spd * dt + e.kbx * dt, 28, W - 28); e.y = clamp(e.y + dy / d * e.spd * dt + e.kby * dt, 70, H - 28);
-    e.kbx *= Math.pow(0.02, dt); e.kby *= Math.pow(0.02, dt);
+    e.kbx *= Math.pow(0.05, dt); e.kby *= Math.pow(0.05, dt);
     e.anim += dt * 6;
     if (Math.abs(dx) > Math.abs(dy)) e.row = dx < 0 ? 2 : 3; else e.row = dy < 0 ? 1 : 0;
     if (e.cd > 0) e.cd -= dt;
@@ -2351,7 +2347,7 @@ function updateCave(dt) {
       const d = Math.hypot(e.x - s.x, (e.y - 14) - s.y);
       if (d < e.r + s.r) {
         s.dead = true;
-        e.hp -= s.dmg; e.flash = 0.14; e.kbx += s.vx * 0.22; e.kby += s.vy * 0.22;
+        e.hp -= s.dmg; e.flash = 0.16; e.kbx += s.vx * 0.30; e.kby += s.vy * 0.30;
         SFX.hit();
         floatText(e.x + rnd(-8, 8), e.y - e.r - 18, (s.crit ? '暴击 ' : '') + s.dmg, s.crit ? '#ffd24d' : '#fff2a0', s.crit ? 23 : 20, 0.6);
         if (hasTalent('aoedmg')) {
@@ -2478,7 +2474,7 @@ function drawBossSprite(b, alpha, white) {
 function drawMonster(e, alpha, white) {
   const im = white ? MON_W[e.mon] : MON[e.mon];
   if (!im) { if (!white) drawSheet(e.sheet, e.row, 0, e.x, e.y, e.sc, 0, alpha); return; }
-  const h = e.mh || 60, w = h * im.width / im.height;
+  const h = e.mh || 60, w = h * im.width / im.height * (e.wk || 1);
   const s0 = e.seed || 0;
   // 呼吸：缓慢缩放；蓄力：攻击前压扁；受击：白闪 + 短促压扁
   const br = Math.sin(time * 2.4 + s0);
@@ -2493,7 +2489,7 @@ function drawMonster(e, alpha, white) {
   }
   const hover = e.mon === 'bat' ? 5 + Math.sin(time * 2.8 + s0) * 3.5 : 0;
   ctx.save();
-  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingEnabled = false;
   if (alpha !== undefined && alpha !== 1) ctx.globalAlpha = alpha;
   ctx.translate(e.x, e.y + 2 - hover);
   ctx.scale(sx, sy);
@@ -3262,8 +3258,8 @@ async function boot() {
   if (A.props) for (const k in A.props) jobs.push(loadImg(A.props[k]).then(im => { PROP[k] = toneImg(im); }));
   if (A.containers) for (const k in A.containers) jobs.push(loadImg(A.containers[k]).then(im => { CONT[k] = toneImg(im); }));
   if (A.crates) for (const k in A.crates) jobs.push(loadImg(A.crates[k]).then(im => { CRATE[k] = toneImg(im); }));
-  if (A.bosses) for (const k in A.bosses) jobs.push(loadImg(A.bosses[k]).then(im => { BOSS[k] = toneImg(im); }));
-  if (A.monsters) for (const k in A.monsters) jobs.push(loadImg(A.monsters[k]).then(im => { MON[k] = toneImg(im); }));
+  if (A.bosses) for (const k in A.bosses) jobs.push(loadImg(A.bosses[k]).then(im => { BOSS[k] = toneImg(im, 1.10); }));
+  if (A.monsters) for (const k in A.monsters) jobs.push(loadImg(A.monsters[k]).then(im => { MON[k] = toneImg(im, 1.10); }));
   await Promise.all(jobs);
   // 逐个验收人物帧绑定：7 个 NPC 各 3 走路帧 + 1 背面；主角 3 朝向×3 帧 + 3 搬运帧
   for (const p of NPC_KEYS) {
